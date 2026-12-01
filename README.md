@@ -185,7 +185,6 @@ Phone ──X-API-Key──> Worker ──verify HMAC──> Tunnel ──valida
 - All `/api/*` endpoints require a valid API key (except `/api/health`)
 - The Worker rejects requests without a valid key before they ever reach your PC
 - Tunnel URLs in KV are cryptographically signed — even with Cloudflare account access, an attacker cannot redirect traffic without the HMAC secret
-- The health endpoint no longer leaks the raw tunnel URL
 
 ## Architecture
 

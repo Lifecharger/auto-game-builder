@@ -402,7 +402,6 @@ echo "THE_HMAC_SECRET" | npx wrangler secret put HMAC_SECRET
 **Protected endpoints:**
 - All `/api/*` routes require `X-API-Key` header (except `/api/health` and `/api/pair`)
 - `/api/pair` returns the pairing QR data (accessible from localhost for desktop app)
-- `/worker/health` is public but no longer leaks the raw tunnel URL
 
 **If the user doesn't need remote access**, security is optional — set `tunnel_enabled: false` and leave security keys empty. The server allows all requests when no API key is configured (local-only mode).
 
