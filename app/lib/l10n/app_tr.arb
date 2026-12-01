@@ -1359,5 +1359,14 @@
   "tryDemo": "Demoyu dene",
   "tryDemoSubtitle": "Tüm ekranları örnek verilerle gez. Sunucu gerekmez.",
   "demoBanner": "Demo: örnek veriler, işlemler simülasyondur",
-  "exitDemo": "Demodan çık"
+  "exitDemo": "Demodan çık",
+  "signInWithApple": "Apple ile giriş yap",
+  "continueWithoutAccount": "Hesapsız devam et",
+  "continueWithoutAccountHint": "Her şey çalışır. Sunucu listen bu cihazda kalır; daha sonra Ayarlar'dan giriş yapabilirsin.",
+  "appleAccount": "Apple Hesabı",
+  "appleAccountHint": "Sunucu listeni Apple kimliğinde tutar; yeni bir cihaz sunucularını yeniden bulur.",
+  "deleteAccount": "Hesabı sil",
+  "deleteAccountTitle": "Hesabın silinsin mi?",
+  "deleteAccountBody": "Kayıtlı sunucu listen sunucumuzdan silinir ve AGB için Apple ile giriş iptal edilir. AGB sunucuna ve projelerine dokunulmaz.",
+  "accountDeleted": "Hesap silindi"
 }

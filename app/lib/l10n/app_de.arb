@@ -1359,5 +1359,14 @@
   "tryDemo": "Demo ausprobieren",
   "tryDemoSubtitle": "Alle Bildschirme mit Beispieldaten ansehen. Kein Server nötig.",
   "demoBanner": "Demo: Beispieldaten, Aktionen werden simuliert",
-  "exitDemo": "Demo beenden"
+  "exitDemo": "Demo beenden",
+  "signInWithApple": "Mit Apple anmelden",
+  "continueWithoutAccount": "Ohne Konto fortfahren",
+  "continueWithoutAccountHint": "Alles funktioniert. Deine Serverliste bleibt auf diesem Gerät; anmelden kannst du dich später in den Einstellungen.",
+  "appleAccount": "Apple-Konto",
+  "appleAccountHint": "Speichert deine Serverliste in deiner Apple-ID, damit ein neues Gerät deine Server wiederfindet.",
+  "deleteAccount": "Konto löschen",
+  "deleteAccountTitle": "Konto löschen?",
+  "deleteAccountBody": "Deine gespeicherte Serverliste wird von unserem Server entfernt und „Mit Apple anmelden“ wird für AGB widerrufen. Dein AGB-Server und deine Projekte bleiben unberührt.",
+  "accountDeleted": "Konto gelöscht"
 }

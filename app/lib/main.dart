@@ -1,3 +1,4 @@
+import 'services/apple_auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -68,6 +69,11 @@ Future<void> _main() async {
   intro.progress = .3;
 
   await ThemeService.instance.load();
+  try {
+    await AppleAuthService.instance.restore();
+  } catch (e) {
+    debugPrint('Apple session restore failed: $e');
+  }
   await LocaleService.instance.load();
   await UserSession.instance.load();
   intro.progress = .4;

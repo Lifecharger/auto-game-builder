@@ -1359,5 +1359,14 @@
   "tryDemo": "Essayer la démo",
   "tryDemoSubtitle": "Parcourez tous les écrans avec des données d'exemple. Aucun serveur requis.",
   "demoBanner": "Démo : données d'exemple, actions simulées",
-  "exitDemo": "Quitter la démo"
+  "exitDemo": "Quitter la démo",
+  "signInWithApple": "Se connecter avec Apple",
+  "continueWithoutAccount": "Continuer sans compte",
+  "continueWithoutAccountHint": "Tout fonctionne. Ta liste de serveurs reste sur cet appareil ; tu pourras te connecter plus tard dans les Réglages.",
+  "appleAccount": "Compte Apple",
+  "appleAccountHint": "Garde ta liste de serveurs sur ton identifiant Apple, pour qu'un nouvel appareil les retrouve.",
+  "deleteAccount": "Supprimer le compte",
+  "deleteAccountTitle": "Supprimer ton compte ?",
+  "deleteAccountBody": "Ta liste de serveurs enregistrée est supprimée de notre serveur et « Se connecter avec Apple » est révoqué pour AGB. Ton serveur AGB et tes projets ne sont pas touchés.",
+  "accountDeleted": "Compte supprimé"
 }

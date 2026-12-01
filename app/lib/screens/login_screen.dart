@@ -4,7 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../config.dart';
 import '../services/auth_service.dart';
+import '../services/apple_auth_service.dart';
 import '../services/drive_service.dart';
+import '../services/server_sync.dart';
 import '../services/usage_events.dart';
 import 'onboarding_screen.dart';
 import '../widgets/demo_entry_button.dart';
@@ -63,25 +65,8 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
 
-      // Try to load saved servers from Google Drive
       Usage.used('google_sign_in');
-      final servers = await DriveService.instance.loadServers();
-      if (!mounted) return;
-
-      if (servers.isNotEmpty) {
-        // Sort by lastConnected descending and pick the most recent
-        servers.sort((a, b) => b.lastConnected.compareTo(a.lastConnected));
-        final mostRecent = servers.first;
-
-        // Save the URL locally and navigate to MainShell
-        await AppConfig.setBaseUrl(mostRecent.url);
-        if (!mounted) return;
-
-        _navigateTo(const MainShell());
-      } else {
-        // No saved servers -- go to onboarding
-        _navigateTo(const OnboardingScreen());
-      }
+      await _openSavedServer(await DriveService.instance.loadServers());
     } catch (e) {
       Usage.fail('google_sign_in', Usage.causeOf(e));
       if (mounted) {
@@ -93,7 +78,51 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _skipForNow() {
+  /// After a sign-in: straight into the most recently used saved server, or
+  /// the server setup when the account has none yet.
+  Future<void> _openSavedServer(List<ServerConnection> servers) async {
+    if (!mounted) return;
+    if (servers.isEmpty) {
+      _navigateTo(const OnboardingScreen());
+      return;
+    }
+    servers.sort((a, b) => b.lastConnected.compareTo(a.lastConnected));
+    await AppConfig.setBaseUrl(servers.first.url);
+    if (!mounted) return;
+    _navigateTo(const MainShell());
+  }
+
+  Future<void> _signInWithApple() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final ok = await AppleAuthService.instance.signIn();
+      if (!ok) {
+        setState(() {
+          _loading = false;
+          _error = l10n.signInCancelled;
+        });
+        return;
+      }
+      Usage.used('apple_sign_in');
+      await _openSavedServer(await ServerSync.loadServers());
+    } catch (e) {
+      Usage.fail('apple_sign_in', Usage.causeOf(e));
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = l10n.signInFailed(e);
+        });
+      }
+    }
+  }
+
+  /// No account at all: AGB works the same, the server list just stays on
+  /// this device.
+  void _continueWithoutAccount() {
+    Usage.used('no_account');
     _navigateTo(const OnboardingScreen());
   }
 
@@ -217,21 +246,62 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                const DemoEntryButton(),
-                const SizedBox(height: 16),
-
-                // Skip button
-                TextButton(
-                  onPressed: _loading ? null : _skipForNow,
-                  child: Text(
-                    l10n.skipForNow,
-                    style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontSize: 14,
+                if (AppleAuthService.instance.isSupported) ...[
+                  const SizedBox(height: 12),
+                  // Sign in with Apple, as prominent as Google's (App Store 4.8)
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton.icon(
+                      key: const ValueKey('sign-in-apple'),
+                      onPressed: _loading ? null : _signInWithApple,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.black,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: Colors.grey.shade700),
+                        ),
+                        elevation: 2,
+                      ),
+                      icon: const Icon(Icons.apple, size: 24),
+                      label: Text(
+                        l10n.signInWithApple,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                // No account: the full app, the server list stays on this device
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('continue-without-account'),
+                    onPressed: _loading ? null : _continueWithoutAccount,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(color: Colors.grey.shade600),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.person_off_outlined, size: 20),
+                    label: Text(
+                      l10n.continueWithoutAccount,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                     ),
                   ),
                 ),
+                const SizedBox(height: 6),
+                Text(
+                  l10n.continueWithoutAccountHint,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                ),
+                const SizedBox(height: 16),
+                const DemoEntryButton(),
 
                 const SizedBox(height: 32),
 

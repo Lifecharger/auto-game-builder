@@ -2914,5 +2914,14 @@
   "tryDemo": "Try demo",
   "tryDemoSubtitle": "Explore every screen with sample data. No server needed.",
   "demoBanner": "Demo: sample data, actions are simulated",
-  "exitDemo": "Exit demo"
+  "exitDemo": "Exit demo",
+  "signInWithApple": "Sign in with Apple",
+  "continueWithoutAccount": "Continue without an account",
+  "continueWithoutAccountHint": "Everything works. Your server list stays on this device; you can sign in later in Settings.",
+  "appleAccount": "Apple Account",
+  "appleAccountHint": "Keeps your server list on your Apple ID, so a new device finds your servers again.",
+  "deleteAccount": "Delete account",
+  "deleteAccountTitle": "Delete your account?",
+  "deleteAccountBody": "Your saved server list is removed from our server and Sign in with Apple is revoked for AGB. Your AGB server and your projects are not touched.",
+  "accountDeleted": "Account deleted"
 }

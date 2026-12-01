@@ -4878,4 +4878,34 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get exitDemo => 'Salir de la demo';
+
+  @override
+  String get signInWithApple => 'Iniciar sesión con Apple';
+
+  @override
+  String get continueWithoutAccount => 'Continuar sin cuenta';
+
+  @override
+  String get continueWithoutAccountHint =>
+      'Todo funciona. Tu lista de servidores se queda en este dispositivo; puedes iniciar sesión más tarde en Ajustes.';
+
+  @override
+  String get appleAccount => 'Cuenta de Apple';
+
+  @override
+  String get appleAccountHint =>
+      'Guarda tu lista de servidores en tu Apple ID para que un dispositivo nuevo los vuelva a encontrar.';
+
+  @override
+  String get deleteAccount => 'Eliminar cuenta';
+
+  @override
+  String get deleteAccountTitle => '¿Eliminar tu cuenta?';
+
+  @override
+  String get deleteAccountBody =>
+      'Tu lista de servidores guardada se borra de nuestro servidor y se revoca Iniciar sesión con Apple para AGB. Tu servidor AGB y tus proyectos no se tocan.';
+
+  @override
+  String get accountDeleted => 'Cuenta eliminada';
 }

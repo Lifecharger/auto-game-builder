@@ -7,6 +7,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/apple_auth_service.dart';
 import '../config.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -308,6 +309,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
+            if (AppleAuthService.instance.isSupported) ...[
+              const SizedBox(height: 16),
+              const _AppleAccountCard(),
+            ],
             const SizedBox(height: 16),
 
             // API URL card
@@ -1488,6 +1493,120 @@ class _QrScanScreenState extends State<_QrScanScreen> {
           _scanned = true;
           Navigator.of(context).pop(barcode!.rawValue);
         },
+      ),
+    );
+  }
+}
+
+
+/// Sign in with Apple in Settings (iPhone / Mac): sign in, sign out, and the
+/// in-app account deletion App Store 5.1.1(v) asks for.
+class _AppleAccountCard extends StatefulWidget {
+  const _AppleAccountCard();
+
+  @override
+  State<_AppleAccountCard> createState() => _AppleAccountCardState();
+}
+
+class _AppleAccountCardState extends State<_AppleAccountCard> {
+  final AppleAuthService _apple = AppleAuthService.instance;
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function() body) async {
+    setState(() => _busy = true);
+    try {
+      await body();
+    } catch (e) {
+      if (mounted) {
+        AppToast.of(context).show(AppLocalizations.of(context)!.signInFailed(e), error: true);
+      }
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _delete() async {
+    final l10n = AppLocalizations.of(context)!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.deleteAccountTitle),
+        content: Text(l10n.deleteAccountBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.deleteAccount),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(() async {
+      final deleted = await _apple.deleteAccount();
+      if (deleted && mounted) AppToast.of(context).show(l10n.accountDeleted);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return ListenableBuilder(
+      listenable: _apple,
+      builder: (context, _) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.apple),
+                  const SizedBox(width: 8),
+                  Text(l10n.appleAccount, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(l10n.appleAccountHint, style: TextStyle(color: Colors.grey.shade400, fontSize: 13)),
+              const SizedBox(height: 12),
+              if (_apple.isSignedIn) ...[
+                if (_apple.email != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(_apple.email!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _run(_apple.signOut),
+                    icon: const Icon(Icons.logout),
+                    label: Text(l10n.signOut),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    key: const ValueKey('delete-apple-account'),
+                    style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                    onPressed: _busy ? null : _delete,
+                    icon: const Icon(Icons.delete_forever_outlined),
+                    label: Text(l10n.deleteAccount),
+                  ),
+                ),
+              ] else
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: Colors.black, foregroundColor: Colors.white),
+                    onPressed: _busy ? null : () => _run(() async => _apple.signIn()),
+                    icon: const Icon(Icons.apple),
+                    label: Text(l10n.signInWithApple),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

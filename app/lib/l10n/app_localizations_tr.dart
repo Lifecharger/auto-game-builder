@@ -4824,4 +4824,34 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get exitDemo => 'Demodan çık';
+
+  @override
+  String get signInWithApple => 'Apple ile giriş yap';
+
+  @override
+  String get continueWithoutAccount => 'Hesapsız devam et';
+
+  @override
+  String get continueWithoutAccountHint =>
+      'Her şey çalışır. Sunucu listen bu cihazda kalır; daha sonra Ayarlar\'dan giriş yapabilirsin.';
+
+  @override
+  String get appleAccount => 'Apple Hesabı';
+
+  @override
+  String get appleAccountHint =>
+      'Sunucu listeni Apple kimliğinde tutar; yeni bir cihaz sunucularını yeniden bulur.';
+
+  @override
+  String get deleteAccount => 'Hesabı sil';
+
+  @override
+  String get deleteAccountTitle => 'Hesabın silinsin mi?';
+
+  @override
+  String get deleteAccountBody =>
+      'Kayıtlı sunucu listen sunucumuzdan silinir ve AGB için Apple ile giriş iptal edilir. AGB sunucuna ve projelerine dokunulmaz.';
+
+  @override
+  String get accountDeleted => 'Hesap silindi';
 }

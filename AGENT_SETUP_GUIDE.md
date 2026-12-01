@@ -2,6 +2,8 @@
 
 This file is meant to be read by an AI agent (Claude, Gemini, Codex, etc.) to automatically configure Auto Game Builder on a user's machine.
 
+**Pick the host first.** A **Mac** is the recommended host: it is the only one that can build and upload iOS apps (Xcode), and it runs AGB as an always-on launchd service. Windows and Linux hosts work for Android, desktop and web builds. Everything below applies to all three; the macOS-only parts are in [section 11](#11-macos-host--ios-builds-recommended).
+
 ## Project Structure
 
 ```
@@ -31,7 +33,10 @@ auto-game-builder/
       ai_tools.py             # AI agent invokers (Claude, Gemini, Codex, Aider)
       autofix_engine.py       # Auto-fix issue queue + execution
       build_engine.py         # Build orchestration (Flutter, Godot, Phaser, React Native, Python)
-      deploy_engine.py        # Deploy to Google Play (AAB upload, version bumping)
+      deploy_engine.py        # Deploy: version bump, build, upload (aab / apk / ios / dual = AAB + IPA)
+      apple_manager.py        # iOS: Xcode archive + export, signing, App Store Connect upload
+      store_status.py         # Play tracks + App Store versions/builds, promote, submit for review
+      users.py / access.py    # Multi-user: admin + member roles, per-user API keys
       app_detector.py         # Auto-detect project types from marker files
       local_agent.py          # Local AI (Aider + Ollama) process management
       internet_monitor.py     # Connection status tracking
@@ -48,12 +53,13 @@ auto-game-builder/
       godot_fix.txt
       anr_fix.txt
     automations/            # Generated automation scripts (auto-managed)
-  app/                      # Flutter mobile app (don't touch during setup)
+  app/                      # Flutter companion app: Android, iPhone, Windows (don't touch during setup)
   worker/                   # Cloudflare Worker proxy
     index.js                  # Worker code (HMAC verification + API key validation)
     wrangler.toml             # Worker deployment config (gitignored)
     wrangler.toml.example     # Template
-  tools/                    # Asset generation toolkit, organized by vendor
+  tools/                    # Asset generation + store toolkit, organized by vendor
+    apple/                    # App Store Connect capabilities, Game Center, profiles, entitlements
     pixellab/                 # PixelLab SDK wrappers (pixel art, backgrounds, UI)
     meshy/                    # Meshy AI 3D generation (text/image → 3D, rig, animate)
     tripo/                    # Tripo3D (official SDK + Studio JWT browser path)
@@ -121,6 +127,12 @@ This is the main config file. Create it from `settings.example.json` or edit the
   "developer": {
     "developer_name": ""
   },
+  "apple": {
+    "key_id": "",
+    "issuer_id": "",
+    "key_file": "",
+    "team_id": ""
+  },
   "security": {
     "api_key": "",
     "hmac_secret": ""
@@ -148,6 +160,9 @@ This is the main config file. Create it from `settings.example.json` or edit the
 | `keys_dir` | Ask the user where signing keystores are stored | `~/keys` or `%USERPROFILE%\keys` |
 | `tools_dir` | Override path to asset generation scripts. Leave unset to use the repo's own `tools/` folder (recommended). | `~/Projects/auto-game-builder/tools` |
 | `service_account_key` | Path to Google Play API service account JSON (optional) | `~/keys/play-api.json` |
+| `apple.key_id` / `apple.issuer_id` | App Store Connect → Users and Access → Integrations → App Store Connect API (ask the user; macOS host only) | `ABC123DEFG` / a UUID |
+| `apple.key_file` | Path to the downloaded `AuthKey_<key_id>.p8` — keep it outside the repo | `~/keys/AuthKey_ABC123DEFG.p8` |
+| `apple.team_id` | developer.apple.com → Membership details | `N12345ABCD` |
 | `ollama_url` | Default: `http://localhost:11434`. Only change if Ollama runs on a different host/port | `http://localhost:11434` |
 
 **On Windows**, use forward slashes or escaped backslashes in JSON: `"C:/flutter/bin/flutter"` or `"C:\\flutter\\bin\\flutter"`.
@@ -450,6 +465,10 @@ The server auto-detects project types based on marker files:
 | **Python** | `pyproject.toml` | `python -m build` | None |
 | **Custom** | None (manual) | User-defined | None |
 
+### 8b. Build targets
+
+`POST /api/apps/{id}/deploy` takes `build_target`: `aab`, `apk`, `ios` (macOS only), `dual` (AAB + IPA in one run, one version bump — macOS only), plus desktop/web targets per engine. Flutter and Godot 4 both build iOS.
+
 ### 9. Verification
 
 After configuring, verify the setup works:
@@ -487,7 +506,12 @@ curl http://localhost:8000/api/health
 | `GET` | `/api/apps` | List all apps |
 | `POST` | `/api/apps` | Create new app |
 | `POST` | `/api/apps/scan` | Auto-discover projects in projects_root |
-| `POST` | `/api/apps/{id}/deploy` | Build + optional Google Play upload |
+| `POST` | `/api/apps/{id}/deploy` | Build + optional upload (`{"track": "internal", "build_target": "dual", "upload": true}`) |
+| `GET` | `/api/apps/{id}/deploy/status` | Phase and message of the running/last deploy |
+| `GET` | `/api/apps/{id}/store-status` | Play tracks + App Store versions and builds |
+| `POST` | `/api/apps/{id}/promote` | Play: promote a track; Apple: attach a TestFlight build to the App Store version |
+| `POST` | `/api/apps/{id}/submit-for-review` | Apple: submit the version with its ready purchases, subscriptions, Game Center items |
+| `GET/POST` | `/api/users` | Multi-user accounts (admin key only) |
 | `GET/POST` | `/api/apps/{id}/tasks` | List/create tasks |
 | `GET/POST` | `/api/issues` | List/create issues |
 | `POST` | `/api/automations` | Create automation job |
@@ -498,6 +522,17 @@ curl http://localhost:8000/api/health
 | `POST` | `/api/chat` | AI chat with specialist routing |
 | `GET/PUT` | `/api/apps/{id}/mcp` | Get/set per-app MCP servers |
 | `POST` | `/api/mcp/presets/auto-setup` | Auto-configure preset MCPs |
+
+### 11. macOS host + iOS builds (recommended)
+
+1. **Xcode** from the Mac App Store, then `sudo xcode-select -s /Applications/Xcode.app` and `xcodebuild -runFirstLaunch`.
+2. **Homebrew** tools: `brew install cocoapods cloudflared node python@3.12`. Flutter via `brew install --cask flutter` or the SDK zip.
+3. **Python venv** in the repo: `python3 -m venv .venv && .venv/bin/pip install -r server/requirements.txt`. `start_agb.sh` activates it and starts the server.
+4. **Apple credentials** (ask the user — never create them yourself): an Apple Developer Program membership, an App Store Connect API key (`apple.*` in settings.json), and an Apple Distribution certificate in the login keychain. AGB unlocks the keychain for head-less builds and creates bundle ids and provisioning profiles itself.
+5. **Always-on service**: create `~/Library/LaunchAgents/<label>.plist` that runs `start_agb.sh` with `RunAtLoad` and `KeepAlive` true, load it with `launchctl bootstrap gui/$(id -u) <plist>`, restart with `launchctl kickstart gui/$(id -u)/<label>` (add `-k` only when nothing is building — a restart drops the in-memory build queue).
+6. **Check**: `curl localhost:8000/api/health`, then queue one `dual` build of a small Flutter project and watch `/api/apps/{id}/deploy/status`.
+
+> Git pushes from an SSH session can fail on macOS (the login keychain is locked there). Give the host a credential that does not need the keychain — e.g. an SSH key added to the GitHub account with the remote set to `git@github.com:...` — if release commits must be pushed while nobody is logged in.
 
 ## Rules For The Agent
 
@@ -513,4 +548,6 @@ curl http://localhost:8000/api/health
 10. **Monorepo layout**: The Flutter app is in `app/`, not the repo root. `pubspec.yaml` is at `app/pubspec.yaml`. The server handles this automatically via `_resolve_flutter_root()`.
 11. **Security keys are auto-generated** — never manually set `api_key` or `hmac_secret`. Start the server once and it fills them in.
 12. **MCP servers are optional** — only configure servers the user has API keys for. Cloud MCPs (godot, cloudflare) require Claude Max.
-13. **Report** a summary of what you found, what you configured, and what's still missing.
+13. **Never create Apple or Google credentials** (API keys, certificates, service accounts) — ask the user for them, store only paths in settings.json, never the key contents in the repo.
+14. **Don't restart a running server** that is building: check `/api/apps/{id}/deploy/status` for every app first.
+15. **Report** a summary of what you found, what you configured, and what's still missing.

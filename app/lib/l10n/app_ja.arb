@@ -1359,5 +1359,14 @@
   "tryDemo": "デモを試す",
   "tryDemoSubtitle": "サンプルデータですべての画面を試せます。サーバーは不要です。",
   "demoBanner": "デモ: サンプルデータ、操作はシミュレーションです",
-  "exitDemo": "デモを終了"
+  "exitDemo": "デモを終了",
+  "signInWithApple": "Appleでサインイン",
+  "continueWithoutAccount": "アカウントなしで続ける",
+  "continueWithoutAccountHint": "すべての機能が使えます。サーバー一覧はこの端末に保存され、後から設定でサインインできます。",
+  "appleAccount": "Appleアカウント",
+  "appleAccountHint": "サーバー一覧をApple IDに保存し、新しい端末でもサーバーを見つけられるようにします。",
+  "deleteAccount": "アカウントを削除",
+  "deleteAccountTitle": "アカウントを削除しますか？",
+  "deleteAccountBody": "保存されたサーバー一覧が当社サーバーから削除され、AGBの「Appleでサインイン」が取り消されます。AGBサーバーとプロジェクトはそのままです。",
+  "accountDeleted": "アカウントを削除しました"
 }

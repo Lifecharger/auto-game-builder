@@ -67,6 +67,7 @@
 		D1874B8527B621E28D2D7D2A /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		D9728A935100618A38A58EB7 /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 		E3EA994EEC1FB95765C45AF2 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
+		F69973DF265D3AC0E71E545A /* Runner.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -155,6 +156,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				F69973DF265D3AC0E71E545A /* Runner.entitlements */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -493,6 +495,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = N93RGMQBMG;
 				ENABLE_BITCODE = NO;
@@ -501,16 +504,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lifecharger.appmanager;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -688,6 +681,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = N93RGMQBMG;
 				ENABLE_BITCODE = NO;
@@ -696,16 +690,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lifecharger.appmanager;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -721,6 +705,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = N93RGMQBMG;
 				ENABLE_BITCODE = NO;
@@ -729,16 +714,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
-				DEVELOPMENT_TEAM = N93RGMQBMG;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lifecharger.appmanager;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";

@@ -54,6 +54,9 @@ dependencies:
   device_info_plus: ^10.1.2
   video_player: ^2.9.2
   google_sign_in: ^6.2.0
+  sign_in_with_apple: ^8.2.0
+  flutter_secure_storage: ^9.2.2
+  crypto: ^3.0.7
   extension_google_sign_in_as_googleapis_auth: ^2.0.12
   in_app_purchase: ^3.3.0
   # StoreKit transactions (iOS purchase recovery, purchase_gate.dart)

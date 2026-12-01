@@ -8283,6 +8283,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exit demo'**
   String get exitDemo;
+
+  /// No description provided for @signInWithApple.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Apple'**
+  String get signInWithApple;
+
+  /// No description provided for @continueWithoutAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue without an account'**
+  String get continueWithoutAccount;
+
+  /// No description provided for @continueWithoutAccountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything works. Your server list stays on this device; you can sign in later in Settings.'**
+  String get continueWithoutAccountHint;
+
+  /// No description provided for @appleAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple Account'**
+  String get appleAccount;
+
+  /// No description provided for @appleAccountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps your server list on your Apple ID, so a new device finds your servers again.'**
+  String get appleAccountHint;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account?'**
+  String get deleteAccountTitle;
+
+  /// No description provided for @deleteAccountBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved server list is removed from our server and Sign in with Apple is revoked for AGB. Your AGB server and your projects are not touched.'**
+  String get deleteAccountBody;
+
+  /// No description provided for @accountDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Account deleted'**
+  String get accountDeleted;
 }
 
 class _AppLocalizationsDelegate

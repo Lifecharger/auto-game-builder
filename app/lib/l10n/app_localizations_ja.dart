@@ -4714,4 +4714,34 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exitDemo => 'デモを終了';
+
+  @override
+  String get signInWithApple => 'Appleでサインイン';
+
+  @override
+  String get continueWithoutAccount => 'アカウントなしで続ける';
+
+  @override
+  String get continueWithoutAccountHint =>
+      'すべての機能が使えます。サーバー一覧はこの端末に保存され、後から設定でサインインできます。';
+
+  @override
+  String get appleAccount => 'Appleアカウント';
+
+  @override
+  String get appleAccountHint =>
+      'サーバー一覧をApple IDに保存し、新しい端末でもサーバーを見つけられるようにします。';
+
+  @override
+  String get deleteAccount => 'アカウントを削除';
+
+  @override
+  String get deleteAccountTitle => 'アカウントを削除しますか？';
+
+  @override
+  String get deleteAccountBody =>
+      '保存されたサーバー一覧が当社サーバーから削除され、AGBの「Appleでサインイン」が取り消されます。AGBサーバーとプロジェクトはそのままです。';
+
+  @override
+  String get accountDeleted => 'アカウントを削除しました';
 }

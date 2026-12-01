@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../config.dart';
 import '../services/auth_service.dart';
 import '../services/drive_service.dart';
+import '../services/server_sync.dart';
 import '../services/lifecharger_analytics.dart';
 import '../services/usage_events.dart';
 import '../main.dart';
@@ -269,10 +270,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     await AppConfig.setBaseUrl(url);
     Analytics.log('tutorial_complete');
 
-    // Save to Google Drive if signed in
-    if (AuthService.instance.isSignedIn) {
+    // Keep it on the signed-in account (Google Drive or Apple), if any
+    if (ServerSync.available) {
       try {
-        await DriveService.instance.saveServer(
+        await ServerSync.saveServer(
           ServerConnection(
             name: Uri.parse(url).host,
             url: url,
@@ -280,7 +281,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         );
       } catch (e) {
-        debugPrint('Drive save failed: $e');
+        debugPrint('Server list save failed: $e');
       }
     }
 

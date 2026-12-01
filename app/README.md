@@ -12,6 +12,7 @@ Runs on **Android**, **iPhone** and **Windows**.
 - **Issues and tasks** — report bugs and ideas, queue AI fixes, follow each task until it is done.
 - **Studio actions** — design, code, balance and asset reviews that turn into tasks for the AI agents.
 - **Reports and control** — store and analytics reports, server controls, multi-user management for admins.
+- **Accounts are optional** — continue without an account, or sign in with Google (server list in Google Drive) or Apple (server list on your Apple ID, iPhone/Mac).
 - **Demo mode** — tap **Try demo** on the first screen to explore the app offline on sample data. No server needed, nothing is sent anywhere, and leaving the demo wipes it.
 
 ## Connecting to your server

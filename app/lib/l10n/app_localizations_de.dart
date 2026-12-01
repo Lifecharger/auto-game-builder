@@ -4867,4 +4867,34 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exitDemo => 'Demo beenden';
+
+  @override
+  String get signInWithApple => 'Mit Apple anmelden';
+
+  @override
+  String get continueWithoutAccount => 'Ohne Konto fortfahren';
+
+  @override
+  String get continueWithoutAccountHint =>
+      'Alles funktioniert. Deine Serverliste bleibt auf diesem Gerät; anmelden kannst du dich später in den Einstellungen.';
+
+  @override
+  String get appleAccount => 'Apple-Konto';
+
+  @override
+  String get appleAccountHint =>
+      'Speichert deine Serverliste in deiner Apple-ID, damit ein neues Gerät deine Server wiederfindet.';
+
+  @override
+  String get deleteAccount => 'Konto löschen';
+
+  @override
+  String get deleteAccountTitle => 'Konto löschen?';
+
+  @override
+  String get deleteAccountBody =>
+      'Deine gespeicherte Serverliste wird von unserem Server entfernt und „Mit Apple anmelden“ wird für AGB widerrufen. Dein AGB-Server und deine Projekte bleiben unberührt.';
+
+  @override
+  String get accountDeleted => 'Konto gelöscht';
 }

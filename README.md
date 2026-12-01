@@ -35,17 +35,11 @@ Shipping a game is mostly not making the game: it is version bumps, signing, upl
 | 🔒 **Yours** | Self-hosted, API-key + HMAC protected, multi-user, open source (GPL-3.0) |
 | 🎮 **Try first** | Open the app and tap **Try demo** — the whole app runs offline on sample data |
 
-**Jump to:** [Features](#features) · [Security](#security) · [Architecture](#architecture) · [Quick Start](#quick-start) · [Prerequisites](#prerequisites) · [API](#api-reference) · [Roadmap](#roadmap)
+**Jump to:** [My games](#see-my-games) · [Features](#features) · [Security](#security) · [Architecture](#architecture) · [Quick Start](#quick-start) · [Prerequisites](#prerequisites) · [API](#api-reference) · [Roadmap](#roadmap)
 
-## See It in Action
+## See My Games
 
-**[Lifecharger on Google Play](https://play.google.com/store/apps/developer?id=Lifecharger)** — [Arcade Snake](https://play.google.com/store/apps/details?id=com.lifecharger.arcadesnake) was built and deployed entirely through Auto Game Builder's automation pipeline. Check it out as a demo of what this tool can do.
-
-**[In-Progress APKs (Google Drive)](https://drive.google.com/drive/folders/1p29egH2JkXLpU-o7IqdnH5IIsy2a9sE3?usp=drive_link)** — Raw development builds of games and apps currently being made with Auto Game Builder. **Fair warning:**
-- These are **not playtested** — expect rough edges and broken flows
-- These are **not audited** — no security or quality review has been done
-- Several are **in the middle of a refactor** by Claude Code (via Auto Game Builder) using templates from [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) — features may be half-implemented or temporarily broken as the AI agents restructure and improve them
-- Treat these as a snapshot of active development, not finished products
+Every game on **[Lifecharger on Google Play](https://play.google.com/store/apps/developer?id=Lifecharger)** is built, shipped and maintained with Auto Game Builder.
 
 ## Features
 
@@ -132,6 +126,11 @@ Extend AI agent capabilities with Model Context Protocol servers:
 - **Admin** sees everything; **members** see and act only on the apps they own
 - Each user gets their own API key (shown once, stored hashed, rotatable)
 - Lets a teammate or family member build their own games on the same server
+
+### Accounts Are Optional
+- **Continue without an account** — the full app works; your server list just stays on that device
+- **Sign in with Google** keeps the server list in your Google Drive; **Sign in with Apple** (iPhone/Mac) keeps it on your Apple ID — so a new phone finds your servers again
+- In-app account deletion for Apple accounts
 
 ### Demo Mode
 - **Try demo** on the companion app's first screen runs the whole app offline on sample data — no server, nothing sent anywhere

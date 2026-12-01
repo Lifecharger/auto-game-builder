@@ -4819,4 +4819,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exitDemo => 'Exit demo';
+
+  @override
+  String get signInWithApple => 'Sign in with Apple';
+
+  @override
+  String get continueWithoutAccount => 'Continue without an account';
+
+  @override
+  String get continueWithoutAccountHint =>
+      'Everything works. Your server list stays on this device; you can sign in later in Settings.';
+
+  @override
+  String get appleAccount => 'Apple Account';
+
+  @override
+  String get appleAccountHint =>
+      'Keeps your server list on your Apple ID, so a new device finds your servers again.';
+
+  @override
+  String get deleteAccount => 'Delete account';
+
+  @override
+  String get deleteAccountTitle => 'Delete your account?';
+
+  @override
+  String get deleteAccountBody =>
+      'Your saved server list is removed from our server and Sign in with Apple is revoked for AGB. Your AGB server and your projects are not touched.';
+
+  @override
+  String get accountDeleted => 'Account deleted';
 }

@@ -1359,5 +1359,14 @@
   "tryDemo": "Experimentar a demo",
   "tryDemoSubtitle": "Explore todas as telas com dados de exemplo. Não precisa de servidor.",
   "demoBanner": "Demo: dados de exemplo, ações simuladas",
-  "exitDemo": "Sair da demo"
+  "exitDemo": "Sair da demo",
+  "signInWithApple": "Iniciar sessão com a Apple",
+  "continueWithoutAccount": "Continuar sem conta",
+  "continueWithoutAccountHint": "Tudo funciona. A sua lista de servidores fica neste dispositivo; pode iniciar sessão mais tarde nas Definições.",
+  "appleAccount": "Conta Apple",
+  "appleAccountHint": "Guarda a sua lista de servidores no seu ID Apple, para que um novo dispositivo os volte a encontrar.",
+  "deleteAccount": "Eliminar conta",
+  "deleteAccountTitle": "Eliminar a sua conta?",
+  "deleteAccountBody": "A sua lista de servidores guardada é removida do nosso servidor e o início de sessão com a Apple é revogado para a AGB. O seu servidor AGB e os seus projetos não são afetados.",
+  "accountDeleted": "Conta eliminada"
 }
