@@ -9,7 +9,7 @@
 Self-hosted · Android + iOS · Google Play + App Store · AI agents that work through your task list
 
 [![Google Play](https://img.shields.io/badge/Google%20Play-Download-green?logo=google-play)](https://play.google.com/store/apps/details?id=com.lifecharger.appmanager)
-![App Store](https://img.shields.io/badge/App%20Store-coming%20soon-lightgrey?logo=apple)
+[![App Store](https://img.shields.io/badge/App%20Store-Download-blue?logo=apple)](https://apps.apple.com/app/id6837971466)
 ![Server](https://img.shields.io/badge/server-macOS%20%7C%20Windows%20%7C%20Linux-blue)
 ![Engines](https://img.shields.io/badge/engines-Flutter%20%7C%20Godot%20%7C%20Unity%20%7C%20Phaser-purple)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
