@@ -1,11 +1,41 @@
+<div align="center">
+
+<img src="app/store_icon_1024.png" alt="Auto Game Builder" width="120" />
+
 # Auto Game Builder
 
+**Your own game studio pipeline — build, ship and fix games from your phone.**
+
+Self-hosted · Android + iOS · Google Play + App Store · AI agents that work through your task list
+
 [![Google Play](https://img.shields.io/badge/Google%20Play-Download-green?logo=google-play)](https://play.google.com/store/apps/details?id=com.lifecharger.appmanager)
+![App Store](https://img.shields.io/badge/App%20Store-coming%20soon-lightgrey?logo=apple)
+![Server](https://img.shields.io/badge/server-macOS%20%7C%20Windows%20%7C%20Linux-blue)
+![Engines](https://img.shields.io/badge/engines-Flutter%20%7C%20Godot%20%7C%20Unity%20%7C%20Phaser-purple)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-A self-hosted game project management system for indie developers. Manage builds, Google Play and App Store releases, AI-powered bug fixes, and automation — all from your phone.
+<img src="docs/screenshots/welcome.png" alt="Welcome screen with Try demo" width="260" />&nbsp;&nbsp;&nbsp;<img src="docs/screenshots/dashboard.png" alt="Dashboard with Google Play and App Store channels per game" width="260" />
 
-The server runs on your own development machine. **A Mac is the recommended host**: it builds Android and iOS from one place, uploads to Google Play and App Store Connect, and runs as an always-on background service. Windows and Linux hosts still work for Android, desktop and web builds. The companion app runs on **Android, iPhone and Windows**, and has an offline **demo mode** so you can try it without a server.
+<sub>Left: try the app without a server. Right: every game with its Play tracks and App Store state (demo data).</sub>
+
+</div>
+
+---
+
+## Why
+
+Shipping a game is mostly not making the game: it is version bumps, signing, uploads, store tracks, review submissions, and a long list of small fixes. Auto Game Builder runs that whole loop on your own machine and puts it in your pocket:
+
+| | |
+|---|---|
+| 🚀 **One tap, both stores** | Build Android and iOS together, upload to Google Play and TestFlight, then promote or send to App Review from the phone |
+| 👀 **See every channel** | Each game card lists every active Play track and its App Store state — live, in review, TestFlight, or not released yet |
+| 🤖 **AI that works the backlog** | Claude Code (or Gemini, Codex, a local model) picks up tasks, fixes bugs, runs the tests, and reports back |
+| 🍎 **Mac-native** | Run the server on a Mac for iOS builds, App Store Connect uploads and an always-on background service |
+| 🔒 **Yours** | Self-hosted, API-key + HMAC protected, multi-user, open source (GPL-3.0) |
+| 🎮 **Try first** | Open the app and tap **Try demo** — the whole app runs offline on sample data |
+
+**Jump to:** [Features](#features) · [Security](#security) · [Architecture](#architecture) · [Quick Start](#quick-start) · [Prerequisites](#prerequisites) · [API](#api-reference) · [Roadmap](#roadmap)
 
 ## See It in Action
 
