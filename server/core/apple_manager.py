@@ -12,8 +12,10 @@ Handles:
 import json
 import logging
 import os
+import plistlib
 import re
 import shutil
+from datetime import datetime, timezone
 import subprocess
 import time
 from typing import Callable, Optional
@@ -30,6 +32,43 @@ IOS_TRACK_MAP = {
     "beta": "testflight_external",
     "production": "appstore",
 }
+
+# Entitlement key -> (App Store Connect capabilityType, capability settings or None).
+# The bundle ID must carry the capability, otherwise the App Store profile lacks the entitlement
+# and exportArchive refuses to sign ("profile doesn't include the ... entitlement").
+ENTITLEMENT_CAPABILITIES: dict[str, tuple[str, Optional[list]]] = {
+    "com.apple.developer.applesignin": (
+        "APPLE_ID_AUTH",
+        [{"key": "APPLE_ID_AUTH_APP_CONSENT", "options": [{"key": "PRIMARY_APP_CONSENT"}]}],
+    ),
+    "com.apple.developer.game-center": ("GAME_CENTER", None),
+    "aps-environment": ("PUSH_NOTIFICATIONS", None),
+    "com.apple.developer.associated-domains": ("ASSOCIATED_DOMAINS", None),
+}
+
+# Entitlements every App Store profile carries on its own (no capability needed).
+_BASE_PROFILE_ENTITLEMENTS = {
+    "application-identifier", "com.apple.developer.team-identifier",
+    "keychain-access-groups", "get-task-allow", "beta-reports-active",
+}
+
+# Where Xcode looks for installed provisioning profiles (Xcode 16+ first, then the legacy folder).
+_PROFILE_DIRS = (
+    os.path.join("~", "Library", "Developer", "Xcode", "UserData", "Provisioning Profiles"),
+    os.path.join("~", "Library", "MobileDevice", "Provisioning Profiles"),
+)
+
+
+def read_entitlement_keys(path: str) -> set[str]:
+    """Top-level keys of an .entitlements plist; empty set when the file does not exist."""
+    if not os.path.isfile(path):
+        return set()
+    with open(path, "rb") as f:
+        try:
+            data = plistlib.load(f)
+        except Exception as e:
+            raise RuntimeError(f"Cannot parse entitlements file {path}") from e
+    return set(data.keys()) if isinstance(data, dict) else set()
 
 
 
@@ -195,12 +234,116 @@ class AppleManager:
             logger.error("[AppleManager] Error registering bundle ID %s: %s", identifier, e)
             return None
 
-    def ensure_provisioning_profile(self, identifier: str) -> bool:
-        """Download or create App Store provisioning profile using Fastlane sigh."""
+    def ensure_bundle_capabilities(self, bundle_resource_id: str, entitlement_keys: set[str],
+                                   log: Optional[Callable[[str], None]] = None) -> tuple[bool, bool]:
+        """Enable on the bundle ID every capability the app's entitlements need.
+
+        Returns (ok, changed). changed=True means a capability was just added, so any existing
+        App Store profile is stale and must be regenerated."""
+        say = log or (lambda m: logger.info("[AppleManager] %s", m))
+        wanted = {ENTITLEMENT_CAPABILITIES[k] for k in entitlement_keys
+                  if k in ENTITLEMENT_CAPABILITIES}
+        unmapped = entitlement_keys - set(ENTITLEMENT_CAPABILITIES) - _BASE_PROFILE_ENTITLEMENTS
+        if unmapped:
+            say(f"Entitlements not managed automatically (enable them on the bundle ID by hand): "
+                f"{', '.join(sorted(unmapped))}")
+        if not wanted:
+            return True, False
+        try:
+            res = self.api_get(f"bundleIds/{bundle_resource_id}/bundleIdCapabilities",
+                               params={"limit": 200})
+        except Exception as e:
+            say(f"Could not read bundle ID capabilities: {e}")
+            return False, False
+        have = {item.get("attributes", {}).get("capabilityType") for item in res.get("data", [])}
+        changed = False
+        for cap_type, settings in sorted(wanted, key=lambda c: c[0]):
+            if cap_type in have:
+                continue
+            attrs: dict = {"capabilityType": cap_type}
+            if settings:
+                attrs["settings"] = settings
+            payload = {"data": {
+                "type": "bundleIdCapabilities",
+                "attributes": attrs,
+                "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle_resource_id}}},
+            }}
+            try:
+                self.api_post("bundleIdCapabilities", payload)
+            except Exception as e:
+                detail = getattr(getattr(e, "response", None), "text", "") or str(e)
+                say(f"Could not enable {cap_type} on the bundle ID: {detail[-300:]}")
+                return False, changed
+            say(f"Enabled {cap_type} capability on the bundle ID")
+            changed = True
+        return True, changed
+
+    @staticmethod
+    def installed_appstore_profiles(identifier: str) -> list[dict]:
+        """Installed, unexpired App Store distribution profiles for bundle ID [identifier], newest
+        first, as {created, path, name, uuid, entitlements}. Matched on the application identifier,
+        not the name: `sigh --force` names a regenerated profile "<id> AppStore <timestamp>" when
+        the plain name is still taken on the portal."""
+        found = []
+        now = datetime.now(timezone.utc).replace(tzinfo=None)  # plist dates are naive UTC
+        for d in _PROFILE_DIRS:
+            d = os.path.expanduser(d)
+            if not os.path.isdir(d):
+                continue
+            for fn in os.listdir(d):
+                if not fn.endswith(".mobileprovision"):
+                    continue
+                path = os.path.join(d, fn)
+                res = subprocess.run(["security", "cms", "-D", "-i", path],
+                                     capture_output=True, timeout=30)
+                if res.returncode != 0:
+                    continue
+                try:
+                    data = plistlib.loads(res.stdout)
+                except Exception:
+                    logger.warning("[AppleManager] Unreadable provisioning profile %s", fn)
+                    continue
+                ents = data.get("Entitlements") or {}
+                app_id = str(ents.get("application-identifier", ""))
+                if "." not in app_id or app_id.split(".", 1)[1] != identifier:
+                    continue
+                # Development / ad hoc / enterprise profiles cannot sign an App Store export.
+                if (data.get("ProvisionedDevices") or data.get("ProvisionsAllDevices")
+                        or ents.get("get-task-allow")):
+                    continue
+                expires = data.get("ExpirationDate")
+                if expires is not None and expires <= now:
+                    continue
+                created = data.get("CreationDate")
+                if created is None:
+                    continue
+                found.append({"created": created, "path": path, "name": data.get("Name", ""),
+                              "uuid": data.get("UUID", ""), "entitlements": set(ents.keys())})
+        found.sort(key=lambda p: p["created"], reverse=True)
+        return found
+
+    def ensure_provisioning_profile(self, identifier: str, required_entitlements: Optional[set[str]] = None,
+                                    force: bool = False,
+                                    log: Optional[Callable[[str], None]] = None) -> Optional[str]:
+        """Download or create the App Store provisioning profile using Fastlane sigh.
+
+        When the newest installed profile lacks one of [required_entitlements] (a capability was
+        added after it was made) or [force] is set, the profile is regenerated. Returns the UUID
+        of the newest App Store profile for [identifier] (export must pin it: older profiles with
+        the same name stay installed), or None (logged) when no usable profile exists."""
+        say = log or (lambda m: logger.info("[AppleManager] %s", m))
         fastlane_key = self.fastlane_key_file
         if not os.path.isfile(fastlane_key):
-            logger.warning("[AppleManager] Fastlane key file not found at %s", fastlane_key)
-            return False
+            say(f"Fastlane key file not found at {fastlane_key}")
+            return None
+
+        needed = {k for k in (required_entitlements or set()) if k in ENTITLEMENT_CAPABILITIES}
+        if not force and needed:
+            installed = self.installed_appstore_profiles(identifier)
+            if installed and not needed <= installed[0]["entitlements"]:
+                missing = needed - installed[0]["entitlements"]
+                say(f"Profile '{installed[0]['name']}' lacks {', '.join(sorted(missing))}; regenerating")
+                force = True
 
         cmd = [
             "fastlane", "sigh",
@@ -208,24 +351,50 @@ class AppleManager:
             "--api_key_path", fastlane_key,
             "--skip_install", "false",
         ]
+        if force:
+            cmd.append("--force")
         try:
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-            if res.returncode == 0:
-                logger.info("[AppleManager] Provisioning profile ready for %s", identifier)
-                # Clean up any downloaded .mobileprovision in current working dir
-                for f in os.listdir("."):
-                    if f.endswith(".mobileprovision") and identifier in f:
-                        try:
-                            os.remove(f)
-                        except OSError:
-                            pass
-                return True
-            else:
-                logger.warning("[AppleManager] sigh returned %d: %s", res.returncode, res.stderr or res.stdout)
-                return False
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         except Exception as e:
-            logger.error("[AppleManager] Failed to run fastlane sigh: %s", e)
-            return False
+            say(f"Failed to run fastlane sigh: {e}")
+            return None
+        if res.returncode != 0:
+            say(f"fastlane sigh returned {res.returncode}: {(res.stderr or res.stdout)[-500:]}")
+            return None
+        # Clean up the .mobileprovision sigh also drops in the working dir (it is installed already)
+        for f in os.listdir("."):
+            if f.endswith(".mobileprovision") and identifier in f:
+                try:
+                    os.remove(f)
+                except OSError as e:
+                    logger.warning("[AppleManager] Could not remove %s: %s", f, e)
+
+        installed = self.installed_appstore_profiles(identifier)
+        if not installed:
+            say(f"No App Store provisioning profile for {identifier} is installed after sigh")
+            return None
+        newest = installed[0]
+        if not needed <= newest["entitlements"]:
+            missing = needed - newest["entitlements"]
+            say(f"Profile '{newest['name']}' still lacks {', '.join(sorted(missing))} after sigh")
+            return None
+        logger.info("[AppleManager] Provisioning profile '%s' (%s) ready for %s",
+                    newest["name"], newest["uuid"], identifier)
+        return newest["uuid"]
+
+    @staticmethod
+    def pin_export_profile(export_plist: str, identifier: str, profile_uuid: str) -> None:
+        """Point ExportOptions.plist at the profile by UUID. A name is ambiguous when an older
+        profile with that name is still installed: exportArchive then picks the stale one and
+        fails with "profile doesn't include the ... entitlement"."""
+        try:
+            with open(export_plist, "rb") as f:
+                opts = plistlib.load(f)
+        except Exception as e:
+            raise RuntimeError(f"Cannot read {export_plist}") from e
+        opts.setdefault("provisioningProfiles", {})[identifier] = profile_uuid
+        with open(export_plist, "wb") as f:
+            plistlib.dump(opts, f)
 
     def sync_ios_project(self, project_path: str, bundle_id: str, app_name: Optional[str] = None) -> bool:
         """Update Xcode project configuration for the bundle ID, team ID, and export options."""
@@ -242,12 +411,16 @@ class AppleManager:
         # Match runner targets (exclude RunnerTests)
         def _replace_bundle_id(match):
             nonlocal changed
-            changed = True
             indent = match.group(1)
-            return (
-                f"{indent}DEVELOPMENT_TEAM = {self.team_id};\n"
-                f"{indent}PRODUCT_BUNDLE_IDENTIFIER = {bundle_id};"
-            )
+            replacement = f"{indent}PRODUCT_BUNDLE_IDENTIFIER = {bundle_id};"
+            # Add DEVELOPMENT_TEAM only when this buildSettings block lacks it; adding it
+            # unconditionally stacked one more duplicate line per build.
+            block_start = content.rfind("buildSettings = {", 0, match.start())
+            if "DEVELOPMENT_TEAM = " not in content[block_start:match.start()]:
+                replacement = f"{indent}DEVELOPMENT_TEAM = {self.team_id};\n" + replacement
+            if replacement != match.group(0):
+                changed = True
+            return replacement
 
         # Replace standard com.example.<something> or old package name
         old_pattern = r"^(\t+)PRODUCT_BUNDLE_IDENTIFIER = (?!.*RunnerTests)[\w\.\-]+;"
@@ -669,23 +842,45 @@ storyboard/use_launch_screen_storyboard=true
 
         Returns: (success: bool, ipa_path: str, log_output: str)
         """
-        self.unlock_keychain()
-        self.sync_ios_project(project_path, bundle_id, app_name)
-        self.ensure_bundle_id(bundle_id, app_name)
-        self.ensure_provisioning_profile(bundle_id)
-
-        workspace = os.path.join(project_path, "ios", "Runner.xcworkspace")
-        archive_path = os.path.join(project_path, "build", "ios", "Runner.xcarchive")
-        export_path = os.path.join(project_path, "build", "ios", "ipa")
-        export_plist = os.path.join(project_path, "ios", "ExportOptions.plist")
-        os.makedirs(export_path, exist_ok=True)
-
         logs: list[str] = []
 
         def _log(msg: str):
             logs.append(msg)
             if log_callback:
                 log_callback(msg)
+
+        self.unlock_keychain()
+        self.sync_ios_project(project_path, bundle_id, app_name)
+
+        # Capabilities -> bundle ID -> profile. The manual-signing export needs an App Store
+        # profile that carries every entitlement in Runner.entitlements (e.g. Sign in with Apple).
+        try:
+            ent_keys = read_entitlement_keys(os.path.join(project_path, "ios", "Runner", "Runner.entitlements"))
+        except RuntimeError as e:
+            _log(str(e))
+            return False, "", "\n".join(logs)
+        bundle_res_id = self.ensure_bundle_id(bundle_id, app_name)
+        if not bundle_res_id:
+            _log(f"Bundle ID {bundle_id} is not registered and could not be created")
+            return False, "", "\n".join(logs)
+        caps_ok, caps_changed = self.ensure_bundle_capabilities(bundle_res_id, ent_keys, _log)
+        if not caps_ok:
+            return False, "", "\n".join(logs)
+        profile_uuid = self.ensure_provisioning_profile(bundle_id, ent_keys, force=caps_changed, log=_log)
+        if not profile_uuid:
+            _log(f"App Store provisioning profile for {bundle_id} is not ready")
+            return False, "", "\n".join(logs)
+
+        workspace = os.path.join(project_path, "ios", "Runner.xcworkspace")
+        archive_path = os.path.join(project_path, "build", "ios", "Runner.xcarchive")
+        export_path = os.path.join(project_path, "build", "ios", "ipa")
+        export_plist = os.path.join(project_path, "ios", "ExportOptions.plist")
+        os.makedirs(export_path, exist_ok=True)
+        try:
+            self.pin_export_profile(export_plist, bundle_id, profile_uuid)
+        except RuntimeError as e:
+            _log(str(e))
+            return False, "", "\n".join(logs)
 
         # Step 0: Ensure Flutter Generated.xcconfig matches pubspec.yaml
         pubspec = os.path.join(project_path, "pubspec.yaml")
@@ -704,7 +899,14 @@ storyboard/use_launch_screen_storyboard=true
             res = subprocess.run(["pod", "install"], cwd=os.path.join(project_path, "ios"),
                                  capture_output=True, text=True, timeout=300)
             if res.returncode != 0:
-                _log(f"pod install warning: {res.stderr[:200]}")
+                # CocoaPods reports its errors on stdout; archiving without a completed
+                # install only fails later with an opaque "Check Pods Manifest.lock" error.
+                output = (res.stdout + "\n" + res.stderr).strip()
+                _log(f"pod install failed (exit {res.returncode}): {output[-1500:]}")
+                return False, "", "\n".join(logs)
+            if not os.path.isfile(os.path.join(project_path, "ios", "Pods", "Manifest.lock")):
+                _log("pod install finished but ios/Pods/Manifest.lock is missing")
+                return False, "", "\n".join(logs)
 
         # Step 2: Archive workspace with CODE_SIGNING_ALLOWED=NO
         _log("Archiving iOS release...")
