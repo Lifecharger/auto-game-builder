@@ -163,13 +163,11 @@ void main() {
 
   test('a member stays in Code mode', () {
     UserSession.instance.setForTest(const CurrentUser(id: 2, name: 'User 2', role: 'member'));
-    ModeService.setMode(ModeService.asset);
-    expect(ModeService.isCode, isTrue);
     ModeService.setMode(ModeService.delivery);
     expect(ModeService.isCode, isTrue);
 
     UserSession.instance.setForTest(const CurrentUser(id: 1, name: 'admin', role: 'admin'));
-    ModeService.setMode(ModeService.asset);
-    expect(ModeService.isAsset, isTrue);
+    ModeService.setMode(ModeService.delivery);
+    expect(ModeService.isDelivery, isTrue);
   });
 }

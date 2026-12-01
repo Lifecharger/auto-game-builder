@@ -7,7 +7,6 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../config.dart';
-import '../services/auth_service.dart';
 import '../services/drive_service.dart';
 import '../services/server_sync.dart';
 import '../services/lifecharger_analytics.dart';

@@ -106,10 +106,6 @@ flutter:
 
   assets:
     - assets/lifecharger_intro/
-    - assets/jigsaw_secenekler.json
-    - assets/cbn_secenekler.json
-    - assets/karakter_secenekler.json
-    - assets/kart_secenekler.json     # #323 Kart Modu profilleri
 
   # To add assets to your application, add an assets section, like this:
   # assets:

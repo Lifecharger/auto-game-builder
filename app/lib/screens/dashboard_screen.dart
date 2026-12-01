@@ -290,15 +290,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           ],
         ),
         actions: [
-          // Asset / Delivery modes and the project scan are server-wide
-          // tools: hidden for member keys (the server refuses them too).
-          AdminOnly(
-            child: IconButton(
-              icon: const Icon(Icons.auto_awesome),
-              tooltip: l10n.assetModeTooltip,
-              onPressed: () => ModeService.set(true),
-            ),
-          ),
+          // Delivery mode and the project scan are server-wide tools:
+          // hidden for member keys (the server refuses them too).
           // #363: Delivery Mod - sunum kurallari (strike kill switch)
           AdminOnly(
             child: IconButton(

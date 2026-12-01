@@ -331,11 +331,6 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
           onPressed: () => ModeService.setMode(ModeService.code),
         ),
         IconButton(
-          icon: const Icon(Icons.auto_awesome),
-          tooltip: l10n.assetModeTooltip,
-          onPressed: () => ModeService.setMode(ModeService.asset),
-        ),
-        IconButton(
           icon: const Icon(Icons.refresh),
           tooltip: l10n.refresh,
           onPressed: _load,

@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:app_manager_mobile/l10n/app_localizations.dart';
 import 'package:app_manager_mobile/screens/buckets_screen.dart';
 import 'package:app_manager_mobile/services/api_service.dart';
-import 'package:app_manager_mobile/services/generate_service.dart';
 import 'package:app_manager_mobile/services/lifecharger_analytics.dart';
 import 'package:app_manager_mobile/services/r2_control_service.dart';
 import 'package:app_manager_mobile/services/usage_events.dart';
@@ -239,22 +238,6 @@ void main() {
         () => ApiService.healthCheck(),
       );
       expect(ApiService.lastHealthFailure, isNull);
-    });
-  });
-
-  group('generation', () {
-    test('a refused job is a failure, not a use', () async {
-      await expectLater(
-        withServer(
-          (_) async => http.Response('{"detail":"queue is closed"}', 503),
-          () => GenerateService.submit(task: 't2i', prompt: 'private prompt'),
-        ),
-        throwsA(isA<Exception>()),
-      );
-      expect(features(), isNot(contains('generate')));
-      expect(logged('content_fail'), [
-        {'collection': 'server_call', 'item': 'generate', 'dim': 'server_error'},
-      ]);
     });
   });
 

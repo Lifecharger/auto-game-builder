@@ -126,7 +126,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the Asset and Delivery tabs are labelled in the app language',
+  testWidgets('the Delivery tabs are labelled in the app language',
       (tester) async {
     await LocaleService.instance.setLocale(const Locale('en'));
     await pumpShell(tester);
@@ -140,18 +140,9 @@ void main() {
           findsWidgets);
     }
 
-    ModeService.setMode(ModeService.asset);
-    await settleSwitch(tester);
-    for (final label in [
-      l10n.navGenerate,
-      l10n.navGallery,
-      l10n.navFlow,
-      l10n.navQueue,
-      l10n.settings,
-    ]) {
-      expect(find.descendant(of: bar, matching: find.text(label)),
-          findsWidgets);
-    }
+    // Asset Mod is gone: an old 'asset' value lands in Code mode.
+    ModeService.setMode('asset');
+    expect(ModeService.isCode, isTrue);
 
     await tester.pumpWidget(const SizedBox());
   });

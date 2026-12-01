@@ -11,7 +11,6 @@ import 'services/app_state.dart';
 import 'services/auth_service.dart';
 import 'services/cache_service.dart';
 import 'services/event_service.dart';
-import 'services/generate_service.dart' show QueueService;
 import 'services/lifecharger_analytics.dart';
 import 'services/locale_service.dart';
 import 'services/mode_service.dart';
@@ -26,10 +25,6 @@ import 'screens/control_screen.dart';
 import 'screens/chat_logs_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/login_screen.dart';
-import 'screens/asset_generate_screen.dart';
-import 'screens/asset_gallery_screen.dart';
-import 'screens/asset_queue_screen.dart';
-import 'screens/asset_flow_hub.dart';
 import 'services/lifecharger_update_gate.dart';
 import 'screens/delivery_screen.dart'; // #363
 import 'screens/buckets_screen.dart'; // #381
@@ -115,7 +110,6 @@ Future<void> _startAnalytics() async {
 /// strings are ever reported; the tab labels the user sees are localized and
 /// would not group across languages.
 const _kCodeTabs = ['dashboard', 'tasklist', 'reports', 'control', 'settings'];
-const _kAssetTabs = ['generate', 'gallery', 'flow', 'queue', 'settings'];
 const _kDeliveryTabs = ['delivery', 'buckets', 'settings'];
 
 /// What the red banner at the top of the shell says: the server refusing this
@@ -193,10 +187,9 @@ class _MainShellState extends State<MainShell>
   late Animation<double> _fadeAnimation;
   AppState? _appStateRef;
 
-  /// Uygulama modu. Code Mod = proje yonetimi, Asset Mod = yerel uretim,
+  /// Uygulama modu. Code Mod = proje yonetimi,
   /// Delivery Mod (#363) = sunum kurallari. Settings her modda son sekmedir.
   String _mode = ModeService.code;
-  bool get _assetMode => _mode == ModeService.asset;
   bool get _deliveryMode => _mode == ModeService.delivery;
 
   static const _codeScreens = [
@@ -204,16 +197,6 @@ class _MainShellState extends State<MainShell>
     IssuesScreen(),
     ChatLogsScreen(), // Reports & Logs
     ControlScreen(),
-    SettingsScreen(),
-  ];
-
-  // #352: sekme sirasi kullanicinin istedigi gibi - 1 Uretim, 2 Uretilenler,
-  // 3 Hat, 4 Sira, 5 Ayarlar (Sira en sona yakin; Uretilenler uretimin yani).
-  static const _assetScreens = [
-    AssetGenerateScreen(),
-    AssetGalleryScreen(),
-    FlowHub(),
-    AssetQueueScreen(),
     SettingsScreen(),
   ];
 
@@ -227,12 +210,12 @@ class _MainShellState extends State<MainShell>
   List<Widget> get _screens =>
       _deliveryMode
           ? _deliveryScreens
-          : (_assetMode ? _assetScreens : _codeScreens);
+          : _codeScreens;
 
   /// ModeService degisince modu uygular. Sekme indeksi sifirlanir,
   /// yoksa yeni moddaki daha kisa listede tasar.
   List<String> get _tabNames =>
-      _deliveryMode ? _kDeliveryTabs : (_assetMode ? _kAssetTabs : _kCodeTabs);
+      _deliveryMode ? _kDeliveryTabs : _kCodeTabs;
 
   /// Reports the tab that is on screen right now. Every tab of the mode is
   /// built inside the [IndexedStack] below, so "built" says nothing: this is
@@ -406,14 +389,9 @@ class _MainShellState extends State<MainShell>
           _switchTab(0);
           return;
         }
-        // Delivery -> Asset -> Code sirasiyla geri.
+        // Delivery Mod'dan geri: Code Mod.
         if (_deliveryMode) {
-          ModeService.setMode(ModeService.asset);
-          return;
-        }
-        // Asset Mod'un ilk sekmesindeysek once Code Mod'a don
-        if (_assetMode) {
-          ModeService.set(false);
+          ModeService.setMode(ModeService.code);
           return;
         }
         // On Dashboard: require double-tap back to exit
@@ -510,45 +488,6 @@ class _MainShellState extends State<MainShell>
                     BottomNavigationBarItem(
                       icon: const Icon(Icons.inventory_2_outlined),
                       label: l10n.navBuckets,
-                    ),
-                    BottomNavigationBarItem(
-                      icon: const Icon(Icons.settings),
-                      label: l10n.settings,
-                    ),
-                  ]
-                  : _assetMode
-                  ? [
-                    // #352: sira = Uretim | Uretilenler | Hat | Sira | Ayarlar
-                    BottomNavigationBarItem(
-                      icon: const Icon(Icons.auto_awesome),
-                      label: l10n.navGenerate,
-                    ),
-                    BottomNavigationBarItem(
-                      icon: const Icon(Icons.photo_library),
-                      label: l10n.navGallery,
-                    ),
-                    BottomNavigationBarItem(
-                      icon: const Icon(Icons.conveyor_belt),
-                      label: l10n.navFlow,
-                    ),
-                    BottomNavigationBarItem(
-                      // #299: butun isler tek sunucu sirasina girer - rozet
-                      // sirada kac is oldugunu gosterir (dinleyen varken 5 sn'de
-                      // bir sorulur, Asset Mod disinda ag trafigi olmaz).
-                      icon: ValueListenableBuilder<int>(
-                        valueListenable: QueueService.depth,
-                        builder:
-                            (_, derinlik, child) => Badge(
-                              isLabelVisible: derinlik > 0,
-                              label: Text(
-                                '$derinlik',
-                                style: const TextStyle(fontSize: 10),
-                              ),
-                              child: child,
-                            ),
-                        child: const Icon(Icons.playlist_play),
-                      ),
-                      label: l10n.navQueue,
                     ),
                     BottomNavigationBarItem(
                       icon: const Icon(Icons.settings),
