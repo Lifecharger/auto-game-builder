@@ -68,3 +68,15 @@ elif cmd == 'enable':
             'type': 'bundleIdCapabilities', 'attributes': attrs,
             'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': b['id']}}}}})
         print(ident, 'enabled', cap, '->', sorted(caps(b['id'])))
+elif cmd == "disable":
+    cap = sys.argv[2]
+    for ident in sys.argv[3:]:
+        b = bundle(ident)
+        bid = b['id']
+        rows = [c for c in call('GET', f'bundleIds/{bid}/bundleIdCapabilities')['data'] if c['attributes']['capabilityType'] == cap]
+        if not rows:
+            print(ident, 'does not have', cap)
+            continue
+        for c in rows:
+            call('DELETE', f"bundleIdCapabilities/{c['id']}")
+        print(ident, 'disabled', cap, '->', sorted(caps(bid)))

@@ -109,7 +109,7 @@ void main() {
   });
 
   group('collapsible app card', () {
-    testWidgets('collapsed shows one line per store; expanded shows only channels ahead of the ones above them',
+    testWidgets('collapsed and expanded both show every active channel',
         (tester) async {
       final app = AppModel.fromJson(_appJson(storeStatus: _status));
       var expanded = false;
@@ -126,17 +126,20 @@ void main() {
       )));
 
       expect(find.text('Play: 1.0.171 (Production)'), findsOneWidget);
+      expect(find.text('Play: 1.0.170 (Alpha)'), findsOneWidget);
+      expect(find.text('Play: 1.0.171 (Internal)'), findsOneWidget);
+      expect(find.text('App Store: 1.0.10 (Live)'), findsOneWidget);
       expect(find.text('App Store: 1.0.12 (TestFlight)'), findsOneWidget);
-      expect(find.text('Live 1.0.10'), findsOneWidget);
+      expect(find.text('Not released yet'), findsNothing);
       expect(find.text('Submit for review'), findsNothing);
 
       await tester.tap(find.byTooltip('Show store details'));
       await tester.pumpAndSettle();
       expect(find.text('Production'), findsOneWidget);
-      // Alpha (1.0.170) and internal (same as production) are not ahead: hidden,
-      // so nothing to promote either.
-      expect(find.text('Alpha'), findsNothing);
-      expect(find.text('Internal'), findsNothing);
+      // Alpha (older) and internal (same as production) are listed too, but
+      // neither is ahead of production, so there is nothing to promote.
+      expect(find.text('Alpha'), findsOneWidget);
+      expect(find.text('Internal'), findsOneWidget);
       expect(find.text('Promote to production'), findsNothing);
       // One Apple action: the newest TestFlight build straight to review.
       expect(find.text('Attach to App Store version'), findsNothing);

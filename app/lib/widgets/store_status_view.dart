@@ -59,9 +59,9 @@ String humanStatus(String code) {
       .toLowerCase();
 }
 
-/// One collapsed-card line per store: "Play: 1.0.171 (production)", plus
-/// the version players have when the newest one is not out to them yet
-/// ("Live 1.0.170", or "Not released yet").
+/// Collapsed-card chips for a store: one per active channel
+/// ("Play: 1.0.171 (Production)", "Play: 1.0.172 (Internal)"), and "Not
+/// released yet" when nothing is out to players on that store.
 class StoreStatusChip extends StatelessWidget {
   final String store; // play | apple
   final StoreInfo info;
@@ -73,19 +73,25 @@ class StoreStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final name = store == 'play' ? l10n.storePlay : l10n.storeAppStore;
+    final rows = visibleEntries(store, info.entries);
+    final warn = info.error.isNotEmpty;
+    final released = info.live != null ||
+        rows.any((e) => const ['production', 'live', 'approved'].contains(e.track));
     final d = info.display;
-    final color = d == null ? Colors.grey.shade500 : storeTrackColor(d.track);
-    final text = d == null
-        ? '$name: ${info.refreshedAt == null && info.error.isEmpty ? l10n.storeNotChecked : l10n.storeNotOnStore}'
-        : '$name: ${l10n.storeLineVersion(d.version, storeTrackLabel(l10n, store, d.track))}';
-    final live = info.live;
-    final newestIsLive = d != null && (d.track == 'live' || d.track == 'production');
     final chips = <Widget>[
-      _chip(text, color, warn: info.error.isNotEmpty),
-      if (d != null && !newestIsLive)
-        live != null
-            ? _chip(l10n.storeLiveVersion(live.version), AppColors.success)
-            : _chip(l10n.storeNotReleasedYet, Colors.grey.shade500),
+      if (rows.isEmpty)
+        _chip(
+            d == null
+                ? '$name: ${info.refreshedAt == null && info.error.isEmpty ? l10n.storeNotChecked : l10n.storeNotOnStore}'
+                : '$name: ${l10n.storeLineVersion(d.version, storeTrackLabel(l10n, store, d.track))}',
+            d == null ? Colors.grey.shade500 : storeTrackColor(d.track),
+            warn: warn)
+      else
+        for (final e in rows)
+          _chip('$name: ${l10n.storeLineVersion(e.version, storeTrackLabel(l10n, store, e.track))}',
+              storeTrackColor(e.track),
+              warn: warn),
+      if (rows.isNotEmpty && !released) _chip(l10n.storeNotReleasedYet, Colors.grey.shade500),
     ];
     final row = Wrap(spacing: 4, runSpacing: 4, children: chips);
     if (onTap == null) return row;
@@ -407,8 +413,12 @@ class _StoreStatusPanelState extends State<StoreStatusPanel> {
     final newest = apple == null ? null : _newestBuild(apple);
     final appleRows = apple == null ? const <StoreEntry>[] : visibleEntries('apple', apple.entries);
     final canSend = newest != null && appleRows.any((e) => e.track == 'testflight');
-    final canPromote = play != null &&
-        visibleEntries('play', play.entries).any((e) => e.track != 'production');
+    // Promote only when a test track holds something newer than production
+    // (every active track is listed, so listing alone no longer means "ahead").
+    final playRows = play == null ? const <StoreEntry>[] : visibleEntries('play', play.entries);
+    final prod = playRows.where((e) => e.track == 'production').firstOrNull;
+    final canPromote = playRows.any(
+        (e) => e.track != 'production' && (prod == null || compareVersions(e, prod) > 0));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Column(
@@ -421,7 +431,7 @@ class _StoreStatusPanelState extends State<StoreStatusPanel> {
             play,
             [
               if (canPromote)
-                _action(Icons.rocket_launch_outlined, l10n.promoteToProduction, () => _promote(play)),
+                _action(Icons.rocket_launch_outlined, l10n.promoteToProduction, () => _promote(play!)),
             ],
             trailing: IconButton(
               tooltip: l10n.storeRefreshStatus,

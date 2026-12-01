@@ -225,13 +225,14 @@ StoreEntry? liveEntry(String store, List<StoreEntry> entries) {
   return best;
 }
 
-/// The rows the expanded card shows for a store: one per channel, most public
-/// first, and a channel only when it carries something NEWER than every more
-/// public channel above it. A closed or stopped test track that still holds
-/// an old release, the pile of older TestFlight builds, halted and draft Play
-/// releases all drop out. Apple's "being prepared" App Store version is not a
-/// row: it is only the draft release a TestFlight build gets attached to (the
-/// Attach / Submit buttons cover it).
+/// The rows a card shows for a store: every active channel, most public
+/// first, the newest release on each. Owner 2026-12-01: "show all active
+/// channels" — so a Play test track sits under production even when it holds
+/// the same or an older build. Halted and draft Play releases drop out (a
+/// stopped channel is not active). Apple: live / approved / in review each
+/// show; TestFlight shows only when its newest build is newer than those
+/// (otherwise it is just the build already in review or on sale), and the
+/// "being prepared" App Store version is no row (Attach / Submit cover it).
 List<StoreEntry> visibleEntries(String store, List<StoreEntry> entries) {
   final candidates = entries.where((e) => _isOut(store, e)).toList()
     ..sort((a, b) {
@@ -242,10 +243,10 @@ List<StoreEntry> visibleEntries(String store, List<StoreEntry> entries) {
   StoreEntry? top; // highest version among the rows already shown
   for (final e in candidates) {
     if (shown.any((s) => s.track == e.track)) continue; // newest per channel only
-    if (top == null || compareVersions(e, top) > 0) {
-      shown.add(e);
-      top = e;
-    }
+    final newer = top == null || compareVersions(e, top) > 0;
+    if (store == 'apple' && e.track == 'testflight' && !newer) continue;
+    shown.add(e);
+    if (newer) top = e;
   }
   return shown; // already most public first
 }

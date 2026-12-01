@@ -23,7 +23,7 @@ PK = open(key_file).read()
 BASE = 'https://api.appstoreconnect.apple.com/v1/'
 # Play locale -> App Store Connect locale.
 LOCALE = {'en-US': 'en-US', 'tr-TR': 'tr', 'de-DE': 'de-DE', 'es-ES': 'es-ES', 'fr-FR': 'fr-FR', 'ja-JP': 'ja',
-          'pt-BR': 'pt-BR', 'pt-PT': 'pt-PT'}
+          'pt-BR': 'pt-BR', 'pt-PT': 'pt-PT', 'ko-KR': 'ko', 'zh-CN': 'zh-Hans'}
 
 
 def tok():

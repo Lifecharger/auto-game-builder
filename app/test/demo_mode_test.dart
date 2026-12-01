@@ -131,6 +131,8 @@ void main() {
     final state = AppState();
     await tester.runAsync(() => withAppClient(() => state.loadApps()));
     expect(state.error, isNull);
+    await tester.binding.setSurfaceSize(const Size(800, 4000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: state,
       child: MaterialApp(

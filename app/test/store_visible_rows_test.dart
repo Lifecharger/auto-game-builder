@@ -7,13 +7,32 @@ StoreEntry a(String t, String v, String b, [String s = '']) =>
     StoreEntry(track: t, version: v, build: b, status: s);
 
 void main() {
-  test('Play: older test tracks under production are hidden', () {
+  test('Play: every active track shows, older ones too', () {
     final rows = visibleEntries('play', [
       p('production', '1.0.172', 172),
       p('alpha', '1.0.167', 167),
       p('internal', '1.0.168', 168),
     ]);
-    expect(rows.map((e) => e.track), ['production']);
+    expect(rows.map((e) => e.track), ['production', 'alpha', 'internal']);
+  });
+
+  test('Apple: in review and a newer TestFlight build both show', () {
+    final rows = visibleEntries('apple', [
+      a('testflight', '1.0.118', '119'),
+      a('testflight', '1.0.117', '118'),
+      a('review', '1.0.116', '117', 'WAITING_FOR_REVIEW'),
+      a('testflight', '1.0.116', '117'),
+    ]);
+    expect(rows.map((e) => '${e.track} ${e.label}'),
+        ['review 1.0.116 (117)', 'testflight 1.0.118 (119)']);
+  });
+
+  test('Apple: TestFlight with the build already in review is no row', () {
+    final rows = visibleEntries('apple', [
+      a('review', '1.0.102', '103', 'WAITING_FOR_REVIEW'),
+      a('testflight', '1.0.102', '103'),
+    ]);
+    expect(rows.map((e) => e.track), ['review']);
   });
 
   test('Play: a newer test build shows under production; halted drops', () {

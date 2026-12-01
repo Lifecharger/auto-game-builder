@@ -3,7 +3,9 @@
 [![Google Play](https://img.shields.io/badge/Google%20Play-Download-green?logo=google-play)](https://play.google.com/store/apps/details?id=com.lifecharger.appmanager)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-A self-hosted game project management system for indie developers. Manage builds, deployments, AI-powered bug fixes, and automation — all from your phone.
+A self-hosted game project management system for indie developers. Manage builds, Google Play and App Store releases, AI-powered bug fixes, and automation — all from your phone.
+
+The server runs on your own development machine. **A Mac is the recommended host**: it builds Android and iOS from one place, uploads to Google Play and App Store Connect, and runs as an always-on background service. Windows and Linux hosts still work for Android, desktop and web builds. The companion app runs on **Android, iPhone and Windows**, and has an offline **demo mode** so you can try it without a server.
 
 ## See It in Action
 
@@ -47,10 +49,30 @@ One-tap Studio Actions — each button creates an enriched task in your project'
 
 **Built-in knowledge base** at `server/config/studio/*.md` — 15 condensed specialist files covering brainstorming, GDD templates, gameplay/UX, code quality, visual audit, polish, consistency scanning, tech debt, asset audit, content audit, scope, performance, art bible, asset specs. Each is ~40-60 lines, autonomous-first, and loads into task prompts automatically based on the action.
 
+### Store Status at a Glance
+Every app card shows where each build is, on both stores:
+- **Google Play** — every active track (production, beta, alpha, internal) with its version; halted tracks stay hidden
+- **App Store** — live, approved, in review, and the newest TestFlight build when it is ahead of them
+- **"Not released yet"** when nothing is out to players on that store
+- **Promote to production** (Play) appears only when a test track holds a newer build than production
+- **Send to review** (Apple) attaches the newest TestFlight build to the App Store version and submits it in one tap
+- Status refreshes in the background; approved Apple versions are released automatically when the app is set to
+
+### Apple / iOS Pipeline (macOS host)
+- **One-tap iOS builds** for Flutter and Godot 4 projects — Xcode archive, signing, export to IPA
+- **Dual builds** — one tap builds the Android AAB and the iOS IPA, uploads both (Play track + TestFlight) and bumps the version once
+- **App Store Connect API** — registers bundle ids, creates provisioning profiles, uploads the IPA, and waits for processing
+- **Auto-attach** — a freshly processed build is attached to the editable App Store version (never while a version is in review)
+- **Submit for review** — sends the version together with its ready in-app purchases, subscriptions and Game Center achievements/leaderboards. Note: Apple only accepts an app's *first* purchases through the App Store Connect website; AGB detects that case and tells you
+- **Project fix-ups before every build** — app icon from the project's store icon, Info.plist essentials (display name, export compliance, SKAdNetwork list for AdMob), entitlements (Sign in with Apple, Game Center), Godot iOS export preset
+- **Store screenshots** upload to App Store Connect
+
 ### Build & Deploy
 - **One-tap builds** for Flutter, Godot, Unity, Phaser (Capacitor), and React Native projects
-- **Build targets**: AAB, APK, EXE (Windows), IPA (iOS), APP (macOS), Web
+- **Build targets**: AAB, APK, IPA (iOS), Dual (AAB + IPA), EXE (Windows), APP (macOS), Web
 - **Google Play deployment** — automatic version bumping, AAB upload, track selection (internal/alpha/beta/production)
+- **App Store deployment** — IPA upload to TestFlight, then attach and submit from the phone (see above)
+- **Release commits** — each successful deploy commits the project as `Release vX+Y to <track>`
 - **Python projects** supported for `python -m build` workflows
 - Auto-detected build commands and output paths per engine
 
@@ -75,6 +97,16 @@ Extend AI agent capabilities with Model Context Protocol servers:
 - **Cloudflare MCP** — Cloudflare management (cloud, requires Claude Max)
 - Per-app MCP assignment — each project gets its own set of MCP servers
 - Preset auto-setup and custom server registration via API
+
+### Multi-User
+- **Admin** sees everything; **members** see and act only on the apps they own
+- Each user gets their own API key (shown once, stored hashed, rotatable)
+- Lets a teammate or family member build their own games on the same server
+
+### Demo Mode
+- **Try demo** on the companion app's first screen runs the whole app offline on sample data — no server, nothing sent anywhere
+- Builds, promotes and review submissions are simulated in memory; leaving the demo wipes it
+- Made for App Review and for anyone who wants to look before installing the server
 
 ### Remote Access
 - **Cloudflare Worker** proxy for a permanent phone-to-PC URL
@@ -109,7 +141,7 @@ Auto Game Builder takes security seriously. Your development PC is exposed to th
 ### How It Works
 
 ```
-Phone ──X-API-Key──> Worker ──verify HMAC──> Tunnel ──validate key──> PC Server
+Phone ──X-API-Key──> Worker ──verify HMAC──> Tunnel ──validate key──> Your Server (Mac/PC)
 ```
 
 | Layer | Threat | Protection |
@@ -137,14 +169,15 @@ Phone ──X-API-Key──> Worker ──verify HMAC──> Tunnel ──valida
 
 ```
 auto-game-builder/
-  server/              Python/FastAPI backend (runs on your dev PC)
+  server/              Python/FastAPI backend (runs on your dev machine; Mac recommended)
     api/server.py        REST API (apps, issues, tasks, builds, studio, chat)
     core/                Engine modules (build, deploy, autofix, AI tools)
     config/              Settings, MCP servers, studio knowledge base
     database/            SQLite with WAL mode (thread-safe, auto-migrating)
-  app/                 Flutter mobile app (Android + Windows)
+  app/                 Flutter companion app (Android, iPhone, Windows)
   worker/              Cloudflare Worker proxy (JS)
-  tools/               Asset generation toolkit, organized by vendor:
+  tools/               Asset generation + store toolkit, organized by vendor:
+    apple/ (App Store Connect capabilities, Game Center, profiles)
     grok/ pixellab/ meshy/ tripo/ chrome/ blender/ media/ extract/
     pixel_guy/ comic_translator/ animation_generator/ dart/
 ```
@@ -153,8 +186,8 @@ auto-game-builder/
 
 | Engine | Detection | Build Targets | Scaffold |
 |--------|-----------|---------------|----------|
-| **Flutter** | `pubspec.yaml` | AAB, APK, EXE, IPA, Web | `flutter create` |
-| **Godot 4.x** | `project.godot` | APK, AAB, Windows, Web, Linux | — |
+| **Flutter** | `pubspec.yaml` | AAB, APK, IPA, Dual, EXE, Web | `flutter create` |
+| **Godot 4.x** | `project.godot` | APK, AAB, IPA, Dual, Windows, Web, Linux | — |
 | **Unity 6** | `ProjectSettings/ProjectVersion.txt` | AAB, APK, Debug APK | — (see [Unity Support](#unity-support)) |
 | **Phaser** | `capacitor.config.ts` | AAB, APK, Web | Custom template |
 | **React Native** | `package.json` | AAB, APK | `npx react-native init` |
@@ -172,19 +205,23 @@ python setup_wizard.py
 python server/main.py
 ```
 
+On macOS you can start it with `./start_agb.sh` instead. To keep it running after logout and reboots, register it as a launchd user agent (`~/Library/LaunchAgents/<your-label>.plist` running `start_agb.sh` with `KeepAlive`), then restart it with `launchctl kickstart gui/$(id -u)/<your-label>`.
+
 The setup wizard offers two modes:
 1. **Agent mode** (recommended): Generates a prompt — paste it into Claude/Gemini/Codex and the AI configures everything automatically
 2. **Manual mode**: Walk through each step interactively
 
 ### Mobile App
-Install from [Google Play](https://play.google.com/store/apps/details?id=com.lifecharger.appmanager) or build from source:
+Install from [Google Play](https://play.google.com/store/apps/details?id=com.lifecharger.appmanager) (the iPhone version is on its way to the App Store) or build from source:
 ```bash
 cd app
 flutter pub get
 flutter build windows --release   # Windows desktop
 flutter build apk --release       # Android APK
 flutter build appbundle --release  # Android AAB (Google Play)
+flutter build ipa --release        # iPhone (on a Mac with Xcode)
 ```
+No server yet? Open the app and tap **Try demo**.
 
 ## Prerequisites
 
@@ -202,6 +239,12 @@ flutter build appbundle --release  # Android AAB (Google Play)
 - **Unity 6 + Android Build Support** — [unity.com/download](https://unity.com/download) (for building Unity games; install via Unity Hub)
 - **Node.js** — [nodejs.org](https://nodejs.org/) (for Phaser/Capacitor builds, React Native, Mobile MCP, wrangler)
 - **Ollama** — [ollama.com](https://ollama.com/) (for local/offline AI via Aider)
+
+### For iOS builds (macOS host)
+- **Xcode** (from the Mac App Store) with command-line tools, and **CocoaPods** (`brew install cocoapods`)
+- An **Apple Developer Program** membership
+- An **App Store Connect API key** (Users and Access → Integrations → App Store Connect API, role App Manager or Admin). Put its key id, issuer id, team id and the path to the `.p8` file under `apple` in `server/config/settings.json` — keep the file outside the repo
+- A distribution signing certificate in the login keychain (AGB unlocks the keychain for head-less builds)
 
 ### Remote Access (phone outside local network)
 To access your server from your phone over the internet:
@@ -246,7 +289,10 @@ To access your server from your phone over the internet:
 | **Apps** | `GET/POST/PATCH /api/apps` | CRUD for game projects, auto-scan for projects |
 | **Issues** | `GET/POST/PATCH/DELETE /api/issues` | Bug tracking with priority, category, status |
 | **Tasks** | `GET/POST/PATCH/DELETE /api/apps/{id}/tasks` | Task management with archiving and statistics |
-| **Builds** | `GET /api/builds`, `POST /api/apps/{id}/deploy` | Build orchestration, Google Play upload, retry |
+| **Builds** | `GET /api/builds`, `POST /api/apps/{id}/deploy` | Build orchestration, Google Play + App Store upload, retry (`build_target`: `aab`, `apk`, `ios`, `dual`, …) |
+| **Store status** | `GET /api/apps/{id}/store-status`, `POST /api/apps/{id}/store-status/refresh`, `POST /api/store-status/refresh` | Play tracks + App Store versions and builds per app |
+| **Release** | `POST /api/apps/{id}/promote`, `POST /api/apps/{id}/submit-for-review` | Play track promotion; Apple attach + submit (with purchases, subscriptions, Game Center) |
+| **Users** | `GET/POST/PATCH /api/users`, `POST /api/users/{id}/rotate-key` | Multi-user accounts and keys (admin only) |
 | **Automations** | `GET/POST/PATCH/DELETE /api/automations` | Continuous automation loops, start/stop/run-once |
 | **Studio** | `POST /api/studio/brainstorm`, `POST /api/apps/{id}/studio/{action}` | Game studio — brainstorm + 11 one-tap skill actions (`design-review`, `code-review`, `balance-check`, `consistency-check`, `tech-debt`, `asset-audit`, `content-audit`, `scope-check`, `perf-profile`, `art-bible`, `asset-spec`) |
 | **Chat** | `POST /api/chat` | Context-aware AI conversation |
@@ -365,6 +411,12 @@ Games and apps you build with Auto Game Builder are **entirely yours**. You own 
 - [x] **Tools Reorganization** — Vendor subfolders (grok, pixellab, meshy, tripo, chrome, blender, media, extract) + merged standalone projects (pixel_guy, comic_translator, animation_generator) + Tripo Studio JWT browser-path refresher
 - [x] **Studio Actions Expansion** — 8 new one-tap skill buttons (consistency, tech-debt, asset-audit, content-audit, scope, perf, art-bible, asset-spec) distilled from the Claude Code Game Studios framework
 - [x] **Unity Support** — Detection, head-less build pipeline, version bumping, and Google Play deployment for Unity 6 Android projects ([details](#unity-support))
+- [x] **iOS / App Store Pipeline** — Flutter + Godot IPA builds, dual Android+iOS deploys, TestFlight upload, auto-attach, submit for review with purchases and Game Center
+- [x] **Store Status** — Play tracks and App Store states on every card, promote and send-to-review from the phone
+- [x] **Mac Host** — macOS launcher and launchd service
+- [x] **Multi-User** — admin and member roles with per-user keys
+- [x] **Demo Mode** — the companion app runs offline on sample data
+- [ ] **iPhone App on the App Store**
 - [ ] **Unity Project Scaffolding** — Create new Unity projects from the app (today they are created in Unity Hub and imported)
 - [ ] **Genre Selection & Database** — Genre-based project templates with curated mechanics, assets, and configurations
 
