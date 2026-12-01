@@ -64,7 +64,7 @@ One-tap Studio Actions — each button creates an enriched task in your project'
 
 **Art & Assets** (Issues screen → `🎨` popup):
 - **Art Bible** — one-time authoring of `design/art-bible.md`, the 9-section visual identity anchor (color palette, character direction, UI language, style prohibitions) that every future asset-generation task reads as a constraint
-- **Asset Specs** — per-asset spec generator — bundles the art bible + GDD entry into a ready-to-run prompt tuned for the target generator (PixelLab / Grok / Meshy / Tripo)
+- **Asset Specs** — per-asset spec generator — bundles the art bible + GDD entry into a ready-to-run prompt tuned for the target generator (PixelLab / Meshy / Tripo)
 
 **Task creation**:
 - **Brainstorm** — AI-generated game concepts with full GDD scaffolding (Dashboard → Brainstorm FAB)
@@ -146,22 +146,15 @@ Extend AI agent capabilities with Model Context Protocol servers:
 - Conversational AI endpoint with context-aware specialist routing
 - Automatically loads relevant knowledge (brainstorm, code quality, visual audit, polish, gameplay) based on the question
 
-### Asset Generation Tools
-Python scripts in `tools/`, organized by vendor/category subfolders:
-- **`tools/pixellab/`** — pixel art generation, UI elements, backgrounds, image-to-pixel conversion, inpainting
-- **`tools/meshy/`** — text-to-3D, image-to-3D, retexturing, remeshing, rigging, animation
-- **`tools/tripo/`** — Tripo3D text/image → 3D, rigging, animation (official SDK + Studio JWT path with `refresh_studio_token.py`)
-- **`tools/grok/`** — Grok (xAI) image/video generation + favorites downloader
-- **`tools/chrome/`** — Chrome DevTools Protocol launcher and network capture
-- **`tools/blender/`** — automatic mesh splitting and Mixamo bulk animation download
-- **`tools/media/`** — pad_image, video_to_frames, png_to_pixel_array
-- **`tools/extract/`** — per-project asset extractors
-- **`tools/pixel_guy/`** — merged Pixel Guy character viewer app + Python pipeline
-- **`tools/comic_translator/`** — merged Gemini-powered comic translator
-- **`tools/animation_generator/`** — merged 2D Animation Generator UI (wraps the grok + media + tripo subfolders)
-- **ElevenLabs** — accessed via MCP only (no standalone scripts)
+### Asset Tools (optional)
+Helper scripts in `tools/` for making game assets — AI agents can call them while they work on a task:
+- **`tools/pixellab/`** — pixel art: characters, tilesets, UI elements, backgrounds
+- **`tools/meshy/`**, **`tools/tripo/`** — 3D models from text or images, with rigging and animation
+- **`tools/blender/`** — mesh splitting and Mixamo animation import
+- **`tools/media/`** — image padding, video to frames
+- **ElevenLabs** (sound and music) — through its MCP server
 
-All vendor API keys live in the gitignored `server/config/mcp_servers.json` under `{vendor}._api_key`. Client modules walk upward from their script directory to find it, so moving tools between depths just works. See `tools/CLAUDE.md` for the full per-tool reference.
+Vendor API keys live in the gitignored `server/config/mcp_servers.json`. See `tools/CLAUDE.md` for details.
 
 ## Security
 
@@ -207,8 +200,7 @@ auto-game-builder/
   worker/              Cloudflare Worker proxy (JS)
   tools/               Asset generation + store toolkit, organized by vendor:
     apple/ (App Store Connect capabilities, Game Center, profiles)
-    grok/ pixellab/ meshy/ tripo/ chrome/ blender/ media/ extract/
-    pixel_guy/ comic_translator/ animation_generator/ dart/
+    pixellab/ meshy/ tripo/ blender/ media/ ...
 ```
 
 ### Supported Tech Stacks
@@ -437,7 +429,6 @@ Games and apps you build with Auto Game Builder are **entirely yours**. You own 
 - [x] **Game Studio System** — AI-powered brainstorming, design review, and code review
 - [x] **AI Chat** — Context-aware conversational interface with specialist routing
 - [x] **Local AI** — Offline AI mode via Aider + Ollama
-- [x] **Tools Reorganization** — Vendor subfolders (grok, pixellab, meshy, tripo, chrome, blender, media, extract) + merged standalone projects (pixel_guy, comic_translator, animation_generator) + Tripo Studio JWT browser-path refresher
 - [x] **Studio Actions Expansion** — 8 new one-tap skill buttons (consistency, tech-debt, asset-audit, content-audit, scope, perf, art-bible, asset-spec) distilled from the Claude Code Game Studios framework
 - [x] **Unity Support** — Detection, head-less build pipeline, version bumping, and Google Play deployment for Unity 6 Android projects ([details](#unity-support))
 - [x] **iOS / App Store Pipeline** — Flutter + Godot IPA builds, dual Android+iOS deploys, TestFlight upload, auto-attach, submit for review with purchases and Game Center

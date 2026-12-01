@@ -63,19 +63,9 @@ auto-game-builder/
     pixellab/                 # PixelLab SDK wrappers (pixel art, backgrounds, UI)
     meshy/                    # Meshy AI 3D generation (text/image → 3D, rig, animate)
     tripo/                    # Tripo3D (official SDK + Studio JWT browser path)
-    grok/                     # Grok Imagine image/video + downloader + cookies
-    chrome/                   # Chrome DevTools Protocol launcher + network capture
     blender/                  # Blender auto-splitter + Mixamo bulk downloader
     media/                    # pad_image, video_to_frames, png_to_pixel_array
-    extract/                  # Per-project asset extractors
-    pixel_guy/                # Merged Pixel Guy character viewer (Flutter + Python)
-    comic_translator/         # Merged Gemini comic translator
-    animation_generator/      # Merged 2D Animation Generator UI (wraps grok/media/tripo)
-    dart/                     # Flutter test-mode asset generators
-    character_creator/        # Godot character creator WIP (gitignored)
     CLAUDE.md                 # Per-tool reference — read this to pick the right tool
-    GROK_ASSET_PIPELINE.md    # Hand-written grok prompting/workflow playbook
-    CHROME_CDP_HOWTO.md       # CDP launcher + capture how-to
 ```
 
 API keys for all vendors live in the gitignored `server/config/mcp_servers.json` under `{vendor}._api_key`. ElevenLabs is accessed via MCP only — no standalone scripts.
