@@ -92,8 +92,8 @@ Every app card shows where each build is, on both stores:
 - **Store screenshots** upload to App Store Connect
 
 ### Build & Deploy
-- **One-tap builds** for Flutter, Godot, Unity, Phaser (Capacitor), and React Native projects
-- **Build targets**: AAB, APK, IPA (iOS), Dual (AAB + IPA), EXE (Windows), APP (macOS), Web
+- **One-tap builds** for Flutter, Godot, Unity and Phaser (Capacitor) projects; React Native, Python and custom projects run their own build command
+- **Build targets**: AAB, APK, Debug APK, IPA (iOS), Dual (AAB + IPA), Windows, Linux, Web — per engine, see [Supported Tech Stacks](#supported-tech-stacks)
 - **Google Play deployment** — automatic version bumping, AAB upload, track selection (internal/alpha/beta/production)
 - **App Store deployment** — IPA upload to TestFlight, then attach and submit from the phone (see above)
 - **Release commits** — each successful deploy commits the project as `Release vX+Y to <track>`
@@ -205,15 +205,17 @@ auto-game-builder/
 
 ### Supported Tech Stacks
 
-| Engine | Detection | Build Targets | Scaffold |
-|--------|-----------|---------------|----------|
-| **Flutter** | `pubspec.yaml` | AAB, APK, IPA, Dual, EXE, Web | `flutter create` |
-| **Godot 4.x** | `project.godot` | APK, AAB, IPA, Dual, Windows, Web, Linux | — |
-| **Unity 6** | `ProjectSettings/ProjectVersion.txt` | AAB, APK, Debug APK | — (see [Unity Support](#unity-support)) |
-| **Phaser** | `capacitor.config.ts` | AAB, APK, Web | Custom template |
-| **React Native** | `package.json` | AAB, APK | `npx react-native init` |
-| **Python** | `pyproject.toml` | `dist/` | — |
-| **Custom** | Manual | User-defined | — |
+| Engine | Detection | Build targets | Store upload | Scaffold |
+|--------|-----------|---------------|--------------|----------|
+| **Flutter** | `pubspec.yaml` | AAB, APK, IPA, Dual (AAB + IPA), Windows EXE, Web | Google Play + App Store | `flutter create` |
+| **Godot 4.x** | `project.godot` | AAB, APK, IPA, Dual (AAB + IPA), Windows, Linux, Web | Google Play + App Store | — |
+| **Unity 6** | `ProjectSettings/ProjectVersion.txt` | AAB, APK, Debug APK | Google Play | — (see [Unity Support](#unity-support)) |
+| **Phaser** (Capacitor) | `capacitor.config.ts` | AAB, APK, Debug APK, Web | Google Play | Custom template |
+| **React Native** | `package.json` | Its own build command (`npx react-native build-android`) | — | `npx react-native init` |
+| **Python** | `pyproject.toml` | `python -m build` → `dist/` | — | — |
+| **Custom** | Manual | User-defined command | — | — |
+
+IPA and Dual builds need a macOS host with Xcode.
 
 ## Quick Start
 

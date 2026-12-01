@@ -485,6 +485,7 @@ The server auto-detects project types based on marker files:
 |-------|-------------|---------------|----------|
 | **Flutter** | `pubspec.yaml` | `flutter build appbundle --release` | `flutter create {slug}` |
 | **Godot 4.x** | `project.godot` | `godot --headless --export-release "Android" build/{slug}.apk` | None |
+| **Unity 6** | `ProjectSettings/ProjectVersion.txt` | Static C# method in `Assets/Editor/BuildPlayer.cs` (see README → Unity Support) | None |
 | **Phaser** | `capacitor.config.ts` | `npm install && npm run build && npx cap sync android && cd android && gradlew bundleRelease` | Custom (via `phaser_scaffold.py`) |
 | **React Native** | `package.json` (with RN deps) | `npx react-native build-android --mode=release` | `npx react-native init {name}` |
 | **Python** | `pyproject.toml` | `python -m build` | None |
