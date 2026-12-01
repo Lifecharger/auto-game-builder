@@ -2,7 +2,22 @@
 
 This file is meant to be read by an AI agent (Claude, Gemini, Codex, etc.) to automatically configure Auto Game Builder on a user's machine.
 
-**Pick the host first.** A **Mac** is the recommended host: it is the only one that can build and upload iOS apps (Xcode), and it runs AGB as an always-on launchd service. Windows and Linux hosts work for Android, desktop and web builds. Everything below applies to all three; the macOS-only parts are in [section 11](#11-macos-host--ios-builds-recommended).
+**Pick the host first.** A **Mac** is the recommended host: it is the only one that can build and upload iOS apps (Xcode), and it runs AGB as an always-on launchd service. Windows and Linux hosts work for Android, desktop and web builds. Everything below applies to all three; the macOS-only parts are in [step 3](#3-macos-host--ios-builds-skip-on-windows--linux).
+
+## Install In This Order
+
+| Step | What | Needed for |
+|---|---|---|
+| 1 | Python venv + `server/requirements.txt` | everything |
+| 2 | `server/config/settings.json` — tool paths, projects folder | everything |
+| 3 | Xcode, CocoaPods, Apple API key, launchd service | iOS builds (macOS host) |
+| 4 | AI agent CLIs + optional MCP servers | AI tasks and automation |
+| 5 | Ollama + Aider | offline AI (optional) |
+| 6–8 | Cloudflare Tunnel + Worker + secrets, then pair the phone | using the phone outside your network |
+| 9–10 | Flutter SDK, your own package name | building the companion app yourself |
+| 12 | Start the server and check `/api/health` | done |
+
+Ask the user only for what you cannot detect: the projects folder, signing key locations, Apple / Google credentials, and which optional parts they want.
 
 ## Project Structure
 
@@ -70,9 +85,24 @@ auto-game-builder/
 
 API keys for all vendors live in the gitignored `server/config/mcp_servers.json` under `{vendor}._api_key`. ElevenLabs is accessed via MCP only — no standalone scripts.
 
-## What You Need To Configure
+## Configure Step By Step
 
-### 1. settings.json (`server/config/settings.json`)
+### 1. Python environment
+
+Clone the repo, then from its root:
+```bash
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r server/requirements.txt
+python setup_wizard.py             # optional: interactive or agent-mode setup
+```
+Python 3.10+ is required. Use the venv for everything below (`start_agb.sh` on macOS activates it).
+
+If this fails, read the error and fix it. Common issues:
+- Missing C++ build tools on Windows: Install Visual Studio Build Tools
+- Old pip: Run `python -m pip install --upgrade pip`
+
+### 2. settings.json (`server/config/settings.json`)
 
 This is the main config file. Create it from `settings.example.json` or edit the existing one.
 
@@ -130,7 +160,7 @@ This is the main config file. Create it from `settings.example.json` or edit the
 }
 ```
 
-> **Note:** Leave `security.api_key` and `security.hmac_secret` empty — they are auto-generated on first server start. See [3c. Security Setup](#3c-security-setup-api-key--hmac-signing) for post-setup steps.
+> **Note:** Leave `security.api_key` and `security.hmac_secret` empty — they are auto-generated on first server start. See [3c. Security Setup](#8-security-keys-and-phone-pairing) for post-setup steps.
 
 **How to find each value:**
 
@@ -164,7 +194,18 @@ This is the main config file. Create it from `settings.example.json` or edit the
 - For Flutter specifically: search for `flutter` or `flutter.bat` in common locations
 - For Godot specifically: search for `Godot_v*` or `godot` executables
 
-### 2. mcp_servers.json (`server/config/mcp_servers.json`)
+### 3. macOS host + iOS builds (skip on Windows / Linux)
+
+1. **Xcode** from the Mac App Store, then `sudo xcode-select -s /Applications/Xcode.app` and `xcodebuild -runFirstLaunch`.
+2. **Homebrew** tools: `brew install cocoapods cloudflared node python@3.12`. Flutter via `brew install --cask flutter` or the SDK zip.
+3. **Python venv** in the repo: `python3 -m venv .venv && .venv/bin/pip install -r server/requirements.txt`. `start_agb.sh` activates it and starts the server.
+4. **Apple credentials** (ask the user — never create them yourself): an Apple Developer Program membership, an App Store Connect API key (`apple.*` in settings.json), and an Apple Distribution certificate in the login keychain. AGB unlocks the keychain for head-less builds and creates bundle ids and provisioning profiles itself.
+5. **Always-on service**: create `~/Library/LaunchAgents/<label>.plist` that runs `start_agb.sh` with `RunAtLoad` and `KeepAlive` true, load it with `launchctl bootstrap gui/$(id -u) <plist>`, restart with `launchctl kickstart gui/$(id -u)/<label>` (add `-k` only when nothing is building — a restart drops the in-memory build queue).
+6. **Check**: `curl localhost:8000/api/health`, then queue one `dual` build of a small Flutter project and watch `/api/apps/{id}/deploy/status`.
+
+> Git pushes from an SSH session can fail on macOS (the login keychain is locked there). Give the host a credential that does not need the keychain — e.g. an SSH key added to the GitHub account with the remote set to `git@github.com:...` — if release commits must be pushed while nobody is logged in.
+
+### 4. AI agents and MCP servers (`server/config/mcp_servers.json`)
 
 MCP (Model Context Protocol) servers extend AI agent capabilities. Configure what's available.
 
@@ -224,7 +265,31 @@ The API manages this via `GET/PUT /api/apps/{app_id}/mcp`. When automation runs 
 - Mobile MCP: Run `npx -y @mobilenext/mobile-mcp --version` (needs Node.js)
 - ElevenLabs: Run `uvx elevenlabs-mcp --help` (needs Python uv: https://docs.astral.sh/uv/)
 
-### 3. Cloudflare Setup (for remote access)
+### 5. Local AI (optional)
+
+For offline or private AI work, Auto Game Builder supports local models via Aider + Ollama.
+
+**Install Ollama:**
+- Download from [ollama.com](https://ollama.com/)
+- Pull the default model: `ollama pull qwen2.5-coder:7b`
+
+**Install Aider:**
+```bash
+pip install aider-chat
+```
+Or: `pipx install aider-chat`
+
+**Configuration:**
+- Set `aider_path` in `settings.json` -> `ai_agents`
+- The default `ollama_url` is `http://localhost:11434` (change in `services` if Ollama runs elsewhere)
+- The default model is `ollama/qwen2.5-coder:7b` — the local agent module handles model selection
+
+**How it works:**
+- The local agent (`core/local_agent.py`) spawns Aider with the Ollama backend
+- It auto-selects relevant files for context to stay within the model's context window
+- Used when the user explicitly chooses local AI or when internet is unavailable
+
+### 6. Remote access: Cloudflare Tunnel (optional)
 
 If the user wants to access the server from their phone over the internet, they need Cloudflare Tunnel.
 
@@ -267,7 +332,7 @@ Use the returned namespace ID in settings.json under `cloudflare.kv_namespace_id
 
 If the user doesn't need remote access (only local network), set `tunnel_enabled` to `false` and leave the IDs empty.
 
-### 3b. Deploy Cloudflare Worker (for phone access)
+### 7. Remote access: Cloudflare Worker
 
 The worker gives the user a permanent URL that always proxies to their PC server, even when the tunnel URL changes on restart.
 
@@ -304,7 +369,7 @@ The worker gives the user a permanent URL that always proxies to their PC server
 - Server starts -> Cloudflare tunnel -> gets dynamic URL -> writes URL + HMAC signature to KV
 - Phone connects to worker URL -> worker verifies API key + HMAC signature -> proxies to tunnel -> PC server validates API key again
 
-### 3c. Security Setup (API key + HMAC signing)
+### 8. Security keys and phone pairing
 
 The server auto-generates an API key and HMAC secret on first start. These are stored in `settings.json` under `security`:
 
@@ -324,6 +389,11 @@ echo "THE_API_KEY" | npx wrangler secret put API_KEY
 echo "THE_HMAC_SECRET" | npx wrangler secret put HMAC_SECRET
 ```
 
+**Pairing the phone** (do this once the server runs):
+1. On the server machine: `python show_pairing_qr.py` (or Settings → Show Pairing QR Code in the Windows app).
+2. In the phone app: Settings → **Scan QR Code to Pair**.
+3. The QR holds the API key and the worker URL; nothing travels over the internet.
+
 **How security works:**
 - **API key**: Shared secret between phone and server. The phone sends it as `X-API-Key` header. Both the Worker and the server validate it independently. Transferred via QR code scan (never through the internet).
 - **HMAC signature**: When the server writes the tunnel URL to KV, it also writes `HMAC-SHA256(hmac_secret, tunnel_url)` as `tunnel_sig`. The Worker verifies this signature before proxying. This prevents KV poisoning attacks where an attacker redirects traffic to a malicious server.
@@ -336,38 +406,7 @@ echo "THE_HMAC_SECRET" | npx wrangler secret put HMAC_SECRET
 
 **If the user doesn't need remote access**, security is optional — set `tunnel_enabled: false` and leave security keys empty. The server allows all requests when no API key is configured (local-only mode).
 
-### 4. Python Dependencies
-
-Run from the repo root:
-```bash
-pip install -r server/requirements.txt
-```
-
-If this fails, read the error and fix it. Common issues:
-- Missing C++ build tools on Windows: Install Visual Studio Build Tools
-- Old pip: Run `python -m pip install --upgrade pip`
-
-### 5. Developer Identity (for building from source)
-
-If the user provided a `developer_name` in settings.json, update the Android package name so their builds use `com.DEVNAME.appname` instead of the default `com.lifecharger.appmanager`.
-
-**How to change the Android package name:**
-```bash
-cd app
-flutter pub add --dev change_app_package_name
-flutter pub run change_app_package_name:main com.DEVNAME.autogamebuilder
-```
-
-Replace `DEVNAME` with the value from `settings.json` -> `developer_name` (under the `developer` section).
-
-This updates:
-- `android/app/build.gradle.kts` (namespace + applicationId)
-- `AndroidManifest.xml` (package)
-- Kotlin directory structure + package declaration
-
-**Only do this for users building from source.** The Play Store version keeps `com.lifecharger.appmanager`.
-
-### 6. Flutter SDK (for building the app from source)
+### 9. Companion app (Flutter, only when building it from source)
 
 The mobile/desktop app is built with Flutter. If Flutter is not installed:
 
@@ -418,31 +457,27 @@ flutter build appbundle --release
 ```
 The AAB will be at `app/build/app/outputs/bundle/release/app-release.aab`
 
-### 7. Local AI Setup (optional)
+### 10. Developer identity (only when building the app from source)
 
-For offline or private AI work, Auto Game Builder supports local models via Aider + Ollama.
+If the user provided a `developer_name` in settings.json, update the Android package name so their builds use `com.DEVNAME.appname` instead of the default `com.lifecharger.appmanager`.
 
-**Install Ollama:**
-- Download from [ollama.com](https://ollama.com/)
-- Pull the default model: `ollama pull qwen2.5-coder:7b`
-
-**Install Aider:**
+**How to change the Android package name:**
 ```bash
-pip install aider-chat
+cd app
+flutter pub add --dev change_app_package_name
+flutter pub run change_app_package_name:main com.DEVNAME.autogamebuilder
 ```
-Or: `pipx install aider-chat`
 
-**Configuration:**
-- Set `aider_path` in `settings.json` -> `ai_agents`
-- The default `ollama_url` is `http://localhost:11434` (change in `services` if Ollama runs elsewhere)
-- The default model is `ollama/qwen2.5-coder:7b` — the local agent module handles model selection
+Replace `DEVNAME` with the value from `settings.json` -> `developer_name` (under the `developer` section).
 
-**How it works:**
-- The local agent (`core/local_agent.py`) spawns Aider with the Ollama backend
-- It auto-selects relevant files for context to stay within the model's context window
-- Used when the user explicitly chooses local AI or when internet is unavailable
+This updates:
+- `android/app/build.gradle.kts` (namespace + applicationId)
+- `AndroidManifest.xml` (package)
+- Kotlin directory structure + package declaration
 
-### 8. Supported Tech Stacks
+**Only do this for users building from source.** The Play Store version keeps `com.lifecharger.appmanager`.
+
+### 11. Engines and build targets
 
 The server auto-detects project types based on marker files:
 
@@ -455,11 +490,11 @@ The server auto-detects project types based on marker files:
 | **Python** | `pyproject.toml` | `python -m build` | None |
 | **Custom** | None (manual) | User-defined | None |
 
-### 8b. Build targets
+
 
 `POST /api/apps/{id}/deploy` takes `build_target`: `aab`, `apk`, `ios` (macOS only), `dual` (AAB + IPA in one run, one version bump — macOS only), plus desktop/web targets per engine. Flutter and Godot 4 both build iOS.
 
-### 9. Verification
+### 12. Verification
 
 After configuring, verify the setup works:
 
@@ -488,7 +523,7 @@ It should print `Server running at http://localhost:8000`. Test with:
 curl http://localhost:8000/api/health
 ```
 
-### 10. Key API Endpoints (for integration)
+### 13. Key API endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -513,24 +548,13 @@ curl http://localhost:8000/api/health
 | `GET/PUT` | `/api/apps/{id}/mcp` | Get/set per-app MCP servers |
 | `POST` | `/api/mcp/presets/auto-setup` | Auto-configure preset MCPs |
 
-### 11. macOS host + iOS builds (recommended)
-
-1. **Xcode** from the Mac App Store, then `sudo xcode-select -s /Applications/Xcode.app` and `xcodebuild -runFirstLaunch`.
-2. **Homebrew** tools: `brew install cocoapods cloudflared node python@3.12`. Flutter via `brew install --cask flutter` or the SDK zip.
-3. **Python venv** in the repo: `python3 -m venv .venv && .venv/bin/pip install -r server/requirements.txt`. `start_agb.sh` activates it and starts the server.
-4. **Apple credentials** (ask the user — never create them yourself): an Apple Developer Program membership, an App Store Connect API key (`apple.*` in settings.json), and an Apple Distribution certificate in the login keychain. AGB unlocks the keychain for head-less builds and creates bundle ids and provisioning profiles itself.
-5. **Always-on service**: create `~/Library/LaunchAgents/<label>.plist` that runs `start_agb.sh` with `RunAtLoad` and `KeepAlive` true, load it with `launchctl bootstrap gui/$(id -u) <plist>`, restart with `launchctl kickstart gui/$(id -u)/<label>` (add `-k` only when nothing is building — a restart drops the in-memory build queue).
-6. **Check**: `curl localhost:8000/api/health`, then queue one `dual` build of a small Flutter project and watch `/api/apps/{id}/deploy/status`.
-
-> Git pushes from an SSH session can fail on macOS (the login keychain is locked there). Give the host a credential that does not need the keychain — e.g. an SSH key added to the GitHub account with the remote set to `git@github.com:...` — if release commits must be pushed while nobody is logged in.
-
 ## Rules For The Agent
 
 1. **Ask before changing** `projects_root` — this is where all game projects live, user must confirm.
 2. **Never hardcode** user-specific paths. Always use `which`/`where` to detect.
 3. **API keys are optional** — if the user doesn't have one, leave the field empty. Don't make one up.
 4. **Don't modify** any Python code, Dart code, or server logic. Only edit `settings.json` and `mcp_servers.json`.
-5. **Use the correct JSON structure** — settings.json has nested sections (server, paths, ai_agents, engines, system, cloudflare, services, developer, security). Don't flatten it.
+5. **Use the correct JSON structure** — settings.json has nested sections (server, paths, ai_agents, engines, system, cloudflare, services, developer, apple, security). Don't flatten it.
 6. **Test paths exist** before writing them. Run `test -f /path/to/tool` or equivalent.
 7. **On Windows**, be aware that `where` returns multiple lines. Use the first result.
 8. **On Windows**, Flutter is often a bash script (`flutter`) not an exe. The deploy engine handles `.bat` resolution automatically — just point `flutter_path` to the SDK's `bin/flutter`.
