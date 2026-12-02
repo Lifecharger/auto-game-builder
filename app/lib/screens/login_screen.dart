@@ -12,6 +12,7 @@ import 'onboarding_screen.dart';
 import '../widgets/demo_entry_button.dart';
 import '../main.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/store_policy.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -55,8 +56,9 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final account = await AuthService.instance.signIn()
-          .timeout(const Duration(seconds: 15));
+      final account = await AuthService.instance.signIn().timeout(
+        const Duration(seconds: 15),
+      );
       if (account == null) {
         setState(() {
           _loading = false;
@@ -133,193 +135,205 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Center(
           // gorev #289: yatay modda / kisa ekranlarda sabit Column tasiyordu
           child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Icon
-                Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(
-                    color: AppColors.accent.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Icon(
-                    Icons.sports_esports,
-                    size: 48,
-                    color: AppColors.accent,
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // App name
-                Text(
-                  l10n.appTitle,
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // Subtitle
-                Text(
-                  l10n.loginTagline,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: Colors.grey.shade400,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 48),
-
-                // Error message
-                if (_error != null) ...[
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Icon
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    width: 96,
+                    height: 96,
                     decoration: BoxDecoration(
-                      color: AppColors.error.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(8),
+                      color: AppColors.accent.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(24),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.error_outline,
-                            color: AppColors.error, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _error!,
-                            style: TextStyle(
-                              color: AppColors.error,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: Icon(
+                      Icons.sports_esports,
+                      size: 48,
+                      color: AppColors.accent,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                ],
+                  const SizedBox(height: 24),
 
-                // Sign in button
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    onPressed: _loading ? null : _signInWithGoogle,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.black87,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 2,
-                    ),
-                    icon: _loading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.black54,
-                            ),
-                          )
-                        : Image.network(
-                            'https://developers.google.com/identity/images/g-logo.png',
-                            width: 20,
-                            height: 20,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.g_mobiledata,
-                              size: 24,
-                              color: Colors.blue,
-                            ),
-                          ),
-                    label: Text(
-                      _loading ? l10n.signingIn : l10n.signInWithGoogle,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                      ),
+                  // App name
+                  Text(
+                    l10n.appTitle,
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
                   ),
-                ),
-                if (AppleAuthService.instance.isSupported) ...[
-                  const SizedBox(height: 12),
-                  // Sign in with Apple, as prominent as Google's (App Store 4.8)
+                  const SizedBox(height: 8),
+
+                  // Subtitle
+                  Text(
+                    l10n.loginTagline,
+                    style: TextStyle(fontSize: 15, color: Colors.grey.shade400),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 48),
+
+                  // Error message
+                  if (_error != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            color: AppColors.error,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _error!,
+                              style: TextStyle(
+                                color: AppColors.error,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Sign in button
                   SizedBox(
                     width: double.infinity,
                     height: 52,
                     child: ElevatedButton.icon(
-                      key: const ValueKey('sign-in-apple'),
-                      onPressed: _loading ? null : _signInWithApple,
+                      onPressed: _loading ? null : _signInWithGoogle,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.black,
-                        foregroundColor: Colors.white,
+                        backgroundColor: Colors.white,
+                        foregroundColor: Colors.black87,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: Colors.grey.shade700),
                         ),
                         elevation: 2,
                       ),
-                      icon: const Icon(Icons.apple, size: 24),
+                      icon:
+                          _loading
+                              ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.black54,
+                                ),
+                              )
+                              : Image.network(
+                                'https://developers.google.com/identity/images/g-logo.png',
+                                width: 20,
+                                height: 20,
+                                errorBuilder:
+                                    (_, __, ___) => const Icon(
+                                      Icons.g_mobiledata,
+                                      size: 24,
+                                      color: Colors.blue,
+                                    ),
+                              ),
                       label: Text(
-                        l10n.signInWithApple,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                        _loading ? l10n.signingIn : l10n.signInWithGoogle,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),
+                  if (AppleAuthService.instance.isSupported) ...[
+                    const SizedBox(height: 12),
+                    // Sign in with Apple, as prominent as Google's (App Store 4.8)
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        key: const ValueKey('sign-in-apple'),
+                        onPressed: _loading ? null : _signInWithApple,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.black,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(color: Colors.grey.shade700),
+                          ),
+                          elevation: 2,
+                        ),
+                        icon: const Icon(Icons.apple, size: 24),
+                        label: Text(
+                          l10n.signInWithApple,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  // No account: the full app, the server list stays on this device
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('continue-without-account'),
+                      onPressed: _loading ? null : _continueWithoutAccount,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(color: Colors.grey.shade600),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.person_off_outlined, size: 20),
+                      label: Text(
+                        l10n.continueWithoutAccount,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.continueWithoutAccountHint,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                  ),
+                  const SizedBox(height: 16),
+                  const DemoEntryButton(),
+
+                  const SizedBox(height: 32),
+
+                  // GitHub link (not on iOS: the repo page has a sponsor button)
+                  if (StorePolicy.showGitHubLink)
+                    TextButton.icon(
+                      onPressed:
+                          () => launchUrl(
+                            Uri.parse(
+                              'https://github.com/Lifecharger/auto-game-builder',
+                            ),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                      icon: const Icon(Icons.code, size: 18),
+                      label: Text(l10n.viewOnGitHub),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.grey.shade500,
+                      ),
+                    ),
                 ],
-                const SizedBox(height: 12),
-                // No account: the full app, the server list stays on this device
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('continue-without-account'),
-                    onPressed: _loading ? null : _continueWithoutAccount,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(color: Colors.grey.shade600),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.person_off_outlined, size: 20),
-                    label: Text(
-                      l10n.continueWithoutAccount,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  l10n.continueWithoutAccountHint,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-                ),
-                const SizedBox(height: 16),
-                const DemoEntryButton(),
-
-                const SizedBox(height: 32),
-
-                // GitHub link
-                TextButton.icon(
-                  onPressed: () => launchUrl(
-                    Uri.parse('https://github.com/Lifecharger/auto-game-builder'),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                  icon: const Icon(Icons.code, size: 18),
-                  label: Text(l10n.viewOnGitHub),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.grey.shade500,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
           ),
         ),
       ),

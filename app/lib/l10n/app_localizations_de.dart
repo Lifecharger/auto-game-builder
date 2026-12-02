@@ -4897,4 +4897,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get accountDeleted => 'Konto gelöscht';
+
+  @override
+  String get storeNotAvailable => 'Store nicht verfügbar';
 }

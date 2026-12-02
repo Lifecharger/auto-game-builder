@@ -2923,5 +2923,6 @@
   "deleteAccount": "Delete account",
   "deleteAccountTitle": "Delete your account?",
   "deleteAccountBody": "Your saved server list is removed from our server and Sign in with Apple is revoked for AGB. Your AGB server and your projects are not touched.",
-  "accountDeleted": "Account deleted"
+  "accountDeleted": "Account deleted",
+  "storeNotAvailable": "Store not available"
 }

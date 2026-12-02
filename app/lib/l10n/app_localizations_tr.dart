@@ -4854,4 +4854,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get accountDeleted => 'Hesap silindi';
+
+  @override
+  String get storeNotAvailable => 'Mağaza kullanılamıyor';
 }

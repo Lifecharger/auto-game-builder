@@ -13,6 +13,7 @@ import '../services/lifecharger_analytics.dart';
 import '../services/usage_events.dart';
 import '../main.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/store_policy.dart';
 import '../widgets/demo_entry_button.dart';
 import '../widgets/app_toast.dart';
 
@@ -666,48 +667,49 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 24),
 
-          // GitHub link
-          Center(
-            child: InkWell(
-              onTap:
-                  () => _openExternalUrl(
-                    'https://github.com/Lifecharger/auto-game-builder',
+          // GitHub link (not on iOS: the repo page has a sponsor button)
+          if (StorePolicy.showGitHubLink)
+            Center(
+              child: InkWell(
+                onTap:
+                    () => _openExternalUrl(
+                      'https://github.com/Lifecharger/auto-game-builder',
+                    ),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
                   ),
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.bgDark,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade700),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.code, size: 18, color: AppColors.info),
-                    const SizedBox(width: 8),
-                    Text(
-                      l10n.viewOnGitHub,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppColors.info,
-                        fontWeight: FontWeight.w500,
+                  decoration: BoxDecoration(
+                    color: AppColors.bgDark,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade700),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.code, size: 18, color: AppColors.info),
+                      const SizedBox(width: 8),
+                      Text(
+                        l10n.viewOnGitHub,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.info,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.open_in_new,
-                      size: 14,
-                      color: Colors.grey.shade500,
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.open_in_new,
+                        size: 14,
+                        color: Colors.grey.shade500,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
           const SizedBox(height: 20),
 
           _buildStep(1, l10n.setupStepInstallPython),

@@ -23,6 +23,7 @@ import '../utils/l10n_labels.dart';
 import '../services/mode_service.dart';
 import '../services/user_session.dart';
 import '../widgets/app_toast.dart';
+import '../utils/store_policy.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -1050,8 +1051,9 @@ class AppCard extends StatelessWidget {
                                 platform: 'play',
                                 track: app.lastUploadTrack,
                                 onTap:
-                                    (app.playStoreUrl.isNotEmpty ||
-                                            app.packageName.isNotEmpty)
+                                    StorePolicy.showPlayStoreLinks &&
+                                            (app.playStoreUrl.isNotEmpty ||
+                                                app.packageName.isNotEmpty)
                                         ? () => _openExternalUrl(
                                           app.playStoreUrl.isNotEmpty
                                               ? app.playStoreUrl

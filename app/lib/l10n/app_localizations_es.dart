@@ -4908,4 +4908,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get accountDeleted => 'Cuenta eliminada';
+
+  @override
+  String get storeNotAvailable => 'Tienda no disponible';
 }

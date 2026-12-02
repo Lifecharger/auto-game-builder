@@ -1368,5 +1368,6 @@
   "deleteAccount": "Hesabı sil",
   "deleteAccountTitle": "Hesabın silinsin mi?",
   "deleteAccountBody": "Kayıtlı sunucu listen sunucumuzdan silinir ve AGB için Apple ile giriş iptal edilir. AGB sunucuna ve projelerine dokunulmaz.",
-  "accountDeleted": "Hesap silindi"
+  "accountDeleted": "Hesap silindi",
+  "storeNotAvailable": "Mağaza kullanılamıyor"
 }

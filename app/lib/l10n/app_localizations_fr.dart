@@ -4919,4 +4919,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get accountDeleted => 'Compte supprimé';
+
+  @override
+  String get storeNotAvailable => 'Boutique indisponible';
 }

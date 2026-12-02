@@ -1368,5 +1368,6 @@
   "deleteAccount": "アカウントを削除",
   "deleteAccountTitle": "アカウントを削除しますか？",
   "deleteAccountBody": "保存されたサーバー一覧が当社サーバーから削除され、AGBの「Appleでサインイン」が取り消されます。AGBサーバーとプロジェクトはそのままです。",
-  "accountDeleted": "アカウントを削除しました"
+  "accountDeleted": "アカウントを削除しました",
+  "storeNotAvailable": "ストアを利用できません"
 }

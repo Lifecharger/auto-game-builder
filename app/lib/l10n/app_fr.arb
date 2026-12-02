@@ -1368,5 +1368,6 @@
   "deleteAccount": "Supprimer le compte",
   "deleteAccountTitle": "Supprimer ton compte ?",
   "deleteAccountBody": "Ta liste de serveurs enregistrée est supprimée de notre serveur et « Se connecter avec Apple » est révoqué pour AGB. Ton serveur AGB et tes projets ne sont pas touchés.",
-  "accountDeleted": "Compte supprimé"
+  "accountDeleted": "Compte supprimé",
+  "storeNotAvailable": "Boutique indisponible"
 }

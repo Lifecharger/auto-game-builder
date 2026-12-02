@@ -1368,5 +1368,6 @@
   "deleteAccount": "Eliminar cuenta",
   "deleteAccountTitle": "¿Eliminar tu cuenta?",
   "deleteAccountBody": "Tu lista de servidores guardada se borra de nuestro servidor y se revoca Iniciar sesión con Apple para AGB. Tu servidor AGB y tus proyectos no se tocan.",
-  "accountDeleted": "Cuenta eliminada"
+  "accountDeleted": "Cuenta eliminada",
+  "storeNotAvailable": "Tienda no disponible"
 }

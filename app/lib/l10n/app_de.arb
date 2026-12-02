@@ -1368,5 +1368,6 @@
   "deleteAccount": "Konto löschen",
   "deleteAccountTitle": "Konto löschen?",
   "deleteAccountBody": "Deine gespeicherte Serverliste wird von unserem Server entfernt und „Mit Apple anmelden“ wird für AGB widerrufen. Dein AGB-Server und deine Projekte bleiben unberührt.",
-  "accountDeleted": "Konto gelöscht"
+  "accountDeleted": "Konto gelöscht",
+  "storeNotAvailable": "Store nicht verfügbar"
 }

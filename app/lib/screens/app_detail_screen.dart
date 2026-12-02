@@ -13,6 +13,7 @@ import '../widgets/app_build_card.dart';
 import '../widgets/app_detail/mcp_servers_section.dart';
 import '../widgets/sync_status_chip.dart';
 import '../widgets/app_toast.dart';
+import '../utils/store_policy.dart';
 
 class AppDetailScreen extends StatefulWidget {
   final int appId;
@@ -783,20 +784,22 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
         'github_url',
         'https://github.com/user/repo',
       ),
-      _LinkInfo(
-        Icons.store,
-        'Play Store',
-        playStore,
-        'play_store_url',
-        'https://play.google.com/store/apps/details?id=...',
-      ),
-      _LinkInfo(
-        Icons.admin_panel_settings,
-        l10n.console,
-        console,
-        'console_url',
-        'https://play.google.com/console/...',
-      ),
+      if (StorePolicy.showPlayStoreLinks) ...[
+        _LinkInfo(
+          Icons.store,
+          'Play Store',
+          playStore,
+          'play_store_url',
+          'https://play.google.com/store/apps/details?id=...',
+        ),
+        _LinkInfo(
+          Icons.admin_panel_settings,
+          l10n.console,
+          console,
+          'console_url',
+          'https://play.google.com/console/...',
+        ),
+      ],
       if (app.appType == 'flutter' || appleId.isNotEmpty) ...[
         _LinkInfo(
           Icons.apple,

@@ -4744,4 +4744,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get accountDeleted => 'アカウントを削除しました';
+
+  @override
+  String get storeNotAvailable => 'ストアを利用できません';
 }

@@ -8337,6 +8337,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Account deleted'**
   String get accountDeleted;
+
+  /// No description provided for @storeNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Store not available'**
+  String get storeNotAvailable;
 }
 
 class _AppLocalizationsDelegate
