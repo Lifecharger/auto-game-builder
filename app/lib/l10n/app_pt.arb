@@ -1369,5 +1369,9 @@
   "deleteAccountTitle": "Eliminar a sua conta?",
   "deleteAccountBody": "A sua lista de servidores guardada é removida do nosso servidor e o início de sessão com a Apple é revogado para a AGB. O seu servidor AGB e os seus projetos não são afetados.",
   "accountDeleted": "Conta eliminada",
-  "storeNotAvailable": "Loja indisponível"
+  "storeNotAvailable": "Loja indisponível",
+  "storesTitle": "Lojas",
+  "storesHint": "O AGB só compila e envia para as lojas ligadas. Desligada = recusado, seja quem for que peça.",
+  "storeAndroid": "Android (Google Play)",
+  "storeApple": "Apple (App Store)"
 }

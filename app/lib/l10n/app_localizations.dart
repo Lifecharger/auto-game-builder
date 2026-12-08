@@ -8343,6 +8343,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Store not available'**
   String get storeNotAvailable;
+
+  /// No description provided for @storesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stores'**
+  String get storesTitle;
+
+  /// Settings: the Android / Apple switches (owner 12-08)
+  ///
+  /// In en, this message translates to:
+  /// **'AGB builds and uploads only for the stores switched on. Off = refused, whoever asks.'**
+  String get storesHint;
+
+  /// No description provided for @storeAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Android (Google Play)'**
+  String get storeAndroid;
+
+  /// No description provided for @storeApple.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple (App Store)'**
+  String get storeApple;
 }
 
 class _AppLocalizationsDelegate

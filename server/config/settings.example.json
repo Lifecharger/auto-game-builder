@@ -163,5 +163,12 @@
     "admob_publisher_id": "",
     "play_bucket": "",
     "agb_url": ""
+  },
+  "deploy": {
+    "sync_both_stores": true
+  },
+  "platforms": {
+    "android": true,
+    "apple": true
   }
 }

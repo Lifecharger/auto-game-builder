@@ -1369,5 +1369,9 @@
   "deleteAccountTitle": "アカウントを削除しますか？",
   "deleteAccountBody": "保存されたサーバー一覧が当社サーバーから削除され、AGBの「Appleでサインイン」が取り消されます。AGBサーバーとプロジェクトはそのままです。",
   "accountDeleted": "アカウントを削除しました",
-  "storeNotAvailable": "ストアを利用できません"
+  "storeNotAvailable": "ストアを利用できません",
+  "storesTitle": "ストア",
+  "storesHint": "AGB はオンのストア向けにのみビルドとアップロードを行います。オフ = 誰の依頼でも拒否します。",
+  "storeAndroid": "Android（Google Play）",
+  "storeApple": "Apple（App Store）"
 }

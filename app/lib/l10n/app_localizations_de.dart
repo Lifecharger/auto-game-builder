@@ -4900,4 +4900,17 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get storeNotAvailable => 'Store nicht verfügbar';
+
+  @override
+  String get storesTitle => 'Stores';
+
+  @override
+  String get storesHint =>
+      'AGB baut und lädt nur für eingeschaltete Stores hoch. Aus = abgelehnt, egal wer fragt.';
+
+  @override
+  String get storeAndroid => 'Android (Google Play)';
+
+  @override
+  String get storeApple => 'Apple (App Store)';
 }

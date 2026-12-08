@@ -4922,4 +4922,17 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get storeNotAvailable => 'Boutique indisponible';
+
+  @override
+  String get storesTitle => 'Stores';
+
+  @override
+  String get storesHint =>
+      'AGB ne compile et n’envoie que pour les stores activés. Désactivé = refusé, quel que soit le demandeur.';
+
+  @override
+  String get storeAndroid => 'Android (Google Play)';
+
+  @override
+  String get storeApple => 'Apple (App Store)';
 }

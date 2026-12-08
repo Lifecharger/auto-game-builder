@@ -30,6 +30,8 @@ import time
 from datetime import datetime, timezone
 from typing import Callable, Optional
 
+from config.settings_loader import platform_enabled, require_platform
+
 logger = logging.getLogger(__name__)
 
 PLAY_SCOPES = ["https://www.googleapis.com/auth/androidpublisher"]
@@ -444,7 +446,8 @@ def release_approved_versions(asc, versions: list[dict]) -> list[str]:
 def fetch_apple_status(asc, apple_app_id: str) -> dict:
     builds = fetch_apple_builds(asc, apple_app_id)
     versions = fetch_apple_versions(asc, apple_app_id)
-    if release_approved_versions(asc, versions):
+    # Reading the status stays on; releasing an approved version is an Apple action (platforms.apple).
+    if platform_enabled("apple") and release_approved_versions(asc, versions):
         versions = fetch_apple_versions(asc, apple_app_id)
     entries = build_apple_entries(builds, versions)
     live = [e for e in entries if e["track"] == "live"]
@@ -951,6 +954,8 @@ class StoreStatusService:
         """After an iOS upload: wait for Apple to process the build, then put
         it on the App Store version (never submits) and in the TestFlight
         groups that do not get new builds by themselves."""
+        if not platform_enabled("apple"):
+            return
         from datetime import datetime, timezone, timedelta
         since = uploaded_after or (datetime.now(timezone.utc) - timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -1025,6 +1030,7 @@ class StoreStatusService:
             raise ValueError(f"Tracks must be one of {', '.join(PLAY_TRACKS)}")
         if not app.package_name:
             raise ValueError("App has no package_name")
+        require_platform("android")
         try:
             res = promote_play(self._play_factory(app), app.package_name, from_track, to_track, rollout)
         except Exception as e:
@@ -1036,6 +1042,7 @@ class StoreStatusService:
         return res
 
     def attach_apple(self, app, user, build_id: Optional[str] = None) -> dict:
+        require_platform("apple")
         try:
             asc = self._asc_factory()
             res = attach_apple_build(asc, self._apple_app_id(app, asc), build_id)
@@ -1048,6 +1055,7 @@ class StoreStatusService:
         return res
 
     def submit_apple(self, app, user) -> dict:
+        require_platform("apple")
         try:
             asc = self._asc_factory()
             res = submit_apple_for_review(asc, self._apple_app_id(app, asc), app.package_name or "")

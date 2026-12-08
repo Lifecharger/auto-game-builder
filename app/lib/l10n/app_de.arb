@@ -1369,5 +1369,9 @@
   "deleteAccountTitle": "Konto löschen?",
   "deleteAccountBody": "Deine gespeicherte Serverliste wird von unserem Server entfernt und „Mit Apple anmelden“ wird für AGB widerrufen. Dein AGB-Server und deine Projekte bleiben unberührt.",
   "accountDeleted": "Konto gelöscht",
-  "storeNotAvailable": "Store nicht verfügbar"
+  "storeNotAvailable": "Store nicht verfügbar",
+  "storesTitle": "Stores",
+  "storesHint": "AGB baut und lädt nur für eingeschaltete Stores hoch. Aus = abgelehnt, egal wer fragt.",
+  "storeAndroid": "Android (Google Play)",
+  "storeApple": "Apple (App Store)"
 }

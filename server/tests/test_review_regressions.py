@@ -94,7 +94,9 @@ class Regressions(unittest.TestCase):
         names = {"__init__", "deploy", "_enqueue_deploy", "cancel", "_cancel_locked",
                  "_update_status", "_is_cancelled", "_run_deploy", "_deploy_worker"}
         env = {"__package__": self.pkg.__name__, "datetime": datetime, "threading": threading,
-               "VALID_TRACKS": ("internal",), "BUILD_TARGETS": {"flutter": {"aab": {"label": "AAB"}}}}
+               "VALID_TRACKS": ("internal",), "BUILD_TARGETS": {"flutter": {"aab": {"label": "AAB"}}},
+               # platform switches (owner 12-08) are tested in test_platform_switches; both stores on here
+               "platform_target": lambda target: (target, "")}
         extract(CORE / "deploy_engine.py", names, env, "DeployEngine")
         engine = types.SimpleNamespace()
         for name in names:

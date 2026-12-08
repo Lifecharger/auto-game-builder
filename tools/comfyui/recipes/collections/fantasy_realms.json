@@ -1,0 +1,99 @@
+{
+ "id": "fantasy_realms",
+ "kind": "team",
+ "title": "Fantasy Realms",
+ "event_title": "Fantasy Realms",
+ "theme": "Elves, dragon riders, sirens and warriors of the old realms",
+ "category": "Fantasy",
+ "accent": "#2E7D5B",
+ "season": {
+  "from": "03-01",
+  "to": "03-14"
+ },
+ "style": "pinup",
+ "aspect": "portrait",
+ "face": "high cheekbones and a sharp jawline",
+ "body": "curvy hourglass figure with a full natural bust",
+ "pictures": [
+  {
+   "title": "Elf Queen",
+   "woman": "a woman in her early thirties with long honey-brown braided hair, warm tan skin and elegant pointed ears",
+   "outfit": "an emerald and gold gown with a plunging neckline and a jewelled golden crown set with emeralds",
+   "scene": "in an elven forest palace with carved arches, hanging lanterns and giant trees",
+   "framing": "framed from the knees up",
+   "expression": "cool confident gaze"
+  },
+  {
+   "title": "Dark Elf Sorceress",
+   "woman": "a woman in her late twenties with long deep violet hair, lavender-grey skin and pointed ears",
+   "outfit": "a black and purple corset gown with silver jewellery, violet magic glowing in her hand",
+   "scene": "in an underground cavern city with glowing crystals, carved stone bridges and lanterns",
+   "framing": "framed from the knees up",
+   "expression": "intense serious stare"
+  },
+  {
+   "title": "Dragon Rider",
+   "woman": "a woman in her late twenties with a long black braid and tan skin",
+   "outfit": "a red leather armoured corset with leather trousers and arm guards",
+   "scene": "standing in front of a huge bronze-green dragon curled behind her, its horned head beside her shoulder, in a rocky mountain lair full of heaps of gold treasure",
+   "framing": "framed from the knees up",
+   "expression": "confident smouldering look"
+  },
+  {
+   "title": "Valkyrie",
+   "woman": "a woman in her early thirties with long dark blonde hair in one thick braid over her shoulder and fair skin",
+   "outfit": "a small winged silver circlet, a silver armoured corset with a plunging neckline, a deep crimson fur-trimmed skirt and a crimson cape, holding a spear",
+   "scene": "in a Viking hall with carved wooden pillars, shields on the walls and burning braziers",
+   "framing": "framed from the knees up",
+   "expression": "cool confident gaze"
+  },
+  {
+   "title": "Siren of the Rocks",
+   "woman": "a woman in her late twenties with long black wavy hair and deep brown skin",
+   "outfit": "a gold-scaled halter bikini top, gold arm cuffs and pearl strands, a shimmering deep sapphire-blue mermaid tail with gold fins",
+   "scene": "sitting on a dark rock beside a broken shipwreck in a moonlit sea cave, jagged rocks, coral, barnacled timbers, coiled ropes and glowing pools filling the background",
+   "framing": "framed close, sitting on the rock with her tail curling down beside her",
+   "expression": "sultry half-lidded gaze at the viewer"
+  },
+  {
+   "title": "Forest Dryad",
+   "woman": "a woman in her late twenties with long chestnut hair woven with leaves and small flowers, light olive skin",
+   "outfit": "a fitted moss-green velvet gown with a deep neckline and a gold leaf belt",
+   "scene": "in an ancient forest with giant mossy trees, mushrooms, ferns and a stream",
+   "framing": "framed from the knees up",
+   "expression": "dreamy look at the viewer"
+  },
+  {
+   "title": "Gladiatrix",
+   "woman": "a woman in her early thirties with a high dark ponytail and olive skin",
+   "outfit": "a single segmented bronze arm guard on her sword arm, a fitted crimson draped top, a wide bronze-studded belt and a short crimson draped skirt slit at the thigh, laced sandals, holding a short sword",
+   "scene": "at the stone gate of a Roman arena with carved arches, banners, weapon racks, shields and burning torches close around her",
+   "framing": "framed from the knees up",
+   "expression": "intense serious stare"
+  },
+  {
+   "title": "Phoenix Sorceress",
+   "woman": "a woman in her late twenties with long black hair with golden highlights and warm brown skin",
+   "outfit": "a fitted flame-orange satin gown with a plunging neckline, its shoulders and skirt trimmed with golden feathers, huge wings of red, orange and gold feathers spread behind her",
+   "scene": "in a volcanic temple with lava streams, golden braziers and carved stone pillars",
+   "framing": "framed from the knees up",
+   "expression": "lips slightly parted, direct gaze"
+  },
+  {
+   "title": "Pirate Queen",
+   "woman": "a woman in her late twenties with long dark wavy hair and tan skin",
+   "outfit": "a captain's tricorn hat tilted back on her head, an open long navy and gold brocade coat over a white off-shoulder blouse with a plunging neckline and a wide black leather belt, tight black trousers and tall boots, holding a cutlass",
+   "scene": "on the deck of a pirate ship among rope rigging, rope ladders, hanging lanterns, cannons, barrels and open treasure chests, the carved stern cabin close behind her",
+   "framing": "framed from the knees up",
+   "expression": "warm teasing smile"
+  },
+  {
+   "title": "Angel Warrior",
+   "woman": "a woman in her late twenties with long golden-brown waves and warm brown skin",
+   "outfit": "a white and gold armoured corset gown with huge white feathered wings, holding a glowing sword",
+   "scene": "in a sunlit marble temple with golden pillars, arches, statues and hanging golden lamps filling the background",
+   "framing": "framed from the knees up",
+   "expression": "soft playful smile"
+  }
+ ]
+}

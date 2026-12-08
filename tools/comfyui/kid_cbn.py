@@ -35,7 +35,6 @@ import os
 import random
 import re
 import shutil
-import subprocess
 import sys
 import time
 import urllib.error
@@ -49,20 +48,25 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 AGB_ROOT = HERE.parent.parent
 SETTINGS = AGB_ROOT / "server" / "config" / "settings.json"
+# A stand-alone copy of these scripts (outside the AGB tree, e.g. a run folder
+# on the GPU box) reads the same dotted keys from this file beside it. It is
+# machine-local and never committed - the repo is public.
+LOCAL_SETTINGS = HERE / "cbn_settings.local.json"
 
 
 def _setting(key: str, env: str, default: str = "") -> str:
     v = os.environ.get(env, "").strip()
     if v:
         return v
-    try:
-        d = json.loads(SETTINGS.read_text(encoding="utf-8")) or {}
-        for part in key.split("."):
-            d = (d or {}).get(part)
-        if isinstance(d, str) and d.strip():
-            return d.strip()
-    except Exception:
-        pass
+    for f in (SETTINGS, LOCAL_SETTINGS):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8")) or {}
+            for part in key.split("."):
+                d = (d or {}).get(part)
+            if isinstance(d, str) and d.strip():
+                return d.strip()
+        except Exception:
+            pass
     return default
 
 
@@ -204,58 +208,71 @@ def generate(subject: str, profile: str, aspect: str, dest: Path, seed: int | No
     return dest
 
 
-def segment(image: Path, concepts: list[str], threshold: float = 0.45) -> list[tuple[str, np.ndarray, float]]:
+def segment(image: Path, concepts: list[str], threshold: float = 0.45,
+            chunk: int = 12) -> list[tuple[str, np.ndarray, float]]:
     """SAM 3.1 text-prompted masks, one queued prompt per concept (a concept SAM
-    does not find yields an empty batch, which would abort a shared graph). All
-    prompts are queued at once; ComfyUI runs them back to back with the model
-    cached. Returns (concept, bool mask, area share) in the order given — that
-    order is the claim priority downstream."""
+    does not find yields an empty batch, which would abort a shared graph).
+    Prompts go in chunks of `chunk` (ComfyUI is shared: other clients' jobs
+    interleave between chunks); the model stays cached. Returns (concept, bool
+    mask, area share) in the order given — that order is the claim priority
+    downstream. The temporary input copy and mask PNGs are removed again."""
+    concepts = list(dict.fromkeys(concepts))
     name = f"cbn_{uuid.uuid4().hex[:8]}{image.suffix}"
     COMFY_IN.mkdir(parents=True, exist_ok=True)
     shutil.copy(image, COMFY_IN / name)
     print(f"  segmenting with {len(concepts)} concepts ...", flush=True)
     t0 = time.time()
-    pids: list[tuple[str, str]] = []
-    for i, c in enumerate(concepts):
-        g = {
-            "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": SAM_CKPT}},
-            "2": {"class_type": "LoadImage", "inputs": {"image": name}},
-            "3": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": c}},
-            "4": {"class_type": "SAM3_Detect", "inputs": {
-                "model": ["1", 0], "image": ["2", 0], "conditioning": ["3", 0],
-                "threshold": threshold, "refine_iterations": 2, "individual_masks": True}},
-            "5": {"class_type": "MaskToImage", "inputs": {"mask": ["4", 0]}},
-            "6": {"class_type": "SaveImage", "inputs": {
-                "images": ["5", 0], "filename_prefix": f"kid_cbn/sam/{i:02d}_{re.sub(r'[^a-z]', '_', c)}"}},
-        }
-        try:
-            pids.append((c, _post("/prompt", {"prompt": g, "client_id": "cbn-sam"})["prompt_id"]))
-        except urllib.error.HTTPError as e:
-            raise RuntimeError("comfy refused the SAM graph: " + e.read().decode(errors="replace")[:400])
     out: list[tuple[str, np.ndarray, float]] = []
-    pending = dict(pids)
-    deadline = time.time() + 900
-    while pending and time.time() < deadline:
-        time.sleep(1.0)
-        for c, pid in list(pending.items()):
-            try:
-                hist = _get("/history/" + pid)
-            except Exception:
-                continue
-            if pid not in hist:
-                continue
-            del pending[c]
-            h = hist[pid]
-            if h.get("status", {}).get("status_str") == "error":
-                continue                      # nothing found for this concept
-            for f in _saved_files(h):
-                m = cv2.imread(str(f), cv2.IMREAD_GRAYSCALE)
-                if m is None:
-                    continue
-                mask = m > 127
-                share = float(mask.mean())
-                if 0.0005 < share < 0.97:     # empty and "whole image" hits are noise
-                    out.append((c, mask, share))
+    try:
+        for c0 in range(0, len(concepts), max(1, chunk)):
+            pids: list[tuple[str, str]] = []
+            for i, c in enumerate(concepts[c0:c0 + chunk], start=c0):
+                g = {
+                    "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": SAM_CKPT}},
+                    "2": {"class_type": "LoadImage", "inputs": {"image": name}},
+                    "3": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": c}},
+                    "4": {"class_type": "SAM3_Detect", "inputs": {
+                        "model": ["1", 0], "image": ["2", 0], "conditioning": ["3", 0],
+                        "threshold": threshold, "refine_iterations": 2, "individual_masks": True}},
+                    "5": {"class_type": "MaskToImage", "inputs": {"mask": ["4", 0]}},
+                    "6": {"class_type": "SaveImage", "inputs": {
+                        "images": ["5", 0], "filename_prefix": f"kid_cbn/sam/{i:02d}_{re.sub(r'[^a-z]', '_', c)}"}},
+                }
+                try:
+                    pids.append((c, _post("/prompt", {"prompt": g, "client_id": "cbn-sam"})["prompt_id"]))
+                except urllib.error.HTTPError as e:
+                    raise RuntimeError("comfy refused the SAM graph: " + e.read().decode(errors="replace")[:400])
+            pending = dict(pids)
+            deadline = time.time() + 900
+            while pending and time.time() < deadline:
+                time.sleep(0.5)
+                for c, pid in list(pending.items()):
+                    try:
+                        hist = _get("/history/" + pid)
+                    except Exception:
+                        continue
+                    if pid not in hist:
+                        continue
+                    del pending[c]
+                    h = hist[pid]
+                    if h.get("status", {}).get("status_str") == "error":
+                        continue                      # nothing found for this concept
+                    for f in _saved_files(h):
+                        m = cv2.imread(str(f), cv2.IMREAD_GRAYSCALE)
+                        try:
+                            f.unlink()
+                        except OSError:
+                            pass
+                        if m is None:
+                            continue
+                        mask = m > 127
+                        share = float(mask.mean())
+                        if 0.0005 < share < 0.97:     # empty and "whole image" hits are noise
+                            out.append((c, mask, share))
+            if pending:
+                raise RuntimeError(f"SAM timed out on {len(pending)} concepts")
+    finally:
+        (COMFY_IN / name).unlink(missing_ok=True)
     out.sort(key=lambda t: concepts.index(t[0]))
     print(f"  {len(out)} masks in {time.time() - t0:.0f}s: "
           + ", ".join(f"{c}:{s:.0%}" for c, _m, s in out[:16]) + (" ..." if len(out) > 16 else ""))
@@ -263,20 +280,13 @@ def segment(image: Path, concepts: list[str], threshold: float = 0.45) -> list[t
 
 
 # ------------------------------------------------------- object discovery
-DISCOVER_PROMPT = (
-    "Read the image file at {path} with the Read tool and look at it carefully. "
-    "It will become a color-by-number picture, so I need the list of THINGS in it "
-    "that a child would color as separate areas. Return ONLY a JSON array of short "
-    "lowercase English nouns (1-2 words each), no prose: every distinct visible "
-    "object, body part, garment, accessory and background element, ordered from the "
-    "smallest and finest (eyes, mouth, buttons) to the largest (dress, tree, sky, "
-    "ground). Use plain generic words SAM can find (\"hair\", \"dress\", \"cloud\", "
-    "\"sunflower\"), one entry per kind of thing, at most 40 entries."
-)
-
-
+# 2026-12-05: the object list comes ONLY from the local Ollama vision model -
+# the whole CBN pipeline runs offline (no Claude/Gemini/online API). When
+# Ollama is down or answers garbage the caller's fixed concept list is used.
 OLLAMA_URL = (os.environ.get("OLLAMA_URL", "") or _setting("ollama.url", "OLLAMA_URL_", "http://127.0.0.1:11434")).rstrip("/")
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "") or _setting("ollama.model", "OLLAMA_MODEL_", "gemma3:12b")
+OLLAMA_MODEL = (os.environ.get("CBN_OLLAMA_MODEL", "") or os.environ.get("OLLAMA_MODEL", "")
+                or _setting("cbn.ollama_model", "CBN_OLLAMA_MODEL_", "")
+                or _setting("ollama.model", "OLLAMA_MODEL_", "gemma3:12b"))
 DISCOVER_PROMPT_VLM = (
     "Look at the attached picture. It will become a color-by-number page, so list the THINGS "
     "in it that would be colored as separate areas. Return ONLY a JSON object {\"things\": [...]} "
@@ -294,17 +304,28 @@ def ollama_ready(timeout: float = 2.0) -> bool:
         return False
 
 
-def ollama_unload() -> None:
+def ollama_unload(model: str = "") -> None:
+    """Drop the model from VRAM now (keep_alive 0) so ComfyUI gets the GPU back."""
     try:
         req = urllib.request.Request(OLLAMA_URL + "/api/generate",
-                                     data=json.dumps({"model": OLLAMA_MODEL, "keep_alive": 0}).encode(),
+                                     data=json.dumps({"model": model or OLLAMA_MODEL, "keep_alive": 0}).encode(),
                                      headers={"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=30).read()
     except Exception:
         pass
 
 
-def _discover_ollama(image: Path, timeout: int = 180) -> list[str]:
+def _clean_nouns(arr, limit: int = 40) -> list[str]:
+    out = []
+    for x in arr or []:
+        w = re.sub(r"[^a-z ]", "", str(x).lower()).strip()
+        w = re.sub(r"\s+", " ", w)
+        if w and len(w) <= 24 and w not in out:
+            out.append(w)
+    return out[:limit]
+
+
+def _discover_ollama(image: Path, timeout: int = 180, prompt: str = "", model: str = "") -> list[str]:
     """Local VLM object list (Ollama). Empty on failure."""
     import base64
     import io
@@ -317,9 +338,9 @@ def _discover_ollama(image: Path, timeout: int = 180) -> list[str]:
             im = im.resize((max(1, round(w * s)), max(1, round(h * s))), Image.LANCZOS)
         buf = io.BytesIO()
         im.save(buf, "JPEG", quality=88)
-    body = {"model": OLLAMA_MODEL, "stream": False, "format": "json", "keep_alive": "5m",
+    body = {"model": model or OLLAMA_MODEL, "stream": False, "format": "json", "keep_alive": "5m",
             "options": {"temperature": 0.2, "num_predict": 600},
-            "messages": [{"role": "user", "content": DISCOVER_PROMPT_VLM,
+            "messages": [{"role": "user", "content": prompt or DISCOVER_PROMPT_VLM,
                           "images": [base64.b64encode(buf.getvalue()).decode()]}]}
     try:
         req = urllib.request.Request(OLLAMA_URL + "/api/chat", data=json.dumps(body).encode(),
@@ -331,58 +352,20 @@ def _discover_ollama(image: Path, timeout: int = 180) -> list[str]:
         print(f"  ollama discover failed: {e}")
         return []
     arr = obj.get("things") if isinstance(obj, dict) else obj
-    out = []
-    for x in arr or []:
-        w = re.sub(r"[^a-z ]", "", str(x).lower()).strip()
-        if w and w not in out:
-            out.append(w)
-    return out[:40]
+    if isinstance(obj, dict) and not isinstance(arr, list):      # model picked its own key
+        arr = next((v for v in obj.values() if isinstance(v, list)), [])
+    return _clean_nouns(arr)
 
 
-def discover_concepts(image: Path, timeout: int = 180) -> list[str]:
-    """Ask a vision model what is IN the picture, the way r2manager's EXIF tagger
-    does, and hand those nouns to SAM — an object finder instead of a fixed
-    guess list. Local Ollama VLM first (free, offline); the Claude CLI headless
-    (Opus, subscription quota) only as fallback. Empty list on any failure — the
-    caller falls back to the profile list."""
-    if ollama_ready():
-        found = _discover_ollama(image, timeout)
-        if found:
-            return found
-    exe = shutil.which("claude.cmd") or shutil.which("claude")
-    if not exe:
+def discover_concepts(image: Path, timeout: int = 180, prompt: str = "", model: str = "") -> list[str]:
+    """Ask the LOCAL vision model (Ollama) what is IN the picture, the way
+    r2manager's EXIF tagger does, and hand those nouns to SAM - an object
+    finder instead of a fixed guess list. Offline only: no cloud fallback.
+    Empty list on any failure - the caller falls back to its fixed list."""
+    if not ollama_ready():
+        print("  ollama not reachable - fixed concept list only")
         return []
-    try:
-        proc = subprocess.run(
-            [exe, "-p", "--model", "opus", "--output-format", "json",
-             "--permission-mode", "bypassPermissions", "--add-dir", str(image.parent)],
-            input=DISCOVER_PROMPT.format(path=str(image.resolve())),
-            capture_output=True, text=True, timeout=timeout, cwd=str(image.parent),
-            encoding="utf-8", errors="replace",
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except Exception as e:
-        print(f"  discover: {e}")
-        return []
-    text = proc.stdout or ""
-    try:
-        wrapper = json.loads(text)
-        if isinstance(wrapper, dict):
-            text = str(wrapper.get("result") or wrapper.get("response") or text)
-    except json.JSONDecodeError:
-        pass
-    m = re.search(r"\[[^\[\]]*\]", text, re.S)
-    if not m:
-        return []
-    try:
-        arr = json.loads(m.group(0))
-    except json.JSONDecodeError:
-        return []
-    out = []
-    for x in arr:
-        w = re.sub(r"[^a-z ]", "", str(x).lower()).strip()
-        if w and w not in out:
-            out.append(w)
-    return out[:40]
+    return _discover_ollama(image, timeout, prompt, model)
 
 
 # ---------------------------------------------------------------- building
@@ -417,11 +400,13 @@ BACKDROP_WORDS = ("background", "sky", "ground", "floor", "wall", "grass", "fiel
 
 
 def save_masks(path, masks) -> None:
-    """masks.npz: names, shares, m0..mN (bool). Stage output of the SAM step."""
+    """masks.npz: names, shares, m0..mN (bool, packed) + each mask's shape.
+    Stage output of the SAM step."""
     arrays = {"names": np.array([m[0] for m in masks], dtype=object),
               "shares": np.array([m[2] for m in masks], dtype=np.float32)}
     for i, m in enumerate(masks):
         arrays["m%d" % i] = np.packbits(m[1].astype(np.uint8), axis=None)
+        arrays["s%d" % i] = np.array(m[1].shape)
     if masks:
         arrays["shape"] = np.array(masks[0][1].shape)
     np.savez_compressed(str(path), **arrays)
@@ -435,7 +420,8 @@ def load_masks(path):
     shape = tuple(int(x) for x in z["shape"])
     out = []
     for i, n in enumerate(names):
-        m = np.unpackbits(z["m%d" % i])[: shape[0] * shape[1]].reshape(shape).astype(bool)
+        sh = tuple(int(x) for x in z["s%d" % i]) if ("s%d" % i) in z.files else shape
+        m = np.unpackbits(z["m%d" % i])[: sh[0] * sh[1]].reshape(sh).astype(bool)
         out.append((str(n), m, float(z["shares"][i])))
     return out
 

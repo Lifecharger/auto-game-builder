@@ -141,7 +141,22 @@
     }
   ],
   "play_fee_pct": 15,
-  "experiment": {
+  "thresholds": {
+    "cpi_rise_pct": 30,
+    "money_ratio_min": 1.0,
+    "crash_rate_max_pct": 1.0,
+    "anr_rate_max_pct": 0.47,
+    "abnormal_end_max_pct": 1.0,
+    "min_sessions_for_rate": 50,
+    "d1_drop_points": 3,
+    "d1_min_cohort": 20,
+    "admob_drop_pct": 20,
+    "admob_min_prev": 20,
+    "underspend_pct": 80
+  },
+  "usage_builds": 0,
+  "health_builds": 5,
+  "_experiment_ended_2026_12_03": {
     "title": "Ads budget experiment",
     "started": "2026-10-25",
     "judge_on": "2026-11-08",
@@ -165,21 +180,8 @@
       "admob_per_day_min": 40,
       "d1_min_pct": 8,
       "sales_per_week_min": 1
-    }
+    },
+    "ended": "2026-12-03: every Google Ads campaign paused (owner); the weekly report stops judging it"
   },
-  "thresholds": {
-    "cpi_rise_pct": 30,
-    "money_ratio_min": 1.0,
-    "crash_rate_max_pct": 1.0,
-    "anr_rate_max_pct": 0.47,
-    "abnormal_end_max_pct": 1.0,
-    "min_sessions_for_rate": 50,
-    "d1_drop_points": 3,
-    "d1_min_cohort": 20,
-    "admob_drop_pct": 20,
-    "admob_min_prev": 20,
-    "underspend_pct": 80
-  },
-  "usage_builds": 0,
-  "health_builds": 5
+  "experiment": null
 }

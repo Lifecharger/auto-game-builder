@@ -228,3 +228,63 @@ def save_settings(settings_dict: dict) -> None:
 def settings_exist() -> bool:
     """Check if user has run setup."""
     return os.path.isfile(_SETTINGS_PATH)
+
+
+PLATFORMS = ("android", "apple")
+
+
+class PlatformDisabled(RuntimeError):
+    """A build, upload or store action for a platform the owner switched off."""
+
+
+def platform_enabled(name: str) -> bool:
+    """Owner 2026-12-08: "Add to settings of AGB, disable android or apple. And disable apple. The build pipelines
+    should check for this setting; if it is disabled it shouldn't work even if the build API proceeds."
+    settings.json platforms.{android,apple} (missing = on). Read live on every call, so a switch needs no restart."""
+    return bool(get_live_setting("platforms", name, True))
+
+
+def platform_block(name: str) -> str:
+    """The refusal text when [name] is off, else ''."""
+    if platform_enabled(name):
+        return ""
+    label = "Apple (App Store / iOS)" if name == "apple" else "Android (Google Play)"
+    return f"{label} is switched off in AGB settings (platforms.{name} = false)"
+
+
+def require_platform(name: str) -> None:
+    msg = platform_block(name)
+    if msg:
+        raise PlatformDisabled(msg)
+
+
+def platforms() -> dict:
+    return {p: platform_enabled(p) for p in PLATFORMS}
+
+
+def set_platforms(**changes) -> dict:
+    """Writes platforms.{android,apple} into settings.json (atomically; every other key is kept)."""
+    raw = _load_raw() if os.path.isfile(_SETTINGS_PATH) else {}
+    sec = dict(raw.get("platforms") or {})
+    for k, v in changes.items():
+        if k in PLATFORMS and v is not None:
+            sec[k] = bool(v)
+    raw["platforms"] = sec
+    tmp = _SETTINGS_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(raw, f, indent=2)
+    os.replace(tmp, _SETTINGS_PATH)
+    return platforms()
+
+
+def get_live_setting(section: str, key: str, default=None):
+    """Read one value straight from settings.json on every call (no cache), so
+    switches like deploy.sync_both_stores take effect without a server restart."""
+    try:
+        raw = _load_raw()
+    except (OSError, ValueError):
+        return default
+    sec = raw.get(section)
+    if isinstance(sec, dict) and key in sec:
+        return sec[key]
+    return default

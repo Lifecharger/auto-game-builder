@@ -1,0 +1,94 @@
+{
+ "id": "elena_winter",
+ "kind": "character",
+ "title": "Elena's Winter Escape",
+ "event_title": "Winter Escape",
+ "theme": "A snowy chalet getaway through Christmas and New Year",
+ "category": "Winter",
+ "accent": "#3E6FB0",
+ "season": {
+  "from": "12-01",
+  "to": "01-03"
+ },
+ "style": "pinup",
+ "aspect": "portrait",
+ "face": "high cheekbones and a sharp jawline",
+ "body": "curvy hourglass figure with a full natural bust",
+ "character": {
+  "name": "Elena",
+  "look": "a Mediterranean woman in her late twenties with long glossy dark chestnut-brown hair in soft waves with a side part, warm olive skin, hazel-green almond-shaped eyes, a small beauty mark under her left eye, full lips with warm rose lipstick",
+  "ref_outfit": "a simple fitted black dress with thin straps"
+ },
+ "pictures": [
+  {
+   "title": "Fireside",
+   "scene": "sitting on a thick fur rug in front of a roaring stone fireplace in a wooden chalet, garlands, candles and stockings on the mantel, stacked logs and knitted cushions around her",
+   "outfit": "a fitted cream cable-knit mini sweater dress slipping off one shoulder, bare legs",
+   "framing": "framed from the knees up, sitting with her legs folded to one side",
+   "expression": "sultry half-lidded gaze at the viewer"
+  },
+  {
+   "title": "Snow Spa",
+   "scene": "sitting on the wide wooden rim of a round wooden hot tub on a snowy chalet terrace, her legs in the bubbling water, snow-laden pine branches, the log chalet wall with a glowing window, hanging lanterns and stacked towels close behind her",
+   "outfit": "a red halter bikini",
+   "framing": "framed from the thighs up, sitting on the rim of the tub leaning back on her hands",
+   "expression": "lips slightly parted, direct gaze"
+  },
+  {
+   "title": "On the Ice",
+   "scene": "leaning back against the wooden barrier of an outdoor ice rink hung with string lights and fir garlands, decorated fir trees, a lit carousel and the gabled houses and shop windows of the snowy old town square close behind her",
+   "outfit": "a fitted deep burgundy velvet skating dress with long sleeves, a deep V neckline and a short skirt, sheer black tights and black skates",
+   "framing": "framed from the knees up, her elbows resting on the barrier behind her",
+   "expression": "confident smouldering look"
+  },
+  {
+   "title": "Slope Side",
+   "scene": "standing against the timbered wall of a ski lodge beside a wooden ski rack full of colourful skis and poles, carved shutters, a lit window, hanging lanterns and snow-laden pine branches close around her",
+   "outfit": "an unzipped glossy red ski jacket worn open over a fitted low-cut white top, snug black ski pants, ski goggles pushed up on her head",
+   "framing": "framed from the knees up",
+   "expression": "cool confident gaze"
+  },
+  {
+   "title": "Deck the Halls",
+   "scene": "standing beside a tall decorated Christmas tree in a cosy living room, facing the viewer, one arm raised and resting on a high branch hung with glass baubles, wrapped presents piled beside her, garlands, a fireplace with stockings and twinkling lights behind her",
+   "outfit": "a red velvet off-shoulder mini dress",
+   "framing": "framed from the knees up",
+   "expression": "warm teasing smile"
+  },
+  {
+   "title": "Christmas Market",
+   "scene": "leaning on the counter of a wooden Christmas market stall in the evening, gingerbread stars, glass ornaments and evergreen garlands hanging all around her, strings of lights criss-crossing overhead, a steaming mug of mulled wine on the counter beside her, half-timbered houses with warm windows close behind her",
+   "outfit": "a fitted little black dress with a low neckline under an open burgundy wool coat with a faux-fur collar",
+   "framing": "framed from the knees up",
+   "expression": "soft playful smile"
+  },
+  {
+   "title": "Sleigh Ride",
+   "scene": "sitting on the high carved seat of an ornate red wooden sleigh trimmed with garlands, a plaid blanket folded beside her, a snowy birch forest close behind her with lanterns hanging from the branches",
+   "outfit": "a fitted emerald velvet off-shoulder dress with a sweetheart neckline, a white faux-fur stole draped low around her arms",
+   "framing": "framed from the knees up, seated",
+   "expression": "slight knowing smirk"
+  },
+  {
+   "title": "Midnight Gala",
+   "scene": "standing in a grand ballroom on New Year's Eve beside a gilded table with a champagne bucket and a few tall glasses, clusters of round golden balloons, streamers, crystal chandeliers and a big ornate gilded clock with Roman numerals at midnight behind her",
+   "outfit": "a liquid gold satin gown with a plunging neckline and a thigh-high slit",
+   "framing": "framed from the knees up",
+   "expression": "intense serious stare"
+  },
+  {
+   "title": "Gingerbread",
+   "scene": "sitting on the wooden counter of a warm rustic kitchen, trays of iced gingerbread cookies beside her, copper pans, jars, a gingerbread house and festive garlands behind her",
+   "outfit": "a fitted caramel ribbed knit dress with a deep V neckline, the sleeves pushed up",
+   "framing": "framed from the knees up, seated on the counter",
+   "expression": "teasing raised eyebrow"
+  },
+  {
+   "title": "Snowfall Window",
+   "scene": "lounging on a cushioned window seat with a glass of red wine, a tall many-paned window with snow-laden pines outside, fairy lights, candles and velvet cushions around her",
+   "outfit": "a fitted charcoal ribbed knit mini dress with long sleeves and a wide off-shoulder neckline, bare legs",
+   "framing": "framed from the knees up, sitting sideways on the window seat with one knee raised, leaning back against the pillows",
+   "expression": "calm alluring look"
+  }
+ ]
+}

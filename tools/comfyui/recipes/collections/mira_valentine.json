@@ -1,0 +1,94 @@
+{
+ "id": "mira_valentine",
+ "kind": "character",
+ "title": "Mira's Valentine Nights",
+ "event_title": "Valentine Nights",
+ "theme": "Roses, candlelight and city nights in the month of love",
+ "category": "Romance",
+ "accent": "#C2185B",
+ "season": {
+  "from": "02-01",
+  "to": "02-17"
+ },
+ "style": "pinup",
+ "aspect": "portrait",
+ "face": "high cheekbones and a sharp jawline",
+ "body": "curvy hourglass figure with a full natural bust",
+ "character": {
+  "name": "Mira",
+  "look": "a Black woman in her late twenties with deep brown skin, long voluminous dark curly hair, warm amber-brown eyes, defined brows, full lips with glossy berry lipstick, small gold hoop earrings",
+  "ref_outfit": "a simple fitted black dress with thin straps"
+ },
+ "pictures": [
+  {
+   "title": "Roses for Her",
+   "scene": "sitting on a red velvet chaise surrounded by huge bouquets of red roses, rose petals scattered on the floor, heart-shaped balloons and tall candles behind her",
+   "outfit": "a red satin cocktail dress with a plunging neckline",
+   "framing": "framed from the knees up, sitting on the chaise leaning back on one hand",
+   "expression": "sultry half-lidded gaze at the viewer"
+  },
+  {
+   "title": "Dinner for Two",
+   "scene": "sitting on a velvet booth beside a candlelit table set for two with wine glasses, a rose and a heart-shaped dessert, warm chandeliers, velvet booths and dark wood panels behind her",
+   "outfit": "a black off-shoulder bodycon dress with a gold necklace",
+   "framing": "framed from the knees up, seated on the booth beside the table, turned toward the viewer",
+   "expression": "lips slightly parted, direct gaze"
+  },
+  {
+   "title": "Rooftop Lights",
+   "scene": "leaning on a glass railing at a rooftop bar at night, dense skyscrapers full of lit windows filling the whole background, string lights and potted palms around her",
+   "outfit": "a shimmering silver satin mini dress",
+   "framing": "framed from the knees up",
+   "expression": "cool confident gaze"
+  },
+  {
+   "title": "Gallery Night",
+   "scene": "standing in a modern art gallery with big framed abstract paintings, sculptures on white plinths, track lights and a polished wooden floor",
+   "outfit": "a fitted hot pink bodycon dress with a deep neckline",
+   "framing": "framed from the knees up",
+   "expression": "warm teasing smile"
+  },
+  {
+   "title": "Jazz Club",
+   "scene": "leaning on the lid of a black grand piano on a small jazz club stage, a vintage chrome microphone stand beside her, a velvet curtain, small round tables with candles and warm spotlights behind her",
+   "outfit": "a midnight blue velvet off-shoulder gown with a high slit",
+   "framing": "framed from the knees up",
+   "expression": "slight knowing smirk"
+  },
+  {
+   "title": "Chocolatier",
+   "scene": "standing in an elegant chocolate boutique beside glass counters full of heart-shaped chocolates and chocolate-dipped strawberries, pink boxes with ribbons stacked high and shelves of treats behind her",
+   "outfit": "a fitted chocolate-brown velvet wrap dress with a deep neckline and long sleeves",
+   "framing": "framed from the knees up",
+   "expression": "teasing raised eyebrow"
+  },
+  {
+   "title": "Moonlit Terrace",
+   "scene": "sitting on the stone balustrade of a villa terrace at night with glowing lanterns, potted lemon trees, wrought iron chairs and a lit villa behind her",
+   "outfit": "a red satin halter dress with a plunging neckline and a flared skirt",
+   "framing": "framed from the knees up, seated sideways",
+   "expression": "soft playful smile"
+  },
+  {
+   "title": "Limousine",
+   "scene": "lounging on the tufted cream leather back seat of a luxury limousine, champagne in an ice bucket, red roses on the seat, warm streetlamps and leafy trees of a quiet boulevard through the windows",
+   "outfit": "a black velvet mini dress with a sweetheart neckline",
+   "framing": "framed from the knees up, seated",
+   "expression": "confident smouldering look"
+  },
+  {
+   "title": "Grand Staircase",
+   "scene": "posing on a sweeping marble staircase in a grand hotel lobby with brass railings, tall potted palms and big arched windows",
+   "outfit": "a deep red off-shoulder satin evening gown with a thigh slit",
+   "framing": "framed from the knees up",
+   "expression": "intense serious stare"
+  },
+  {
+   "title": "Love Letters",
+   "scene": "perched on the edge of a vintage writing desk covered in sealed envelopes with red wax seals, a vase of roses and candles, tall bookshelves and a velvet armchair behind her",
+   "outfit": "a fitted lavender satin wrap dress with a deep neckline and long sleeves",
+   "framing": "framed from the knees up, perched on the desk edge",
+   "expression": "calm alluring look"
+  }
+ ]
+}

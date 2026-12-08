@@ -1,0 +1,94 @@
+{
+ "id": "valeria_summer",
+ "kind": "character",
+ "title": "Valeria's Summer Heat",
+ "event_title": "Summer Heat",
+ "theme": "A tropical vacation of pools, yachts and beach parties",
+ "category": "Summer",
+ "accent": "#E8741E",
+ "season": {
+  "from": "07-01",
+  "to": "07-21"
+ },
+ "style": "pinup",
+ "aspect": "portrait",
+ "face": "high cheekbones and a sharp jawline",
+ "body": "curvy hourglass figure with a full natural bust",
+ "character": {
+  "name": "Valeria",
+  "look": "a Latina woman in her late twenties with long sleek jet-black hair, golden-bronze tanned skin, dark brown eyes with winged eyeliner, strong arched brows, full lips with nude-coral lipstick",
+  "ref_outfit": "a simple fitted black dress with thin straps"
+ },
+ "pictures": [
+  {
+   "title": "Villa Pool",
+   "scene": "sitting on the tiled edge of a villa pool, her legs in the rippling turquoise water, palm trees, bougainvillea, carved wooden shutters, hanging lanterns and potted plants on the villa terrace close behind her",
+   "outfit": "a gold metallic bikini",
+   "framing": "framed from the knees up, sitting on the pool edge leaning back on her hands",
+   "expression": "sultry half-lidded gaze at the viewer"
+  },
+  {
+   "title": "Yacht Deck",
+   "scene": "kneeling on the cushioned sun bed of a luxury yacht, white railings, coiled ropes, a polished teak deck and a rocky green island coast with white villas and pines filling the background up to a high horizon",
+   "outfit": "a white one-piece swimsuit with a deep plunging neckline, sunglasses pushed up in her hair",
+   "framing": "framed from the thighs up, kneeling upright on the sun bed",
+   "expression": "cool confident gaze"
+  },
+  {
+   "title": "Tiki Bar",
+   "scene": "sitting on a bamboo bar stool at a beach tiki bar with bamboo walls, hanging lanterns, tropical flowers and colourful cocktails",
+   "outfit": "a coral bikini top and a matching sarong tied at the hip",
+   "framing": "framed from the knees up, seated",
+   "expression": "warm teasing smile"
+  },
+  {
+   "title": "Surf Break",
+   "scene": "leaning on a tall surfboard propped against a wooden surf shack hung with old surfboards, shell garlands, fishing nets and tropical flowers, palm trunks close behind her",
+   "outfit": "a turquoise sporty bikini",
+   "framing": "framed from the knees up",
+   "expression": "confident smouldering look"
+  },
+  {
+   "title": "Coastal Drive",
+   "scene": "sitting on the edge of the back seat of a vintage cherry-red convertible parked in a narrow seaside village lane, bougainvillea spilling over old stone walls, blue shutters, flower pots, lanterns and stone steps close behind her, the car with a plain chrome grille and smooth unbadged bodywork",
+   "outfit": "a white linen shirt unbuttoned low and knotted under her bust, and denim shorts",
+   "framing": "framed from the knees up",
+   "expression": "dreamy look at the viewer"
+  },
+  {
+   "title": "Jungle Falls",
+   "scene": "standing on a flat mossy rock at the edge of a jungle lagoon, one hand on a hanging vine, a waterfall tumbling over rocks behind her, huge tropical leaves, orchids and hanging vines all around her",
+   "outfit": "a leopard print bikini",
+   "framing": "framed from the knees up",
+   "expression": "lips slightly parted, direct gaze"
+  },
+  {
+   "title": "Beach Volley",
+   "scene": "holding a plain white and blue striped volleyball on her hip beside a beach volleyball net, striped umbrellas, stacked sun loungers, palm trees and colourful beach huts close behind her",
+   "outfit": "a sporty red two-piece swimsuit",
+   "framing": "framed from the knees up",
+   "expression": "soft playful smile"
+  },
+  {
+   "title": "Fruit Market",
+   "scene": "at a colourful tropical fruit market stall piled with mangoes, pineapples and coconuts, striped awnings and hanging baskets behind her",
+   "outfit": "a fitted off-shoulder yellow sundress with a deep neckline and a thigh slit",
+   "framing": "framed from the knees up",
+   "expression": "teasing raised eyebrow"
+  },
+  {
+   "title": "Hammock",
+   "scene": "sitting in a striped fabric hammock strung between palm trunks, her arms resting on the hammock ropes, a beach hut with surfboards, hanging shells and tropical flowers close behind her",
+   "outfit": "a white halter bikini with gold ring details",
+   "framing": "framed from the knees up, sitting in the hammock",
+   "expression": "calm alluring look"
+  },
+  {
+   "title": "Sunset Party",
+   "scene": "at a beach party under a thatched palm-leaf pavilion strung with paper lanterns and flower garlands, a bonfire, tiki torches and tables of tropical fruit and cocktails around her, palm trunks close behind her, warm golden sunset light",
+   "outfit": "a flowing orange maxi dress with a thigh-high slit",
+   "framing": "framed from the knees up",
+   "expression": "intense serious stare"
+  }
+ ]
+}

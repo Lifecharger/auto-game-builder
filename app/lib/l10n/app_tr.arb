@@ -1369,5 +1369,9 @@
   "deleteAccountTitle": "Hesabın silinsin mi?",
   "deleteAccountBody": "Kayıtlı sunucu listen sunucumuzdan silinir ve AGB için Apple ile giriş iptal edilir. AGB sunucuna ve projelerine dokunulmaz.",
   "accountDeleted": "Hesap silindi",
-  "storeNotAvailable": "Mağaza kullanılamıyor"
+  "storeNotAvailable": "Mağaza kullanılamıyor",
+  "storesTitle": "Mağazalar",
+  "storesHint": "AGB yalnızca açık mağazalar için derleme ve yükleme yapar. Kapalı = kim isterse istesin reddedilir.",
+  "storeAndroid": "Android (Google Play)",
+  "storeApple": "Apple (App Store)"
 }

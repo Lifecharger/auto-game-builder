@@ -165,6 +165,29 @@ BUILD_TARGETS = {
 }
 
 
+
+from config.settings_loader import platform_block, platform_enabled  # noqa: E402
+
+
+def platform_target(build_target: str) -> tuple[str, str]:
+    """The target to build under the platform switches (owner 12-08), and a refusal ('' = go).
+    dual -> aab when Apple is off (ios when Android is off); ios refused without Apple; aab/apk refused without
+    Android. Other targets (web, windows, linux, exe) are not store builds and always go."""
+    android, apple = platform_enabled("android"), platform_enabled("apple")
+    if build_target == "dual":
+        if android and apple:
+            return "dual", ""
+        if android:
+            return "aab", ""
+        if apple:
+            return "ios", ""
+        return build_target, platform_block("android") + "; " + platform_block("apple")
+    if build_target == "ios" and not apple:
+        return build_target, platform_block("apple")
+    if build_target in ("aab", "apk") and not android:
+        return build_target, platform_block("android")
+    return build_target, ""
+
 class DeployEngine:
     @staticmethod
     def _resolve_flutter_root(project_path: str) -> str:
@@ -340,6 +363,11 @@ class DeployEngine:
         if build_target not in targets:
             return {"error": f"Invalid target '{build_target}' for {app.app_type}. Valid: {list(targets.keys())}"}
 
+        # Owner 12-08: a platform switched off in settings refuses its builds and uploads, whoever asked.
+        build_target, refused = platform_target(build_target)
+        if refused:
+            return {"error": refused}
+
         if upload and not app.package_name:
             return {"error": "App has no package_name set"}
 
@@ -405,6 +433,28 @@ class DeployEngine:
         if worker_was_running:
             msg += f" (queued #{queue_pos})"
         return {"ok": True, "message": msg}
+
+    # Memory guard (owner 12-08, after the Mac went down): settings deploy.min_free_gb (default 2.0) and
+    # deploy.memory_wait_minutes (default 20). Past the wait the build runs anyway: a slow build beats none.
+    def _wait_for_memory(self, app: App) -> bool:
+        try:
+            import psutil
+            from config.settings_loader import get_live_setting
+            need = float(get_live_setting("deploy", "min_free_gb", 2.0))
+            limit = float(get_live_setting("deploy", "memory_wait_minutes", 20)) * 60
+        except Exception:
+            return True
+        waited = 0.0
+        while True:
+            free = psutil.virtual_memory().available / 2 ** 30
+            if free >= need or waited >= limit:
+                return True
+            if self._is_cancelled(app.id):
+                return False
+            self._update_status(app.id, phase="waiting",
+                                message=f"Waiting for free memory ({free:.1f} GB free, {need:.1f} GB needed)")
+            time.sleep(15)
+            waited += 15
 
     def _deploy_worker(self):
         """Process queued deploys one at a time."""
@@ -473,6 +523,18 @@ class DeployEngine:
     def _run_deploy_inner(self, app: App, track: str, build_target: str, upload: bool,
                           max_retries: int):
         try:
+
+            # The switch is read again when the job runs: it may have been turned off while the job waited.
+            build_target, refused = platform_target(build_target)
+            if refused:
+                self._update_status(app.id, phase="failed", message=refused)
+                self._set_app_status(app.id, "idle")
+                return
+
+            # A build needs several GB (Gradle, Xcode); with the Mac nearly out of memory (another session's
+            # simulation, a stuck process) it waits a little instead of pushing the machine into a freeze.
+            if not self._wait_for_memory(app):
+                return
 
             targets = BUILD_TARGETS.get(app.app_type, {})
             target_info = targets.get(build_target, {})
@@ -681,7 +743,8 @@ class DeployEngine:
             self._active_processes.pop(app.id, None)
 
     def _run_deploy_dual(self, app: App, track: str, upload: bool, max_retries: int, new_version: Optional[str]):
-        """Run sequential Dual Deploy: Android AAB (+ Google Play upload), then iOS IPA (+ App Store upload)."""
+        """Run sequential Dual Deploy: Android AAB (+ Google Play upload), then iOS IPA (+ App Store upload).
+        Apple switched off in settings (platforms.apple) stops before the iOS phase (apple_manager refuses too)."""
         target_version = new_version or app.current_version
         try:
             # ── 1. Android Phase ──
@@ -1785,6 +1848,9 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
 
     def _upload_to_play(self, app: App, aab_path: str, track: str) -> dict:
         """Upload AAB to Google Play with timeout protection."""
+        refused = platform_block("android")
+        if refused:
+            return {"ok": False, "error": refused}
         result = {}
         upload_error = None
 

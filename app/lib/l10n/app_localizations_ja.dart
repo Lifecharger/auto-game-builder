@@ -4747,4 +4747,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get storeNotAvailable => 'ストアを利用できません';
+
+  @override
+  String get storesTitle => 'ストア';
+
+  @override
+  String get storesHint => 'AGB はオンのストア向けにのみビルドとアップロードを行います。オフ = 誰の依頼でも拒否します。';
+
+  @override
+  String get storeAndroid => 'Android（Google Play）';
+
+  @override
+  String get storeApple => 'Apple（App Store）';
 }

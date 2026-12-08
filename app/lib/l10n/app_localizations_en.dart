@@ -4852,4 +4852,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storeNotAvailable => 'Store not available';
+
+  @override
+  String get storesTitle => 'Stores';
+
+  @override
+  String get storesHint =>
+      'AGB builds and uploads only for the stores switched on. Off = refused, whoever asks.';
+
+  @override
+  String get storeAndroid => 'Android (Google Play)';
+
+  @override
+  String get storeApple => 'Apple (App Store)';
 }

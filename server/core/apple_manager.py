@@ -20,6 +20,8 @@ import subprocess
 import time
 from typing import Callable, Optional
 
+from config.settings_loader import platform_block
+
 logger = logging.getLogger(__name__)
 
 # Valid iOS distribution channels (mapped to unified tracks)
@@ -729,6 +731,9 @@ storyboard/use_launch_screen_storyboard=true
                         log_callback: Optional[Callable[[str], None]] = None) -> tuple[bool, str, str]:
         """Godot -> Xcode project -> unsigned archive -> App Store signed IPA (automatic signing
         through the App Store Connect API key, no devices or Apple ID needed)."""
+        refused = platform_block("apple")
+        if refused:
+            return False, "", refused
         logs: list[str] = []
 
         def _log(msg: str):
@@ -842,6 +847,9 @@ storyboard/use_launch_screen_storyboard=true
 
         Returns: (success: bool, ipa_path: str, log_output: str)
         """
+        refused = platform_block("apple")
+        if refused:
+            return False, "", refused
         logs: list[str] = []
 
         def _log(msg: str):
@@ -994,6 +1002,9 @@ storyboard/use_launch_screen_storyboard=true
 
         Returns dict: {"ok": bool, "delivery_id": str, "message": str, "error": str}
         """
+        refused = platform_block("apple")
+        if refused:
+            return {"ok": False, "error": refused}
         if not os.path.isfile(ipa_path):
             return {"ok": False, "error": f"IPA file not found: {ipa_path}"}
         if not self.is_configured():

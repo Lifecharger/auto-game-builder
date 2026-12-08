@@ -1369,5 +1369,9 @@
   "deleteAccountTitle": "Supprimer ton compte ?",
   "deleteAccountBody": "Ta liste de serveurs enregistrée est supprimée de notre serveur et « Se connecter avec Apple » est révoqué pour AGB. Ton serveur AGB et tes projets ne sont pas touchés.",
   "accountDeleted": "Compte supprimé",
-  "storeNotAvailable": "Boutique indisponible"
+  "storeNotAvailable": "Boutique indisponible",
+  "storesTitle": "Stores",
+  "storesHint": "AGB ne compile et n’envoie que pour les stores activés. Désactivé = refusé, quel que soit le demandeur.",
+  "storeAndroid": "Android (Google Play)",
+  "storeApple": "Apple (App Store)"
 }

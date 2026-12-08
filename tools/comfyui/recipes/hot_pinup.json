@@ -1,0 +1,348 @@
+{
+ "_about": "Hot Color level recipe. make_levels.py builds one Z-Image prompt per level from these lists: theme scene + outfit + woman + expression + framing, in the 'pinup' source style (glossy painted glamour art, the owner's Sexy Coloring screenshots of 2026-12-05). Edit freely: add themes, outfits, looks. Content ceiling (2026-12-05): bikini / swimsuit / revealing dresses; no lingerie, costume uniforms, school looks, blood or brand logos (the content gate also rejects uniforms, logos, look-alikes and young faces). Dropped 2026-12-05: desert_queen (Arabian palace + gold = Jasmine look-alike risk). Avoid themes tied to one famous character (snow queen with a braid, red-haired elf archer, Arabian princess, mermaid with red hair). 2026-12-05 test batch: platinum/white hair and the ice fairy theme gave soft doll-like faces (age guess 22, dropped), so no white or platinum hair; ice_fairy replaced by ski_chalet (also an Elsa risk). Scenes must fill the background: a big empty sky or sea fails the plain-area check (convertible: 21% plain). First batch 12-05: golf (white cap + pleated mini skirt) and Christmas (Santa hat) failed the young-face check on all 9 seeds; now tailored shorts and an elegant party scene. East Asian faces came out doll-like, so they now ask for mature, elegant features.",
+ "style": "pinup",
+ "aspect": "portrait",
+ "body": "curvy hourglass figure with a full natural bust",
+ "face": "high cheekbones and a sharp jawline",
+ "ages": [
+  "in her mid-twenties",
+  "in her late twenties",
+  "in her early thirties"
+ ],
+ "women": [
+  "a blonde woman with long wavy golden hair",
+  "a woman with long straight honey blonde hair",
+  "a brunette woman with long glossy waves",
+  "a woman with voluminous dark brown curls and light olive skin",
+  "a Latina woman with long wavy chestnut hair and tan skin",
+  "a Black woman with long voluminous curly hair and deep brown skin",
+  "a mixed-race woman with long caramel waves and warm brown skin",
+  "an East Asian woman with long straight black hair and mature, elegant features",
+  "a South Asian woman with long thick black waves and warm brown skin",
+  "a Middle Eastern woman with long dark wavy hair and olive skin",
+  "a woman with long auburn waves and fair skin",
+  "a woman with a sleek black bob and pale skin",
+  "a woman with long ash brown hair in loose waves",
+  "a woman with long dark blonde waves and sun-kissed skin"
+ ],
+ "expressions": [
+  "sultry half-lidded gaze at the viewer",
+  "confident smouldering look",
+  "intense serious stare",
+  "slight knowing smirk",
+  "calm alluring look",
+  "cool confident gaze",
+  "dreamy look at the viewer",
+  "teasing raised eyebrow",
+  "lips slightly parted, direct gaze"
+ ],
+ "smiles": [
+  "warm teasing smile",
+  "soft playful smile"
+ ],
+ "smile_share": 0.2,
+ "themes": [
+  {
+   "id": "pool_side",
+   "title": "Pool Side",
+   "category": "Pool",
+   "framing": "framed from the knees up",
+   "scene": "sitting on the edge of a sunlit swimming pool with one arm raised behind her head, sparkling turquoise water and tropical palms behind her",
+   "outfits": [
+    "a colourful striped bikini",
+    "a white bikini",
+    "a red halter bikini",
+    "a black one-piece swimsuit with a deep neckline"
+   ]
+  },
+  {
+   "id": "pool_float",
+   "title": "Pool Float",
+   "category": "Pool",
+   "framing": "framed close, her body filling the picture",
+   "scene": "lounging on a big inflatable pool float in a sunny resort pool, bright water around her",
+   "outfits": [
+    "a pink bikini",
+    "a leopard print bikini",
+    "a turquoise bikini"
+   ]
+  },
+  {
+   "id": "beach_towel",
+   "title": "Beach Towel",
+   "category": "Beach",
+   "framing": "framed from the knees up",
+   "scene": "kneeling on a striped beach towel on golden sand, beach umbrellas, palm trees and rocks filling the background, a high horizon",
+   "outfits": [
+    "a white bikini",
+    "an orange bikini",
+    "a red bikini with gold rings"
+   ]
+  },
+  {
+   "id": "beach_cafe",
+   "title": "Beach Café",
+   "category": "Beach",
+   "framing": "framed from the waist up, close",
+   "scene": "leaning on a wooden table at a beach cafe with a cup of coffee, sea and mountains behind",
+   "outfits": [
+    "a white bikini top and a blue sarong",
+    "a yellow bikini top and a white sarong"
+   ]
+  },
+  {
+   "id": "beach_bike",
+   "title": "Beach Ride",
+   "category": "Beach",
+   "framing": "framed full length and close",
+   "scene": "sitting sideways on a vintage bicycle on a seaside promenade, beach and sea behind",
+   "outfits": [
+    "a red bikini and white sneakers",
+    "denim shorts and a white crop top"
+   ]
+  },
+  {
+   "id": "red_coupe",
+   "title": "Red Coupe",
+   "category": "Road Trip",
+   "framing": "framed from the knees up",
+   "scene": "sitting on the hood of a shiny red vintage sports car without any badge or logo, tropical coast and palm trees behind",
+   "outfits": [
+    "a red bikini",
+    "a white crop top and denim shorts",
+    "a black bikini and white sneakers"
+   ]
+  },
+  {
+   "id": "convertible",
+   "title": "Convertible",
+   "category": "Road Trip",
+   "framing": "framed full length and close",
+   "scene": "sitting on the back of a vintage convertible on a palm-lined seaside road, palm trees, flowering bushes and white beach houses filling the background",
+   "outfits": [
+    "a white ruffled off-shoulder crop top and denim shorts",
+    "a red sundress with a low neckline"
+   ]
+  },
+  {
+   "id": "desert_ride",
+   "title": "Desert Ride",
+   "category": "Road Trip",
+   "framing": "framed from the knees up",
+   "scene": "leaning on a black motorcycle on a desert road, red rock canyon behind",
+   "outfits": [
+    "a black leather jacket over a white crop top and denim shorts",
+    "a red crop top and black leather pants"
+   ]
+  },
+  {
+   "id": "red_velvet",
+   "title": "Red Velvet",
+   "category": "Glamour",
+   "framing": "framed full length and close",
+   "scene": "sitting on a dark tufted velvet sofa with her legs crossed, tall window with soft light behind",
+   "outfits": [
+    "an off-shoulder red satin dress with a high leg slit and gold heels",
+    "a black satin dress with a high slit"
+   ]
+  },
+  {
+   "id": "golden_bar",
+   "title": "Golden Bar",
+   "category": "Night Out",
+   "framing": "framed from the knees up",
+   "scene": "sitting on a bar stool at an elegant hotel bar holding a glass of champagne, warm amber bottles and lamps behind",
+   "outfits": [
+    "a shiny gold satin wrap dress with a plunging neckline",
+    "an emerald satin slip dress"
+   ]
+  },
+  {
+   "id": "casino_night",
+   "title": "Casino Night",
+   "category": "Night Out",
+   "framing": "framed from the knees up",
+   "scene": "leaning on a green card table in a grand casino, crystal chandeliers and gold lights behind",
+   "outfits": [
+    "a shimmering silver satin dress with a plunging neckline",
+    "a deep red backless evening gown"
+   ]
+  },
+  {
+   "id": "rooftop_night",
+   "title": "Rooftop Night",
+   "category": "Night Out",
+   "framing": "framed from the knees up",
+   "scene": "leaning on a glass railing of a rooftop terrace at night, glowing city skyline behind",
+   "outfits": [
+    "a tight black mini dress",
+    "a purple satin dress with a thigh slit"
+   ]
+  },
+  {
+   "id": "ballroom",
+   "title": "Ballroom",
+   "category": "Glamour",
+   "framing": "framed from the thighs up",
+   "scene": "standing in a palace ballroom with marble columns and chandeliers",
+   "outfits": [
+    "a strapless royal blue ball gown with a corset bodice",
+    "an off-shoulder champagne gown"
+   ]
+  },
+  {
+   "id": "gothic_throne",
+   "title": "Gothic Throne",
+   "category": "Gothic",
+   "framing": "framed from the knees up",
+   "scene": "sitting on a carved gothic throne surrounded by red roses, stained glass windows and candles behind",
+   "outfits": [
+    "a black satin corset gown with silver lace",
+    "a deep red velvet corset gown"
+   ]
+  },
+  {
+   "id": "vampire_castle",
+   "title": "Vampire Castle",
+   "category": "Gothic",
+   "framing": "framed from the thighs up",
+   "scene": "standing on a castle balcony under a huge full moon with bats in a red sky, dark towers behind, as an elegant vampire with pale skin",
+   "outfits": [
+    "a black leather corset dress with gold buckles",
+    "a crimson satin gown with a high slit"
+   ]
+  },
+  {
+   "id": "witch_night",
+   "title": "Witch Night",
+   "category": "Gothic",
+   "framing": "framed from the knees up",
+   "scene": "sitting on a stone wall in a misty pumpkin patch at night with a wide-brimmed witch hat and glowing jack-o-lanterns",
+   "outfits": [
+    "a black satin off-shoulder witch dress with long sleeves and a short ruffled skirt, bare legs",
+    "a purple satin corset dress"
+   ]
+  },
+  {
+   "id": "ski_chalet",
+   "title": "Ski Chalet",
+   "category": "Holiday",
+   "framing": "framed from the knees up",
+   "scene": "sitting on a fur rug by a stone fireplace in a wooden ski chalet, snowy pine mountains through a big window, mugs of cocoa and knitted blankets around",
+   "outfits": [
+    "a white off-shoulder knit sweater dress",
+    "a red off-shoulder knit sweater dress and wool socks"
+   ]
+  },
+  {
+   "id": "forest_fairy",
+   "title": "Forest Fairy",
+   "category": "Fantasy",
+   "framing": "framed from the thighs up",
+   "scene": "sitting on a mossy log in a glowing enchanted forest with mushrooms and fireflies, translucent green wings, a flower crown",
+   "outfits": [
+    "a leaf green corset dress with a petal skirt",
+    "a pink petal dress"
+   ]
+  },
+  {
+   "id": "christmas_tree",
+   "title": "Christmas Eve",
+   "category": "Holiday",
+   "framing": "framed from the knees up",
+   "scene": "lounging on a velvet armchair by a decorated Christmas tree and a glowing fireplace, holding a glass of red wine, elegant holiday party",
+   "outfits": [
+    "an off-shoulder red velvet evening dress with white fur trim and a high slit",
+    "a red velvet corset gown with white fur trim"
+   ]
+  },
+  {
+   "id": "new_year",
+   "title": "New Year Party",
+   "category": "Holiday",
+   "framing": "framed from the knees up",
+   "scene": "holding a glass of champagne on a balcony with fireworks over the city, confetti in the air",
+   "outfits": [
+    "a glossy gold satin mini dress",
+    "a black satin dress with a plunging neckline"
+   ]
+  },
+  {
+   "id": "valentine",
+   "title": "Valentine",
+   "category": "Holiday",
+   "framing": "framed from the waist up, close",
+   "scene": "holding a bouquet of red roses in a room with heart-shaped balloons and candles",
+   "outfits": [
+    "a red satin dress with a sweetheart neckline",
+    "a pink off-shoulder dress"
+   ]
+  },
+  {
+   "id": "golf_cart",
+   "title": "Golf Day",
+   "category": "Sport",
+   "framing": "framed from the knees up",
+   "scene": "leaning on a golf cart on a sunny green golf course, trees and a clubhouse behind",
+   "outfits": [
+    "a white sleeveless crop top and tight white tailored shorts",
+    "a fitted pink polo crop top and tight white golf shorts"
+   ]
+  },
+  {
+   "id": "ranch",
+   "title": "Ranch",
+   "category": "Country",
+   "framing": "framed from the knees up",
+   "scene": "sitting on a wooden ranch fence at golden hour with horses and a red barn behind, wearing a cowboy hat",
+   "outfits": [
+    "a tied chambray shirt crop top and denim shorts",
+    "a white crop top and denim shorts with cowboy boots"
+   ]
+  },
+  {
+   "id": "garden_swing",
+   "title": "Garden Swing",
+   "category": "Garden",
+   "framing": "framed full length and close",
+   "scene": "sitting on a flower-covered rope swing in a sunny garden full of roses",
+   "outfits": [
+    "a white lace sundress with a low neckline",
+    "a pastel floral sundress"
+   ]
+  },
+  {
+   "id": "yacht",
+   "title": "Yacht Day",
+   "category": "Beach",
+   "framing": "framed from the knees up",
+   "scene": "sitting on the white deck of a luxury yacht with rails, ropes and cushions around her, a rocky island coast filling the background, a high horizon",
+   "outfits": [
+    "a white bikini with gold rings",
+    "a navy and white striped swimsuit with a deep neckline"
+   ]
+  },
+  {
+   "id": "waterfall",
+   "title": "Waterfall",
+   "category": "Tropical",
+   "framing": "framed from the thighs up",
+   "scene": "standing in a jungle lagoon in front of a waterfall, big tropical leaves around",
+   "outfits": [
+    "a green bikini",
+    "a coral bikini"
+   ]
+  },
+  {
+   "id": "neon_street",
+   "title": "Neon Street",
+   "category": "City",
+   "framing": "framed from the knees up",
+   "scene": "leaning on a wall in a rainy street at night with glowing pink and blue shop window lights and wet reflections on the pavement",
+   "outfits": [
+    "a shiny black vinyl jacket and a black mini skirt",
+    "a silver crop top and a pink mini skirt"
+   ]
+  }
+ ]
+}

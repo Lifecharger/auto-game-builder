@@ -4857,4 +4857,17 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get storeNotAvailable => 'Mağaza kullanılamıyor';
+
+  @override
+  String get storesTitle => 'Mağazalar';
+
+  @override
+  String get storesHint =>
+      'AGB yalnızca açık mağazalar için derleme ve yükleme yapar. Kapalı = kim isterse istesin reddedilir.';
+
+  @override
+  String get storeAndroid => 'Android (Google Play)';
+
+  @override
+  String get storeApple => 'Apple (App Store)';
 }

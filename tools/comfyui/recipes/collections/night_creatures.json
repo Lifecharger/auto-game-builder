@@ -1,0 +1,99 @@
+{
+ "id": "night_creatures",
+ "kind": "team",
+ "title": "Night Creatures",
+ "event_title": "Night Creatures",
+ "theme": "Vampires, werewolves, witches and the queens of the dark",
+ "category": "Gothic",
+ "accent": "#5B2A86",
+ "season": {
+  "from": "10-18",
+  "to": "11-02"
+ },
+ "style": "pinup",
+ "aspect": "portrait",
+ "face": "high cheekbones and a sharp jawline",
+ "body": "curvy hourglass figure with a full natural bust",
+ "pictures": [
+  {
+   "title": "Vampire Countess",
+   "woman": "a woman in her late twenties with dark burgundy-black hair in an elegant updo, pale ivory skin and crimson lips",
+   "outfit": "a black and red velvet gown with a plunging neckline and a tall open lace collar standing up behind her neck",
+   "scene": "in a gothic castle hall with tall candelabras, stained glass windows, a carved throne and heavy red drapes",
+   "framing": "framed from the knees up",
+   "expression": "intense serious stare"
+  },
+  {
+   "title": "Werewolf Huntress",
+   "woman": "a woman in her late twenties with a long thick mane of wild black hair, bronze skin and glowing golden eyes, pointed black wolf ears and long dark claw-like nails",
+   "outfit": "a fitted dark leather halter top and leather shorts with a heavy grey wolf-pelt mantle over her shoulders and leather wrist cuffs",
+   "scene": "in a dense moonlit forest with twisted trees, mossy rocks, ferns and standing stones, the full moon glowing through the branches",
+   "framing": "framed from the knees up",
+   "expression": "confident smouldering look"
+  },
+  {
+   "title": "Midnight Witch",
+   "woman": "a woman in her early thirties with long black wavy hair and light olive skin",
+   "outfit": "a purple and black corset witch dress with a plunging neckline and a pointed witch hat tilted back on her head",
+   "scene": "stirring a bubbling cauldron in a cluttered potion room with shelves of jars, candles, spell books and a black cat",
+   "framing": "framed from the knees up",
+   "expression": "warm teasing smile"
+  },
+  {
+   "title": "Demon Queen",
+   "woman": "a woman in her late twenties with long sleek black hair, warm brown skin, small curved ram horns and dark bat wings",
+   "outfit": "a deep crimson leather corset gown with a high slit and gold jewellery",
+   "scene": "seated on an obsidian throne in a fiery underworld hall with glowing lava cracks, chains and stone pillars",
+   "framing": "framed from the knees up, seated on the throne",
+   "expression": "cool confident gaze"
+  },
+  {
+   "title": "Gorgon",
+   "woman": "a woman in her late twenties with olive skin, green eyes and a crown of living green snakes instead of hair",
+   "outfit": "a gold and emerald Greek gown with a deep neckline",
+   "scene": "in a ruined marble temple with broken columns, ivy and stone statues of warriors",
+   "framing": "framed from the knees up",
+   "expression": "lips slightly parted, direct gaze"
+  },
+  {
+   "title": "Mummy Queen",
+   "woman": "a woman in her late twenties with a sleek black bob and golden-brown skin, dramatic eyeliner",
+   "outfit": "a fitted white linen column gown with a plunging neckline, a wide gold and turquoise Egyptian collar, gold arm cuffs and a gold cobra headpiece, long gauzy linen wraps trailing from her arms",
+   "scene": "in a torchlit tomb full of carved walls, golden sarcophagi, urns and treasure",
+   "framing": "framed from the knees up",
+   "expression": "sultry half-lidded gaze at the viewer"
+  },
+  {
+   "title": "Ghost Bride",
+   "woman": "a woman in her late twenties with dark chestnut hair in a loose romantic updo with pearl combs, fair skin",
+   "outfit": "a flowing ivory satin Victorian wedding gown with a lace-trimmed plunging bodice and a long sheer veil, holding a lit silver candelabra",
+   "scene": "in an abandoned candlelit chapel with broken pews, cobwebs, ivy, dripping candelabras and tall arched stained glass windows",
+   "framing": "framed from the knees up",
+   "expression": "dreamy look at the viewer"
+  },
+  {
+   "title": "Moth Queen",
+   "woman": "a woman in her early thirties with long sleek black hair with a deep violet sheen, pale olive skin, dark smoky eye makeup and mature, elegant features",
+   "outfit": "a fitted floor-length midnight purple velvet gown with a plunging neckline and a thigh slit, a thorny silver circlet, large dark violet moth wings",
+   "scene": "in an enchanted night forest with glowing mushrooms, thorny vines and fireflies",
+   "framing": "framed from the knees up",
+   "expression": "teasing raised eyebrow"
+  },
+  {
+   "title": "Pumpkin Queen",
+   "woman": "a woman in her late twenties with long dark chocolate-brown waves and tan skin",
+   "outfit": "an orange and black corset gown with a crown of autumn vines",
+   "scene": "sitting on a hay bale among glowing carved jack-o'-lanterns, a crooked farmhouse porch hung with lanterns, corn stalks, stacked hay bales and twisted bare trees close behind her",
+   "framing": "framed from the knees up, seated",
+   "expression": "soft playful smile"
+  },
+  {
+   "title": "Fallen Angel",
+   "woman": "a woman in her late twenties with long jet-black hair and light olive skin",
+   "outfit": "a black and silver armoured corset dress with huge black feathered wings",
+   "scene": "standing on a gothic cathedral rooftop, her huge wings spread behind her, gargoyles, crowded spires, flying buttresses and glowing stained glass windows filling the background",
+   "framing": "framed from the knees up",
+   "expression": "intense serious stare"
+  }
+ ]
+}

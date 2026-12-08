@@ -1,0 +1,99 @@
+{
+ "id": "olympus",
+ "kind": "team",
+ "title": "Goddesses of Olympus",
+ "event_title": "Olympus Rising",
+ "theme": "The goddesses of Greek myth in marble, gold and starlight",
+ "category": "Myth",
+ "accent": "#B8892B",
+ "season": {
+  "from": "05-01",
+  "to": "05-14"
+ },
+ "style": "pinup",
+ "aspect": "portrait",
+ "face": "high cheekbones and a sharp jawline",
+ "body": "curvy hourglass figure with a full natural bust",
+ "pictures": [
+  {
+   "title": "Aphrodite",
+   "woman": "a woman in her late twenties with long honey-blonde waves and fair skin",
+   "outfit": "a fitted rose-pink satin Grecian gown with a deep neckline and a thigh slit, a gold belt and pearl jewellery",
+   "scene": "standing in a giant open seashell on a marble terrace with columns, rose bushes and white doves filling the background",
+   "framing": "framed from the knees up",
+   "expression": "sultry half-lidded gaze at the viewer"
+  },
+  {
+   "title": "Athena",
+   "woman": "a woman in her early thirties with dark brown hair in a braided crown and olive skin",
+   "outfit": "a bronze armoured corset with a low neckline over a short white chiton, a crested bronze helmet pushed up on her head, holding a spear",
+   "scene": "in a marble temple with tall columns and statues, an owl perched beside her and a round bronze shield engraved with an owl leaning against a column",
+   "framing": "framed from the knees up",
+   "expression": "intense serious stare"
+  },
+  {
+   "title": "Artemis",
+   "woman": "a woman in her late twenties with long black hair in a loose side braid, warm brown skin and mature, striking features",
+   "outfit": "a short silver-green hunting chiton with a deep neckline and leather straps, holding a silver bow",
+   "scene": "in a moonlit forest glade with tall trees, ferns and ancient ruins, a white deer beside her",
+   "framing": "framed from the knees up",
+   "expression": "confident smouldering look"
+  },
+  {
+   "title": "Hera",
+   "woman": "a woman in her early thirties with dark brown hair in an elegant updo with a golden diadem and light olive skin",
+   "outfit": "a royal blue and gold gown with a deep neckline",
+   "scene": "seated on a golden throne in a palace hall with marble columns and blue-and-gold drapes, two peacocks with fanned tails beside the throne",
+   "framing": "framed from the knees up, seated on the throne",
+   "expression": "cool confident gaze"
+  },
+  {
+   "title": "Persephone",
+   "woman": "a woman in her late twenties with long dark brown curls and fair skin, a dark gold crown of pomegranate blossoms",
+   "outfit": "a flowing deep red silk gown with a gold belt, holding a split pomegranate",
+   "scene": "in a garden at the gate of the underworld where spring flowers meet dark stone arches and glowing pomegranate trees",
+   "framing": "framed from the knees up",
+   "expression": "lips slightly parted, direct gaze"
+  },
+  {
+   "title": "Selene",
+   "woman": "a woman in her late twenties with long wavy black hair and deep brown skin",
+   "outfit": "a silver and pale blue silk gown with a crescent moon diadem",
+   "scene": "sitting on a big crescent moon carved from silver and engraved with stars, inside a night temple with tall columns hung with silver lanterns, garlands of white night flowers and a midnight-blue wall inlaid with large silver stars behind her",
+   "framing": "framed from the knees up, seated on the crescent moon",
+   "expression": "dreamy look at the viewer"
+  },
+  {
+   "title": "Nyx",
+   "woman": "a woman in her early thirties with long sleek black hair and light brown skin",
+   "outfit": "a midnight blue gown with a plunging neckline embroidered with large silver stars, and a flowing cape lined with violet silk",
+   "scene": "in a dark temple of night with black marble columns, hanging crystal stars, violet silk drapes and silver braziers",
+   "framing": "framed from the knees up",
+   "expression": "calm alluring look"
+  },
+  {
+   "title": "Eos",
+   "woman": "a woman in her late twenties with long golden-brown hair and light tan skin",
+   "outfit": "a fitted rose-gold satin gown with a deep neckline and flowing peach chiffon sleeves",
+   "scene": "standing between tall open golden gates, one hand resting on a gate, a terrace of rose gardens, marble arches, fountains and flowering trees close behind her, bathed in warm pink dawn light",
+   "framing": "framed from the knees up",
+   "expression": "warm teasing smile"
+  },
+  {
+   "title": "Demeter",
+   "woman": "a woman in her early thirties with long caramel-brown waves and tan skin, a wreath of wheat and flowers",
+   "outfit": "a golden wheat-coloured Greek gown with a deep neckline",
+   "scene": "on a harvest terrace crowded with sheaves of wheat, baskets of fruit, grape vines and olive trees",
+   "framing": "framed from the knees up",
+   "expression": "soft playful smile"
+  },
+  {
+   "title": "Amphitrite",
+   "woman": "a woman in her late twenties with long dark wavy hair and olive skin, a coral crown",
+   "outfit": "a shimmering sea-green gown with pearl and shell jewellery",
+   "scene": "seated on a throne of coral in an underwater palace hall, carved columns and arches crusted with coral, shells and pearls close around her, swaying kelp and a few large striped fish",
+   "framing": "framed from the knees up, seated on the throne",
+   "expression": "teasing raised eyebrow"
+  }
+ ]
+}

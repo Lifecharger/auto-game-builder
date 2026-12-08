@@ -486,6 +486,12 @@ class ApiTest(unittest.TestCase):
         srv.event_log = types.SimpleNamespace(append=lambda *a, **k: None, current_seq=0,
                                               replay_since=lambda *_: [])
         srv.app.state.db = self.db
+        # Both stores on for these tests, whatever the live settings.json says (owner 12-08 platform switches).
+        from config import settings_loader
+        self.platforms = {"android": True, "apple": True}
+        patcher = mock.patch.object(settings_loader, "platform_enabled", lambda name: self.platforms[name])
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.play = FakePlay(dict(PlayTest.TRACKS))
         prep = _version("v12", "1.0.12", "PREPARE_FOR_SUBMISSION", "b34", "34")
         self.asc = FakeAsc(_builds_resp(_build("b34", "1.0.12", "34")), [prep])
@@ -519,6 +525,17 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(st, 400)
         self.assertEqual(self.asc.writes(), [])
         st, res = self.call("POST", f"/api/apps/{self.app_id}/submit-for-review", body={"confirm": True})
+        self.assertEqual(st, 200, res)
+
+    def test_apple_switched_off_refuses_attach_and_submit_with_409(self):
+        self.platforms["apple"] = False
+        st, res = self.call("POST", f"/api/apps/{self.app_id}/promote", body={"store": "apple"})
+        self.assertEqual(st, 409, res)
+        st, res = self.call("POST", f"/api/apps/{self.app_id}/submit-for-review", body={"confirm": True})
+        self.assertEqual(st, 409, res)
+        self.assertEqual(self.asc.writes(), [])
+        st, res = self.call("POST", f"/api/apps/{self.app_id}/promote",
+                            body={"store": "play", "from": "internal", "to": "production"})
         self.assertEqual(st, 200, res)
 
     def test_bad_request_is_400_and_status_is_in_app_dict(self):

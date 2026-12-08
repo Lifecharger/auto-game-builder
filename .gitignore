@@ -231,3 +231,8 @@ tools/rig2/
 
 # Promo worker config contains the Cloudflare account ID — never commit
 workers/promo/wrangler.toml
+
+# machine-local pipeline settings (paths, never public)
+tools/comfyui/*.local.json
+# backups named <file>.bak_<date>_<label> (the repo is public: a settings.json backup holds keys)
+*.bak_*

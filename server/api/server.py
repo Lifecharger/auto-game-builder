@@ -37,7 +37,7 @@ from pydantic import BaseModel, Field
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from database.db_manager import DBManager
 from config.constants import TECH_STACKS
-from config.settings_loader import get_settings
+from config.settings_loader import get_settings, get_live_setting, platforms as _platforms, set_platforms as _set_platforms, PlatformDisabled
 from config.path_utils import to_unix_path
 from core import access as access_policy
 from core import users as users_core
@@ -2357,14 +2357,39 @@ def _both_stores_target(a, build_target: str, upload: bool, single_store: bool) 
     """An upload for only Android or only iOS of an app that is on BOTH stores
     becomes a dual build: every build bumps the version, so single-store
     uploads made Play and the App Store drift apart (owner 2026-11-24:
-    "each highest always the same version")."""
+    "each highest always the same version").
+
+    settings.json deploy.sync_both_stores = false turns this off for every
+    deploy (owner 2026-12-05, while the Apple account appeal is open: "Android
+    only is good. Make it that way for now"). Read live, no restart needed."""
     if single_store or not upload or build_target not in ("aab", "ios"):
+        return build_target
+    if not get_live_setting("deploy", "sync_both_stores", True):
         return build_target
     if not getattr(a, "apple_app_id", "") or not getattr(a, "package_name", ""):
         return build_target
     if "dual" not in deploy_engine().get_targets(a.app_type):
         return build_target
     return "dual"
+
+
+class PlatformsRequest(BaseModel):
+    android: Optional[bool] = None
+    apple: Optional[bool] = None
+
+
+@app.get("/api/settings/platforms")
+def get_platforms():
+    """Owner 12-08: which stores AGB may build for and upload to (settings.json platforms)."""
+    return _platforms()
+
+
+@app.put("/api/settings/platforms")
+def put_platforms(body: PlatformsRequest, request: Request):
+    user = _current_user(request)
+    if not user.is_admin:
+        raise HTTPException(403, "Only the owner can switch platforms")
+    return _set_platforms(android=body.android, apple=body.apple)
 
 
 @app.post("/api/apps/{app_id}/deploy")
@@ -2411,6 +2436,8 @@ def retry_upload(app_id: int, body: DeployRequest):
     a = db().get_app(app_id)
     if not a:
         raise HTTPException(404, "App not found")
+    if not _platforms().get("android", True):
+        raise HTTPException(409, "Android (Google Play) is switched off in AGB settings (platforms.android = false)")
     de = deploy_engine()
     aab_path = de._get_build_output(a, "aab")
     if not aab_path or not os.path.isfile(aab_path):
@@ -2458,6 +2485,8 @@ def store_status_service() -> "store_status_core.StoreStatusService":
 def _store_error(e: Exception) -> HTTPException:
     """ValueError = the request can't work (400); anything else came back
     from Google / Apple (502) - its own message is kept."""
+    if isinstance(e, PlatformDisabled):
+        return HTTPException(409, str(e))
     if isinstance(e, ValueError):
         return HTTPException(400, str(e))
     return HTTPException(502, str(e))

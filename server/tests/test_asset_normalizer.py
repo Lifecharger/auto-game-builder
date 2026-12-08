@@ -195,7 +195,8 @@ class PoolShape(unittest.TestCase):
 
     def test_delivery_pools_and_block_lists_line_up(self):
         env = load(DELIVERY, {"_block_lists"})
-        self.assertEqual(env["POOLS"], ("jigsaw", "cards", "events"))
+        # "color" = Hot Color pictures and sets (2026-12-08, cbn-web worker)
+        self.assertEqual(env["POOLS"], ("jigsaw", "cards", "events", "color"))
         for pool, listeler in env["POOL_BLOCK_LISTS"].items():
             self.assertIn(pool, env["POOLS"])
             for ad in listeler:

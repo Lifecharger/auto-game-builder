@@ -2924,5 +2924,12 @@
   "deleteAccountTitle": "Delete your account?",
   "deleteAccountBody": "Your saved server list is removed from our server and Sign in with Apple is revoked for AGB. Your AGB server and your projects are not touched.",
   "accountDeleted": "Account deleted",
-  "storeNotAvailable": "Store not available"
+  "storeNotAvailable": "Store not available",
+  "storesTitle": "Stores",
+  "storesHint": "AGB builds and uploads only for the stores switched on. Off = refused, whoever asks.",
+  "storeAndroid": "Android (Google Play)",
+  "storeApple": "Apple (App Store)",
+  "@storesHint": {
+    "description": "Settings: the Android / Apple switches (owner 12-08)"
+  }
 }

@@ -53,13 +53,17 @@ def _liste(anahtar: str) -> list[dict]:
     return out
 
 
-POOLS = ("jigsaw", "cards", "events")
+POOLS = ("jigsaw", "cards", "events", "color")
 
 # Havuz -> (ayar anahtari, uygulama listesi anahtari). #385: `events` havuzu
 # etkinlik sunucusu Celeste'in seviye gorsellerini tasir.
 _POOL_AYAR = {"jigsaw": ("delivery.worker_url", "delivery.apps"),
               "cards": ("delivery.card_worker_url", "delivery.card_apps"),
-              "events": ("delivery.event_worker_url", "delivery.event_apps")}
+              "events": ("delivery.event_worker_url", "delivery.event_apps"),
+              # 2026-12-08: Hot Color (cbn-web worker, R2 bucket cbn). Same admin API; groups = Library
+              # categories ("category:<name>") and sets, items = pictures. Tags come from the PC pipeline
+              # (D:/Asset Generation Pipeline/Hot Color/_pipeline/catalog.py), not from this server's normalizer.
+              "color": ("delivery.color_worker_url", "delivery.color_apps")}
 
 
 def apps(pool: str = "jigsaw") -> list[dict]:
@@ -193,7 +197,8 @@ BLOCK_LISTS = ("pictures", "collections", "cards", "decks", "hostLevels")
 # Havuz basina anlami olan listeler - arayuz yalnizca bunlari gosterir.
 POOL_BLOCK_LISTS = {"jigsaw": ("pictures", "collections"),
                     "cards": ("cards", "decks"),
-                    "events": ("hostLevels",)}
+                    "events": ("hostLevels",),
+                    "color": ("pictures", "collections")}
 
 
 def _block_lists(ham) -> dict:

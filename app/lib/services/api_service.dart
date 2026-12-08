@@ -227,6 +227,40 @@ class ApiService {
     }
   }
 
+  /// Which stores AGB may build for and upload to (owner 12-08: settings.json platforms). Missing = on.
+  static Future<ApiResult<Map<String, bool>>> getPlatforms() async {
+    try {
+      final response = await _getWithRetry(Uri.parse('$_base/api/settings/platforms'), maxRetries: 1);
+      if (response.statusCode == 200) {
+        final j = jsonDecode(response.body) as Map<String, dynamic>;
+        return ApiResult.success({for (final e in j.entries) e.key: e.value == true});
+      }
+      return ApiResult.failure(_httpError(response.statusCode));
+    } catch (e) {
+      return ApiResult.failure(_friendlyError(e));
+    }
+  }
+
+  /// Admin only: switch a store on or off. Off = every build, upload and store action for it is refused.
+  static Future<ApiResult<Map<String, bool>>> setPlatforms({bool? android, bool? apple}) async {
+    try {
+      final response = await http
+          .put(
+            Uri.parse('$_base/api/settings/platforms'),
+            headers: {..._headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({if (android != null) 'android': android, if (apple != null) 'apple': apple}),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        final j = jsonDecode(response.body) as Map<String, dynamic>;
+        return _done('platforms_set', ApiResult.success({for (final e in j.entries) e.key: e.value == true}));
+      }
+      return ApiResult.failure(_detailOrHttpError(response, action: 'platforms_set'));
+    } catch (e) {
+      return ApiResult.failure(_friendlyError(e, action: 'platforms_set'));
+    }
+  }
+
   /// Admin only: every user, never with keys.
   static Future<ApiResult<List<Map<String, dynamic>>>> getUsers() async {
     try {

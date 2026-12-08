@@ -53,11 +53,13 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
     'jigsaw': 'collections',
     'cards': 'decks',
     'events': 'hostLevels',
+    'color': 'collections',
   };
   static const _ogeListe = {
     'jigsaw': 'pictures',
     'cards': 'cards',
     'events': 'hostLevels',
+    'color': 'pictures',
   };
 
   @override
@@ -110,6 +112,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
     'jigsaw' => 'Jigsaw',
     'cards' => l10n.kindCard,
     'events' => l10n.deliveryEvent,
+    'color' => 'Hot Color',
     _ => _pool,
   };
 
@@ -307,6 +310,8 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
             value: 'events',
             child: Text(l10n.deliveryPoolEvents),
           ),
+          // 2026-12-08: Hot Color pictures (cbn-web worker); tagged by the PC pipeline, so no normalizer card.
+          const DropdownMenuItem(value: 'color', child: Text('Hot Color')),
         ],
         onChanged:
             _loading || _saving
@@ -368,8 +373,10 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                     children: [
                       _ozet(),
                       const SizedBox(height: 10),
-                      _normalizeKarti(),
-                      const SizedBox(height: 10),
+                      if (_pool != 'color') ...[
+                        _normalizeKarti(),
+                        const SizedBox(height: 10),
+                      ],
                       _uygulamalar(),
                       const SizedBox(height: 10),
                       _engelKarti(),

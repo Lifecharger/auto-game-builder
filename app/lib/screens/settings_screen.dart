@@ -52,9 +52,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Map<String, dynamic>? _serverSettings;
   String? _serverSettingsPath;
 
+  /// Store switches from the server (null while loading or when it could not be read).
+  Map<String, bool>? _platforms;
+  String? _platformsError;
+
+  Future<void> _loadPlatforms() async {
+    final r = await ApiService.getPlatforms();
+    if (!mounted) return;
+    setState(() {
+      _platforms = r.ok ? r.data : null;
+      _platformsError = r.ok ? null : r.error;
+    });
+  }
+
+  Future<void> _setPlatform(String name, bool on) async {
+    final before = _platforms;
+    setState(() => _platforms = {...?_platforms, name: on});
+    final r = name == 'apple' ? await ApiService.setPlatforms(apple: on) : await ApiService.setPlatforms(android: on);
+    if (!mounted) return;
+    setState(() {
+      _platforms = r.ok ? r.data : before;
+      _platformsError = r.ok ? null : r.error;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadPlatforms();
     _urlController.text = AppConfig.baseUrl;
     _workerUrlController.text = AppConfig.workerUrl;
     PackageInfo.fromPlatform().then((info) {
@@ -476,6 +501,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             if (!_isDesktop) const SizedBox(height: 16),
+
+            // Stores card (owner 12-08): which stores AGB builds for and uploads to.
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.storefront, color: AppColors.accent),
+                        const SizedBox(width: 8),
+                        Text(l10n.storesTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(l10n.storesHint, style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                    for (final (name, label, icon) in [
+                      ('android', l10n.storeAndroid, Icons.android),
+                      ('apple', l10n.storeApple, Icons.apple),
+                    ])
+                      SwitchListTile(
+                        key: ValueKey('platform-$name'),
+                        contentPadding: EdgeInsets.zero,
+                        secondary: Icon(icon),
+                        title: Text(label),
+                        value: _platforms?[name] ?? true,
+                        activeTrackColor: AppColors.accent,
+                        onChanged: _platforms == null ? null : (v) => _setPlatform(name, v),
+                      ),
+                    if (_platformsError != null)
+                      Text(_platformsError!, style: TextStyle(fontSize: 12, color: Colors.red.shade300)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
 
             // Display preferences card
             Card(
