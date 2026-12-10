@@ -12,9 +12,9 @@ import subprocess
 import sys
 import time
 
-from meshy_client import post, get, download_model
+from meshy_client import post, get_task, task_id_of, download_model
 
-ENDPOINT = "/openapi/v2/text-to-3d"
+ENDPOINT = "/openapi/v2/text-to-3d"   # Meshy API v2: one call, untextured (should_texture false)
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import local_settings  # noqa: E402
@@ -67,16 +67,17 @@ TASK_TIMEOUT = 900
 
 
 def submit(desc):
+    # v2: preview/refine mode is retired (2027-03-15); an untextured mesh is one call with should_texture false.
+    # art_style and symmetry_mode are not v2 parameters (400 parameter_unknown), "realistic" is the default look.
     payload = {
-        "mode": "preview",
         "prompt": f"{desc}, {SHELL}",
-        "art_style": "realistic",
+        "should_texture": False,
         "ai_model": "latest",
+        "should_remesh": True,
         "topology": "triangle",
         "target_polycount": 4000,
-        "symmetry_mode": "on",
     }
-    return post(ENDPOINT, payload)["result"]
+    return task_id_of(post(ENDPOINT, payload))
 
 
 def main():
@@ -100,7 +101,7 @@ def main():
             for tid in list(pending):
                 cat, slug = pending[tid]
                 try:
-                    t = get(f"{ENDPOINT}/{tid}")
+                    t = get_task(tid)
                 except Exception as e:
                     print(f"[POLL-ERR] {slug}: {e}", flush=True)
                     continue
@@ -108,7 +109,7 @@ def main():
                 if st == "SUCCEEDED":
                     url = (t.get("model_urls") or {}).get("glb")
                     if url:
-                        out = rf"{WARDROBE}\{cat}\meshy_{slug}.glb"
+                        out = str(Path(WARDROBE) / cat / f"meshy_{slug}.glb")
                         download_model(url, out)
                         print(f"[OK] {slug} -> {out}", flush=True)
                         done += 1

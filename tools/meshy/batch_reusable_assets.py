@@ -1,6 +1,7 @@
 """
-Batch-generate generic reusable 3D assets (text-to-3D preview + refine)
-into C:\\Reusable Assets\\3D Models\\Meshy\\<category>\\<slug>.glb
+Batch-generate generic reusable 3D assets (Meshy API v2: untextured mesh, then Retexture)
+into <reusable_assets_dir>/3D Models/Meshy/<category>/<slug>.glb
+(reusable_assets_dir comes from tools/local_settings.json).
 
 Resume-safe: progress tracked in manifest.json next to the output.
 Stops gracefully when Meshy credits run out.
@@ -19,11 +20,15 @@ from pathlib import Path
 import requests
 
 sys.path.insert(0, str(Path(__file__).parent))
-from meshy_client import API_BASE, get_api_key, download_model  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from meshy_client import API_BASE, get_api_key, download_model, normalize, task_id_of  # noqa: E402
+import local_settings  # noqa: E402
 
-OUTPUT_ROOT = Path(r"C:\Reusable Assets\3D Models\Meshy")
+OUTPUT_ROOT = Path(local_settings.path("reusable_assets_dir", "3D Models", "Meshy"))
 MANIFEST = OUTPUT_ROOT / "manifest.json"
 ENDPOINT = f"{API_BASE}/openapi/v2/text-to-3d"
+RETEXTURE = f"{API_BASE}/openapi/v2/retexture"
+TASKS = f"{API_BASE}/openapi/v2/tasks"
 WAVE_SIZE = 5
 POLL_INTERVAL = 15
 TASK_TIMEOUT = 2400  # per task, seconds
@@ -264,8 +269,8 @@ def api_headers():
     return {"Authorization": f"Bearer {get_api_key()}", "Content-Type": "application/json"}
 
 
-def api_post(payload: dict) -> dict:
-    r = requests.post(ENDPOINT, headers=api_headers(), json=payload, timeout=60)
+def api_post(payload: dict, url: str = ENDPOINT) -> dict:
+    r = requests.post(url, headers=api_headers(), json=payload, timeout=60)
     if r.status_code >= 400:
         text = r.text.lower()
         if r.status_code == 402 or "credit" in text or "insufficient" in text:
@@ -275,14 +280,14 @@ def api_post(payload: dict) -> dict:
 
 
 def api_get_task(task_id: str) -> dict:
-    r = requests.get(f"{ENDPOINT}/{task_id}", headers=api_headers(), timeout=60)
+    r = requests.get(f"{TASKS}/{task_id}", headers=api_headers(), timeout=60)   # v2: one route for every task
     if r.status_code >= 400:
         raise RuntimeError(f"GET {r.status_code}: {r.text}")
-    return r.json()
+    return normalize(r.json())
 
 
 def get_balance() -> int:
-    r = requests.get(f"{API_BASE}/openapi/v1/balance", headers=api_headers(), timeout=60)
+    r = requests.get(f"{API_BASE}/openapi/v2/balance", headers=api_headers(), timeout=60)
     if r.status_code >= 400:
         return -1
     return r.json().get("balance", -1)
@@ -300,20 +305,25 @@ def save_manifest(m: dict):
 
 
 def submit_preview(desc: str) -> str:
+    # v2: the untextured mesh is one call with should_texture false (preview/refine mode retires 2027-03-15;
+    # symmetry_mode is not a v2 parameter)
     payload = {
-        "mode": "preview",
         "prompt": f"{desc}, {STYLE}",
+        "should_texture": False,
         "ai_model": "latest",
+        "should_remesh": True,
         "topology": "triangle",
         "target_polycount": 6000,
-        "symmetry_mode": "auto",
         "origin_at": "bottom",
     }
-    return api_post(payload)["result"]
+    return task_id_of(api_post(payload))
 
 
 def submit_refine(preview_id: str) -> str:
-    return api_post({"mode": "refine", "preview_task_id": preview_id})["result"]
+    """v2 textures an untextured mesh with a Retexture task, guided by the prompt the mesh was made from."""
+    prompt = ((api_get_task(preview_id).get("input") or {}).get("prompt") or "")[:600]
+    return task_id_of(api_post({"input_task_id": preview_id, "texture_model": "meshy-7", "texture_prompt": prompt},
+                               RETEXTURE))
 
 
 def poll_wave(task_ids: dict) -> dict:
