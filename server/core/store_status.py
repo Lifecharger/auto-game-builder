@@ -31,6 +31,7 @@ from datetime import datetime, timezone
 from typing import Callable, Optional
 
 from config.settings_loader import platform_enabled, require_platform
+from core import play_levelling
 
 logger = logging.getLogger(__name__)
 
@@ -212,10 +213,13 @@ def _live_release(track_resp: dict) -> Optional[dict]:
 
 
 def promote_play(service, package: str, from_track: str, to_track: str,
-                 rollout: Optional[float] = None) -> dict:
+                 rollout: Optional[float] = None, level_lower: Optional[bool] = None) -> dict:
     """Copy the live release of ``from_track`` to ``to_track`` (no rebuild).
 
     ``rollout`` None / 1.0 = completed; 0 < rollout < 1 = staged rollout.
+    The tracks below ``to_track`` are levelled to the promoted release in the
+    same edit (core/play_levelling.py); ``level_lower`` None = the
+    deploy.level_lower_tracks setting.
     """
     if from_track == to_track:
         raise ValueError("Source and target track are the same")
@@ -224,6 +228,7 @@ def promote_play(service, package: str, from_track: str, to_track: str,
     edits = service.edits()
     edit_id = edits.insert(packageName=package, body={}).execute()["id"]
     committed = False
+    leveller = None
     try:
         src = edits.tracks().get(packageName=package, editId=edit_id, track=from_track).execute()
         rel = _live_release(src)
@@ -242,7 +247,21 @@ def promote_play(service, package: str, from_track: str, to_track: str,
             packageName=package, editId=edit_id, track=to_track,
             body={"track": to_track, "releases": [new_rel]},
         ).execute()
-        edits.commit(packageName=package, editId=edit_id).execute()
+        if play_levelling.enabled() if level_lower is None else level_lower:
+            leveller = play_levelling.Leveller(edits, package, edit_id, to_track)
+            leveller.read(codes)
+            leveller.write(new_rel)
+        try:
+            edits.commit(packageName=package, editId=edit_id).execute()
+        except Exception as e:
+            if leveller is None or not leveller.levelled:
+                raise
+            # Play refused the edit with lower tracks in it: put them back and
+            # promote the release on its own.
+            logger.warning("store_status: Play refused %s promote with levelled lower tracks, "
+                           "undoing them: %s", package, e)
+            leveller.undo(e)
+            edits.commit(packageName=package, editId=edit_id).execute()
         committed = True
     finally:
         if not committed:
@@ -256,6 +275,8 @@ def promote_play(service, package: str, from_track: str, to_track: str,
         "version_codes": codes_int,
         "status": new_rel["status"],
         "fraction": new_rel.get("userFraction"),
+        "levelled": leveller.levelled_tracks() if leveller is not None else [],
+        "levelling": leveller.summary() if leveller is not None else "",
     }
 
 
@@ -1036,8 +1057,12 @@ class StoreStatusService:
         except Exception as e:
             self._record(app, "play", "promote", user, from_track, to_track, error=str(e))
             raise
+        build_ref = ",".join(map(str, res["version_codes"]))
         self._record(app, "play", "promote", user, from_track, to_track,
-                     version=res["version"], build_ref=",".join(map(str, res["version_codes"])))
+                     version=res["version"], build_ref=build_ref)
+        for lv in res.get("levelled") or []:
+            self._record(app, "play", "level", user, to_track, lv["track"],
+                         version=res["version"], build_ref=build_ref)
         self.refresh_app(app, force=True, stores=("play",))
         return res
 

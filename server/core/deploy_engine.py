@@ -24,6 +24,7 @@ from config.path_utils import to_unix_path
 from core.event_log import event_log
 from core import unity_project
 from core.apple_manager import AppleManager, IOS_TRACK_MAP
+from core import play_levelling
 SCOPES = ["https://www.googleapis.com/auth/androidpublisher"]
 
 # Valid Google Play tracks
@@ -660,6 +661,7 @@ class DeployEngine:
                     self._update_status(
                         app.id, phase="done",
                         message=f"Deployed to {track}: v{new_version or app.current_version}"
+                                + play_levelling.message_suffix(upload_result)
                                 + (" (draft release: send it for review in Play Console)"
                                    if upload_result.get("release_status") == "draft" and track != "internal" else "")
                     )
@@ -771,11 +773,13 @@ class DeployEngine:
                     self._set_app_status(app.id, "error")
                     return
 
+            levelling_suffix = ""
             if upload and aab_path and os.path.exists(aab_path):
                 self._set_app_status(app.id, "uploading")
                 self._update_status(app.id, phase="uploading", message=f"Dual Deploy (1/2): Uploading AAB to Google Play ({track})...")
                 upload_result = self._upload_to_play(app, aab_path, track)
                 if upload_result.get("ok"):
+                    levelling_suffix = play_levelling.message_suffix(upload_result)
                     self.db.update_app(
                         app.id,
                         last_upload_track=track,
@@ -845,7 +849,7 @@ class DeployEngine:
             )
             msg = f"Dual build complete: v{target_version}"
             if upload:
-                msg = f"Dual deployed to Android ({track}) & iOS ({track}): v{target_version}"
+                msg = f"Dual deployed to Android ({track}) & iOS ({track}): v{target_version}{levelling_suffix}"
             self._update_status(app.id, phase="done", message=msg)
             if upload:
                 self._maybe_git_push(app, target_version, track)
@@ -1898,6 +1902,9 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
                 # API onlarda "completed" kabul etmez). Yayindaki bir uygulamada
                 # internal test incelemesizdir ve dakikalar icinde canliya cikar.
                 # Once "completed" denenir; API reddederse "draft"a dusulur.
+                def _hedef_surum(durum: str) -> dict:
+                    return {"versionCodes": [str(version_code)], "status": durum}
+
                 def _track_yaz(durum: str) -> None:
                     service.edits().tracks().update(
                         packageName=package,
@@ -1905,10 +1912,7 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
                         track=track,
                         body={
                             "track": track,
-                            "releases": [{
-                                "versionCodes": [str(version_code)],
-                                "status": durum,
-                            }],
+                            "releases": [_hedef_surum(durum)],
                         },
                     ).execute()
 
@@ -1959,21 +1963,64 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
                     durum = "draft"
                     _gecici_tekrarla(lambda: _track_yaz("draft"), "tracks.update(draft)")
 
+                # Owner 2026-12-12: the lower tracks follow (core/play_levelling.py).
+                # An alpha upload also puts internal on this build, a production
+                # upload beta, alpha (+ custom closed tracks) and internal. Same
+                # edit, before the commit; never a downgrade, never a higher track.
+                seviye = None
+                if play_levelling.enabled():
+                    seviye = play_levelling.Leveller(service.edits(), package, edit_id, track,
+                                                     retry=_gecici_tekrarla)
+                    seviye.read([version_code])
+
+                def _seviyele() -> None:
+                    """Lower tracks get the target's release. A draft-only app may
+                    refuse "completed" here first: then the target and the lower
+                    tracks are all written as drafts."""
+                    nonlocal durum
+                    if seviye is None or not seviye.plan:
+                        return
+                    try:
+                        seviye.write(_hedef_surum(durum),
+                                     fatal=lambda h: durum != "draft" and _taslak_uygulama_hatasi(h))
+                    except Exception as hata:
+                        print("[deploy] %s alt kanal 'completed' reddedildi, draft'a dusuluyor: %s"
+                              % (track, str(hata)[:200]))
+                        durum = "draft"
+                        _gecici_tekrarla(lambda: _track_yaz("draft"), "tracks.update(draft)")
+                        seviye.write(_hedef_surum("draft"))
+
+                _seviyele()
+
                 def _commit() -> None:
                     service.edits().commit(packageName=package, editId=edit_id).execute()
 
                 try:
                     _gecici_tekrarla(_commit, "commit")
                 except Exception as commit_hata:
-                    if durum == "draft" or not _taslak_uygulama_hatasi(commit_hata):
+                    if durum != "draft" and _taslak_uygulama_hatasi(commit_hata):
+                        print("[deploy] %s commit: taslak uygulama, surum draft olarak yaziliyor"
+                              % track)
+                        durum = "draft"
+                        _gecici_tekrarla(lambda: _track_yaz("draft"), "tracks.update(draft)")
+                        _seviyele()
+                        _gecici_tekrarla(_commit, "commit")
+                    elif seviye is not None and seviye.levelled and not _gecici_hata(commit_hata):
+                        # Play refused the edit and lower tracks were part of it:
+                        # put them back and ship the release on its own track.
+                        print("[deploy] %s commit reddedildi, alt kanallar geri aliniyor: %s"
+                              % (track, str(commit_hata)[:200]))
+                        seviye.undo(commit_hata)
+                        _gecici_tekrarla(_commit, "commit")
+                    else:
                         raise
-                    print("[deploy] %s commit: taslak uygulama, surum draft olarak yaziliyor"
-                          % track)
-                    durum = "draft"
-                    _gecici_tekrarla(lambda: _track_yaz("draft"), "tracks.update(draft)")
-                    _gecici_tekrarla(_commit, "commit")
 
-                result = {"ok": True, "version_code": version_code, "release_status": durum}
+                levelling = seviye.summary() if seviye is not None else ""
+                if levelling:
+                    print("[deploy] %s: %s" % (track, levelling))
+                result = {"ok": True, "version_code": version_code, "release_status": durum,
+                          "levelled": seviye.levelled_tracks() if seviye is not None else [],
+                          "levelling": levelling}
 
             except Exception as e:
                 upload_error = str(e)

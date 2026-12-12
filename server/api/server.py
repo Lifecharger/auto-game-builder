@@ -42,6 +42,7 @@ from config.path_utils import to_unix_path
 from core import access as access_policy
 from core import users as users_core
 from core import store_status as store_status_core
+from core import play_levelling
 
 logger = logging.getLogger(__name__)
 
@@ -2448,7 +2449,9 @@ def retry_upload(app_id: int, body: DeployRequest):
         de._update_status(a.id, phase="uploading", message=f"Re-uploading to {body.track}...")
         result = de._upload_to_play(a, aab_path, body.track)
         if result.get("ok"):
-            de._update_status(a.id, phase="done", message=f"Upload succeeded to {body.track}")
+            de._update_status(a.id, phase="done",
+                              message=f"Upload succeeded to {body.track}"
+                                      + play_levelling.message_suffix(result))
             db().update_app(
                 a.id, status="idle",
                 last_upload_track=body.track,
@@ -6391,7 +6394,7 @@ def jigsaw_export_legacy(body: JigsawExportRequest):
 
 
 # ------------------------------------------------- jigsaw dort akisli hat
-# Masaustundeki Uretim Studyosu'nun yaptigi isin sunucu tarafi; telefon da
+# Akis islemlerinin sunucu tarafi; telefon da
 # ayni akisi kullanabilsin diye. Uzun isler (etiketleme, webp, push) arka
 # planda calisir, istemci /op ile ilerlemeyi izler.
 def _flow():
@@ -6443,7 +6446,7 @@ class JigsawRollRequest(BaseModel):
 @app.post("/api/jigsaw/roll")
 def jigsaw_roll(body: JigsawRollRequest):
     """#353: secenek dosyasindaki etiket/kurallarla CELISMEYEN rastgele secim
-    (mekan-hava-kimlik-kiyafet-poz uyumu). Uygulama, studyo ve LAN ayni ucu
+    (mekan-hava-kimlik-kiyafet-poz uyumu). Uygulama ve LAN ayni ucu
     kullanir; eski istemciler yerel karistirmaya duser."""
     from core import jigsaw_roll as JR
     try:
@@ -7113,7 +7116,7 @@ def cbn_profiles():
 
 @app.get("/api/cbn/flow/ratings")
 def cbn_flow_ratings():
-    """Dereceler + klasor kokleri (masaustu studyosu dosyayi yerelden acar)."""
+    """Dereceler + klasor kokleri."""
     f = _cbn()
     return {"ratings": _flow_call(f.ratings),
             "paths": {r["id"]: _flow_call(f.paths, r["id"]) for r in f.ratings()}}

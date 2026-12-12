@@ -165,7 +165,8 @@
     "agb_url": ""
   },
   "deploy": {
-    "sync_both_stores": true
+    "sync_both_stores": true,
+    "level_lower_tracks": true
   },
   "platforms": {
     "android": true,
