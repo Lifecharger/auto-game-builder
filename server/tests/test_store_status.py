@@ -722,3 +722,33 @@ class GameCenterSubmitTest(unittest.TestCase):
         prep = _version("v12", "1.0.12", "PREPARE_FOR_SUBMISSION", "b34", "34")
         asc = FakeAsc(_builds_resp(), [prep])
         self.assertEqual(ss.submit_apple_for_review(asc, "999")["game_center"], [])
+
+
+
+class DashboardTracksTest(unittest.TestCase):
+    def test_beta_and_custom_closed_tracks_are_hidden(self):
+        resp = {"tracks": [
+            {"track": "production", "releases": [{"versionCodes": ["211"], "name": "1.0.211", "status": "completed"}]},
+            {"track": "beta", "releases": [{"versionCodes": ["191"], "name": "1.0.191", "status": "completed"}]},
+            {"track": "alpha", "releases": [{"versionCodes": ["211"], "name": "1.0.211", "status": "completed"}]},
+            {"track": "Hot Slider", "releases": [{"versionCodes": ["191"], "name": "1.0.191", "status": "completed"}]},
+            {"track": "internal", "releases": [{"versionCodes": ["211"], "name": "1.0.211", "status": "completed"}]},
+        ]}
+
+        class Exec:
+            def __init__(self, v): self.v = v
+            def execute(self): return self.v
+
+        class Tracks:
+            def list(self, **kw): return Exec(resp)
+
+        class Edits:
+            def insert(self, **kw): return Exec({"id": "e1"})
+            def delete(self, **kw): return Exec({})
+            def tracks(self): return Tracks()
+
+        class Service:
+            def edits(self): return Edits()
+
+        st = ss.fetch_play_status(Service(), "com.example.game")
+        self.assertEqual(sorted({e["track"] for e in st["entries"]}), ["alpha", "internal", "production"])

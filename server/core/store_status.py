@@ -42,6 +42,7 @@ PLAY_SCOPES = ["https://www.googleapis.com/auth/androidpublisher"]
 # below internal.
 PLAY_TRACK_PRIORITY = {"production": 4, "beta": 3, "alpha": 2, "internal": 1}
 PLAY_TRACKS = tuple(PLAY_TRACK_PRIORITY)
+DASHBOARD_PLAY_TRACKS = frozenset({"production", "alpha", "internal"})
 PLAY_LIVE_STATUSES = ("completed", "inProgress")
 
 # App Store version states. "live" outranks "review" outranks TestFlight; an
@@ -198,7 +199,9 @@ def fetch_play_status(service, package: str) -> dict:
             edits.delete(packageName=package, editId=edit_id).execute()
         except Exception as e:  # an unused edit expires by itself; say so and go on
             logger.warning("store_status: Play edit cleanup failed for %s: %s", package, e)
-    entries = parse_play_tracks(resp)
+    # Owner 2026-12-12: the dashboard shows only Production, Alpha and Internal. Beta (open testing) and custom
+    # closed tracks are paused leftovers that Play cannot delete; they only confused the version view.
+    entries = [e for e in parse_play_tracks(resp) if e["track"] in DASHBOARD_PLAY_TRACKS]
     return {"store": "play", "package": package, "entries": entries,
             "display": pick_display("play", entries)}
 
