@@ -258,7 +258,7 @@ def put_serve_index(collection: str, index: dict) -> dict:
 def catalog(pool: str = "jigsaw") -> dict:
     """Engel tarayicisinin listesi: koleksiyon/deste/seviye + kapak gorseli.
 
-    Worker'in kendi `/serve-catalog` ucundan gelir - tek kaynak, uc istemci
+    Worker'in kendi `/serve-catalog` ucundan gelir - tek kaynak
     ayni listeyi gorur.
     """
     return _call("/serve-catalog", pool=pool, timeout=120)

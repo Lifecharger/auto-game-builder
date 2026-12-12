@@ -1,4 +1,4 @@
-"""#353: Jigsaw karistiricisi - TUTARLI rastgele secim (tek kaynak, uc istemci de bunu cagirir).
+"""#353: Jigsaw karistiricisi - TUTARLI rastgele secim (tek kaynak; telefon ve sunucu bunu cagirir).
 
 Sorun: 14 alan birbirinden bagimsiz cekilince "hemsire + samuray + yildirimli
 firtina + gotik katedral + bikini" cikiyordu. Burada secenek dosyasindaki

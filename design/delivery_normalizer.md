@@ -129,10 +129,8 @@ The report per pool: `total`, `valid`, `tagged`, `failed`, `skipped`, per-group 
   a Normalize card (run / dry-run / live progress / last report) and an "Engelle" browser with
   thumbnails; `app/lib/services/delivery_service.dart` carries `DeliveryBlock`,
   `DeliveryCatalogItem` and `NormalizePool`.
-* **Üretim Stüdyosu** (`C:/ComfyUI/scripts/uretim_studyosu.py`, Dağıtım tab): the same three pools,
-  the same Normalize row and the same block browser — a thin client, all logic server-side.
 
-Saving rules and saving the block happen together in both clients, so no request ever sees new
+Saving rules and saving the block happen together in the app, so no request ever sees new
 rules with an old block.
 
 ## 8. Tests

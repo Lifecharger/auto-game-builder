@@ -1,6 +1,6 @@
 """Jigsaw dort akisli yayin hatti - r2manager boru hattinin sunucu tarafi.
 
-Masaustundeki Uretim Studyosu ile ayni akis; buradaki uclar sayesinde telefon
+Jigsaw akisinin sunucu tarafi; buradaki uclar sayesinde telefon
 (AGB companion) da ayni isi yapabilir.
 
   1 Uretim        comfy_gen isleri (bu modul disinda)

@@ -320,26 +320,6 @@ class Regressions(unittest.TestCase):
         self.assertEqual(read(str(self.path / "state.json")), {"video": "v", "still": "s", "rank": "A"})
         self.assertEqual(list(self.path.glob("*.tmp")), [])
 
-    def test_studio_error_callback_survives_except_scope(self):
-        studio = Path(os.environ.get("AGB_STUDIO_PATH", ""))
-        if not studio.is_file():
-            self.skipTest("Set AGB_STUDIO_PATH to test the external desktop client")
-        callbacks, messages = [], []
-        class InlineThread:
-            def __init__(self, target, **kw): self.target = target
-            def start(self): self.target()
-        def fail(*a): raise RuntimeError("fixture network error")
-        env = {"messagebox": types.SimpleNamespace(askyesno=lambda *a, **kw: True),
-               "threading": types.SimpleNamespace(Thread=InlineThread)}
-        extract(studio, {"save"}, env, "DeliveryPanel")
-        panel = types.SimpleNamespace(rules={"default": {}, "apps": {}},
-            api=types.SimpleNamespace(delivery_save=fail),
-            app=types.SimpleNamespace(root=types.SimpleNamespace(after=lambda _, cb: callbacks.append(cb)),
-                                      say=lambda *a: messages.append(a)))
-        env["save"](panel)
-        callbacks[0]()
-        self.assertIn("fixture network error", messages[0][0])
-
     def test_git_push_event_carries_failure_tail(self):
         import re
         env = {"re": re, "GIT_PUSH_ERROR_TAIL_LINES": 15,

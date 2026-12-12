@@ -74,9 +74,6 @@ Her yönün Wan referansı = o yönün turnaround görseli (kırpma yok, `letter
     üstte parti düğmeleri: **Üret** (seçili klipler × n), **Sprite çıkar** (kabul edilmiş olanlar); klip ekle/çıkar, Mixamo ara; sprite hazırsa anim.webp önizleme.
 - Op'lar `/op/{id}` ile izlenir (CBN ekranındaki aynı bileşen). `flutter analyze` 0 hata.
 
-## Masaüstü stüdyosu (`C:\ComfyUI\scripts\uretim_studyosu.py`)
-- Kip radyosu sunucudan otomatik gelir. Akış sekmeleri: Karakter kipinde 2-3-4 yerine **Karakter / Yön / Animasyon** (aynı uçlar, aynı op takibi; 8 yön).
-
 ## Notlar
 - ComfyUI paylaşımlı: her GPU işi kuyruğa, restart yok (memory: feedback-comfyui-shared). Wan işleri sırasında RAM 2 GB'a düşüyor; sayfalama 32-64 GB sabitlendi.
 - Blender: `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe` (FFMPEG çıktısı yok → PNG + ffmpeg). isnet modeli `~/.u2net/isnet-general-use.onnx`, onnxruntime ComfyUI venv'inde.
@@ -106,7 +103,6 @@ Her düğme, kullanıcı beğenene kadar defalarca basılabilir; yeni üretim es
 Animasyon üretme düğmeleri **animasyon ekranını** o yön seçili açar (3. sekme, yön filtreli).
 
 Sunucu ekleri: `POST card/enrich`, `POST portrait`, `DELETE dir`, `animate.mode = i2v | mixamo`, `GET mixamo?q=` (ad + hash, sayfalı).
-Masaüstü stüdyo aynı yuvarlak düzeni ve 4 ikonu uygular.
 
 ## rev4 (2026-09-08 01:10) — dokunma davranışı ve animasyon ekranı
 - Küçük resim (8 yön + base + portre): **tek dokunuş = o yönün animasyon ekranını aç** (yön filtreli 3. sekme); **basılı tutma = büyük göster**
@@ -142,5 +138,5 @@ Masaüstü stüdyo aynı yuvarlak düzeni ve 4 ikonu uygular.
   - `mode: i2v` → `{prompt}`: kullanıcının kısa isteğini ("idle", "tekme", "zafer") karakterin sınıfı/silahı/yönü/görünüşüyle tam bir hareket tarifine
     genişletir (yalnız vücut hareketi; kamera, fon, yeni nesne, kıyafet değişimi YASAK — sistem istemi). Sabit kamera + düz fon şablonu KOD tarafından sonuna eklenir.
   - `mode: mixamo` → `{clips: [{name, hash, filename, why}]}`: 1975 klip adında anahtar kelime araması + Ollama sıralaması, en iyi 8 aday.
-- Uygulama/stüdyo: animasyon diyaloğunda "Ollama ile genişlet" (sihirli değnek ikonu); sonuç DÜZENLENEBİLİR metin kutusuna gelir, kullanıcı onaylayıp gönderir.
+- Uygulama: animasyon diyaloğunda "Ollama ile genişlet" (sihirli değnek ikonu); sonuç DÜZENLENEBİLİR metin kutusuna gelir, kullanıcı onaylayıp gönderir.
   Mixamo diyaloğunda kısa istek → aday listesi → seçim. Ollama yoksa düğme pasif, düz metin akışı çalışmaya devam eder.

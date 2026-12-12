@@ -138,26 +138,26 @@ koleksiyonlar için çalışır. Uç: `POST /api/card/flow/realify {collection, 
   kiple yeniden kes. Yeşil fonlu still'lerde SAM kipi de çalışır (fon rengi fark etmez). Krupiyeler DE yeniden canlandırılır (§0); v3 yolları manifest'e ancak uygulama sürümüyle girer.
 - Hepsi comfy_gen kuyruğu / gpu_lane biletiyle (#299), Sıra'da görünür; op'lar `/api/card/flow/op/{id}`.
 
-## 5. Uygulama / stüdyo
+## 5. Uygulama
 FlowHub: **Jigsaw | CBN | Kart | Karakter**. Kart ekranı: koleksiyon listesi (kapak = A kartının thumb'ı, 13 rütbe rozeti: still/video/sheet/push
 durumları) → koleksiyon detayı: 13 (+joker) kart ızgarası 2:3 (still, video varsa oynatma işareti, sheet varsa ✓, push ✓), kart detayı: still |
 video | kesim önizleme (sheet ilk kare, şeffaf zemin damalı) | ✎ Düzenle / ↻ Yeniden üret still / ↻ animasyon (jest seçimi) / Kes; koleksiyon düzeyinde
 "Hepsini üret", "Hepsini animasyona sok", "Hepsini kes", "Manifest", "Push" (onaylı). Krupiye ve avatar sekmeleri aynı ekranın alt kipleri.
-Üretilenler: "Kart Modu" filtresi + "Koleksiyona ekle" (seçili iş → rütbe). Stüdyo: aynı akış, aynı uçlar.
+Üretilenler: "Kart Modu" filtresi + "Koleksiyona ekle" (seçili iş → rütbe).
 
 **#352 (2026-09-10) — erişim, silme, iptal:**
-- **Koleksiyon Kartı** (tema + 16 yuva + model zimage|qwen + yüz rötuşu) tek ekrandır (`CardTemplatesScreen` / stüdyo `card_templates_dialog`).
+- **Koleksiyon Kartı** (tema + 16 yuva + model zimage|qwen + yüz rötuşu) tek ekrandır (`CardTemplatesScreen`).
   Uygulamada koleksiyon ekranının üst tema şeridi, app bar'daki ⚙ ve listedeki basılı-tut menüsü buraya gider; krupiyede de aynı (basılı tut).
   Eski küçük tema penceresi ve "Kaydet + prompt yaz" (LLM `rewrite-looks`) kaldırıldı — #345'ten beri still promptu şablon katmanlarından
   kurulur, LLM metni üretime girmiyordu. Koleksiyon oluşturma da LLM çağırmaz (`create`/`dealer_create`): şablonlar anında diske yazılır.
 - **Silme:** `DELETE /api/card/flow/rank` rütbeyi boşa döndürür (still/aday/video/sheet/anim/state; klasör ve koleksiyon kalır, `_pushed.json`
   kaydı düşer); `DELETE /api/card/flow/collection?id&kind` koleksiyonu/krupiyeyi klasörüyle siler (R2 kalır, geri alınamaz). Uygulama: seçim
-  çubuğu "Temizle", kart detayı çöp, koleksiyon/krupiye menüsü "Sil". Stüdyo: "Kartı temizle", "Koleksiyonu sil".
+  çubuğu "Temizle", kart detayı çöp, koleksiyon/krupiye menüsü "Sil".
 - **BACK yuvası rütbe değildir:** `_collection_ranks` `back/` klasörünü dışlar → animasyon/kesim/push/manifest/gece modu BACK'e dokunmaz.
 - **Prompt kaydı:** kabul edilen still'in gerçek promptu `state.json still.prompt`; kart detayı önce onu, yoksa şablon önizlemesini gösterir.
 - **Sıra iptali (tüm hat):** `POST /api/queue/cancel {ticket_id|op_id|job_id}` — bekleyen şerit bileti düşer (`gpu_lane.cancel_ticket`),
   op defterine bayrak (`jigsaw_flow.cancel_op`, `_op()` bir sonraki adımda `OpCancelled` fırlatır, durum `cancelled`), op'un açtığı comfy
-  işleri (`_op_job` defteri + `_await_job`) kesilir. Uygulama Sıra ekranı her bilette "İptal"; stüdyo "Seçili bileti iptal et (şerit)".
+  işleri (`_op_job` defteri + `_await_job`) kesilir. Uygulama Sıra ekranı her bilette "İptal".
 
 ## 6. Kurallar
 - Yetişkin figürler, chibi/çocuk yok (`feedback_no_minors_no_chibi`); hot çizgisinin kalıbı (v5 formülü) korunur.
@@ -190,6 +190,5 @@ temizliyordu; bakilan still/video/webp tek basina silinemiyordu. Motor secimi yo
 `pool_only`, `engine`; `settings` body'de `video_engine`.
 
 **Istemciler.** AGB: video penceresi (sablon -> metin, etiket, motor), Videolar seridi,
-animasyon kutulari (+ Yeni), segment satirinda cop. Studyo: "Videolar (havuz)" penceresi,
-"yalniz havuza" kutusu, ayarlarda motor, onizlemede "Secili gorunumu sil".
+animasyon kutulari (+ Yeni), segment satirinda cop.
 

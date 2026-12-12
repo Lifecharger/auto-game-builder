@@ -6,8 +6,7 @@ Browse the Incoming folder (newly generated assets) and the two Pushed folders
 thumbnail, read EXIF metadata, play the paired mp4, open in Explorer.
 
 SUPERSEDED BY AGB (#381) - this tool still works and is kept as-is, but every
-feature below now lives in the server and reaches the phone app and Uretim
-Studyosu as well. Prefer those; they share one queue, one GPU lane and one
+feature below now lives in the server and reaches the phone app as well. Prefer those; they share one queue, one GPU lane and one
 audit trail. New work goes into the server, not here.
 
   Match Videos        -> POST /api/jigsaw/flow/match      (jigsaw_flow.match_videos)

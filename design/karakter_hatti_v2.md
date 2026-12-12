@@ -65,7 +65,7 @@ Kullanıcı ilk otomatik turdan sonra her öğeyi iki düğmeyle ayarlar:
   (`edit_qwen`, girdi = o hedefin KABUL EDİLMİŞ görseli, prompt = kullanıcının düzeltme cümlesi + KEEP kimlik/poz/fon cümlesi).
   Sonuç **otomatik kabul** edilir; eski görsel geri alınabilsin diye aday olarak saklanır (`<yön>_NN.png` / `portrait_NN.png` /
   base için `candidates/base_prev_NN.png`). Base düzenlenince pipeline adım 2-4 yeniden koşmaz (kullanıcı isterse `rebuild`).
-Uygulama ve stüdyoda her yön/portre/base/skin-yön hücresinde **✎ Düzenle** (kısa prompt diyaloğu) ve **↻ Yeniden üret** bulunur.
+Uygulamada her yön/portre/base/skin-yön hücresinde **✎ Düzenle** (kısa prompt diyaloğu) ve **↻ Yeniden üret** bulunur.
 
 ## 3. Kıyafetler ve skinler (sunucu)
 
@@ -134,7 +134,7 @@ Kategoriler (sabit id'ler): `set, top, bottom, shoes, socks, accessory, hat, hea
 - `skin.json`: `{slug, name, outfit, pieces: [...], created}`; `GET /skins` satırları `outfit` ve `pieces` taşır.
 - ✎ Düzenle / ↻ Yeniden üret skin yönlerinde aynen; ayrıca South'u tek parçayla yeniden giydirmek için `POST /skins/dirs` `dirs: ["front"]`.
 
-**Uygulama / stüdyo:** Kıyafetler şeridi kategori çipleriyle süzülür (Hepsi · Set · Üst · Alt · Ayakkabı · Çorap · Şapka · Kafalık ·
+**Uygulama:** Kıyafetler şeridi kategori çipleriyle süzülür (Hepsi · Set · Üst · Alt · Ayakkabı · Çorap · Şapka · Kafalık ·
 Aksesuar · Silah); "Kıyafet üret" penceresinde kategori seçimi + o kategorinin şablonları + prompt + Hot. **"Skin üret"** bir
 **birleştirici** açar: skin adı; "Set" satırı (bir set seç ya da boş); kategori satırları (top/bottom/shoes/socks/hat/headgear tek
 seçim, accessory/weapon çoklu); en altta özet ("base + set X + tişört + etek + kılıç") ve Üret → `skinCreate(name, skinName, outfit,
@@ -171,7 +171,7 @@ boya kiti, silah montajı, anten, jetpack, kalkan jeneratörü, LED şeridi). Ho
 Skin birleştirici karakterin türüne göre süzer; giydirme prompt'ları özneyi türden alır ("Put the harness from the second image on the
 dog in the first image…").
 
-**Uygulama / stüdyo:** "Yeni karakter" (ve Üretilenler'den "Karakter yap") penceresinde **Tür** seçimi (Kadın · Erkek · Hayvan · Makine),
+**Uygulama:** "Yeni karakter" (ve Üretilenler'den "Karakter yap") penceresinde **Tür** seçimi (Kadın · Erkek · Hayvan · Makine),
 varsayılan Kadın; sınıf listesi türe göre (hayvan: pet/mount/beast; makine: drone/mech/turret; insan: mevcut). Karakter kartı ve detay
 başlığında tür rozeti. Kıyafetler şeridi ve "Kıyafet üret" penceresi karakterin türüne kilitli (tür seçici gösterir, varsayılan karakterin
 türü). 3 Skinler'de animasyon düğmeleri türe göre (animal/machine: yalnız i2v).
@@ -193,17 +193,13 @@ Detay sekmeleri: **1 Karakter · 2 Yön · 3 Skinler**.
   Servis: tüm animasyon çağrılarına `skin` parametresi.
 - Snack/ilerleme: op'lar Sıra'da (#299); "Sıraya eklendi (N iş)".
 
-## 5. Stüdyo (`C:\ComfyUI\scripts\uretim_studyosu.py`)
-Aynı üç sekme: Karakter (portre + base adayları + öneriler), Yön (base pusulası, animasyon ikonları yok), Skinler (kıyafet kütüphanesi
-şeridi + skin listesi + skin pusulası + animasyon; "Skin üret" = kıyafet seç). `look` kavramı ve "Görünüş yap" kalkar; kart görseli base South. Uçlar §2-§3.
-
 ## 6. Kurallar
 - İstisnasız her iş kuyruk/şeritte (#299); ilk tur TAM otomatik (her şeyden 1 adet, otomatik seçim); kullanıcı bittiğinde Düzenle / Yeniden üret ile ince ayar yapar.
 - Base her zaman bikini/underwear seviyesi (neutral set); base'i KULLANICI seçer, gerisi otomatik. Kıyafet karakterden bağımsız, yeniden kullanılabilir; skin = kıyafet + base.
 - Geriye uyumluluk: eski `look`/`turnaround` verisi `skins/signature` olarak korunur, silinmez.
 
 ## #330/#331 — 4 sekme, Gardırop + RPG giydirme (2026-09-09)
-- Karakter sayfası **4 sekme**: `1 Karakter · 2 Yön · 3 Gardırop · 4 Skinler`. Stüdyoda da aynı (WardrobePanel + SkinPanel).
+- Karakter sayfası **4 sekme**: `1 Karakter · 2 Yön · 3 Gardırop · 4 Skinler`.
 - **3 Gardırop**: üstte **RPG giydirme paneli** — ortada seçili base'in South'u, solda yuvalar (Kafa=hat, Kafalık=headgear, Üst, Alt, Çorap),
   sağda (Set, Ayakkabı, Kolluk/Aksesuar=accessory çoklu, Silah çoklu). Yuvaya dokun → o kategorinin 3'lü seçicisi; basılı tut → büyüt.
   **Base seçici** (aynı türdeki karakterler): skin, seçili karakterin olur. Altında `Skin üret (South)` + `Kıyafet çıkar`; altında
@@ -212,7 +208,6 @@ Aynı üç sekme: Karakter (portre + base adayları + öneriler), Yön (base pus
   yalnız South (#329). **4 Skinler** yalnız base + skinler; yönler skin sayfasından.
 - Uygulama: `widgets/equip_panel.dart` (EquipSelection, EquipPanel, OutfitCatalogGrid, showSlotPicker, showOutfitPreview,
   pickGeneratedImage), `character_flow_screen.dart` `_tabGardirop/_makeSkinFromEquip/_extractFromWardrobe`.
-  Stüdyo: `WardrobePanel` (katalog satırda 8), `SkinComposer` base seçici (`base_var`).
 
 ## #334 — Skin sayfasında "South'u daha da düzenle" (2026-09-09)
 - Skin detayı > Yönler, pusulanın altında bağımsız düğme. Dialog: düzeltme cümlesi + isteğe bağlı kıyafet (3'lü katalog, aynı tür).
@@ -220,4 +215,4 @@ Aynı üç sekme: Karakter (portre + base adayları + öneriler), Yön (base pus
   edit_qwen + KEEP kilidi); doluysa iki görselli giydirme (Görsel 1 = South, Görsel 2 = kıyafet) + cümle + kategoriye özel parça istemi
   (`piece_prompt`, tam boy/başlık koruma kilidi dahil). Sonuç otomatik kabul, eski South `dirs/front_NN.png` adayı olarak saklanır.
 - Base skini: yalnız metin (`dir:front`); kıyafet için Gardırop'tan yeni skin. Yönler değiştikten sonra South'tan yeniden üretilmeli.
-- Stüdyo: 4 Skinler çubuğunda "South'u duzenle (+kiyafet)" (Api.char_skin_edit). Uygulama: `_editSouthFurther`, `skinEditSouth`.
+- Uygulama: `_editSouthFurther`, `skinEditSouth`.

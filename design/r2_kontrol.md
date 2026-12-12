@@ -6,8 +6,7 @@ konduysa elle kopyalamaya, "yerelde var ama kovada yok mu?" sorusuna hicbir ceva
 Kovalar kipi bu bosugu kapatir.
 
 **Dagitim** (#363) NE sunulacagini secer (worker KV'sindeki kurallar). **Kovalar** kovada NE VAR
-sorusunun cevabidir. Ikisi Delivery Mod'un iki sekmesidir; ucuncu istemci Uretim Studyosu'nun
-"Kovalar" sekmesidir.
+sorusunun cevabidir. Ikisi Delivery Mod'un iki sekmesidir.
 
 | Kat | Dosya |
 |---|---|
@@ -16,14 +15,13 @@ sorusunun cevabidir. Ikisi Delivery Mod'un iki sekmesidir; ucuncu istemci Uretim
 | Is mantigi | `server/core/r2_control.py` |
 | Uclar | `server/api/server.py` -> `/api/r2/*` |
 | Flutter | `app/lib/services/r2_control_service.dart`, `app/lib/screens/buckets_screen.dart` |
-| Studyo | `C:/ComfyUI/scripts/uretim_studyosu.py` -> `Api.r2_*`, `R2Panel` |
 | Testler | `server/tests/test_r2_control.py`, `app/test/r2_control_test.dart` |
 
 ## 1. Erisim
 
 `r2.credentials_file` ayari (varsayilan `<paths.keys_dir>/cloudflare_r2_s3_credentials.json`, ortam
 degiskeni `R2_CREDENTIALS_FILE` oncelikli). Dosya DEPONUN DISINDADIR ve icerigi hicbir istemciye
-inmez; telefon ve studyo yalniz AGB sunucusuyla konusur. `tools/r2/r2_s3.py` SigV4'u kendisi
+inmez; telefon yalniz AGB sunucusuyla konusur. `tools/r2/r2_s3.py` SigV4'u kendisi
 imzalar (stdlib): `list_objects_v2`, `list_all`, `head_object`, `get_object` (Range destekli),
 `copy_object` (MetadataDirective REPLACE ile), `delete_object`, `delete_objects`. Tek uygulamadir;
 sunucu onu dosya yolundan yukler, kopyasini cikarmaz.
