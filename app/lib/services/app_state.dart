@@ -159,12 +159,16 @@ class AppState extends ChangeNotifier {
     // 1. Paint from cache immediately — zero-latency startup. Skip the
     // optimistic paint on a forced refresh because the user explicitly
     // asked us to throw the cache away.
-    final cached = force ? <AppModel>[] : CacheService.instance.getApps();
+    // Only when nothing is on screen yet: repainting the same apps on every
+    // 5 s poll made the dashboard stutter (2026-12-18).
+    final firstPaint = _apps.isEmpty;
+    final cached =
+        (force || !firstPaint) ? <AppModel>[] : CacheService.instance.getApps();
     if (cached.isNotEmpty) {
       _apps = cached;
       _loading = false;
       notifyListeners();
-    } else {
+    } else if (firstPaint || force) {
       _loading = true;
       notifyListeners();
     }
@@ -178,9 +182,13 @@ class AppState extends ChangeNotifier {
     final synced = await SyncService.instance.sync(force: force);
     if (force) _eventService?.start();
     if (synced) {
-      _apps = CacheService.instance.getApps();
+      final changed = force || firstPaint || SyncService.instance.lastChanged;
+      if (!changed && _error == null && !_loading) {
+        return; // idle poll: nothing new, nothing to redraw
+      }
+      if (changed) _apps = CacheService.instance.getApps();
       _error = null;
-    } else if (cached.isEmpty) {
+    } else if (_apps.isEmpty) {
       // No cache AND sync failed — fall back to the plain list endpoint so
       // first-run users see something instead of an empty screen.
       final result = await ApiService.getApps();

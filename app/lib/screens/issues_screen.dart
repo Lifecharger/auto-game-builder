@@ -34,6 +34,10 @@ class _IssuesScreenState extends State<IssuesScreen>
   /// Moment the task list was last successfully fetched from the server
   /// (for the "Synced Xm ago" chip). Null until the first good load.
   DateTime? _lastSyncedAt;
+
+  /// Bumped when only the "Synced ..." label changes (a 304 poll), so the
+  /// chip redraws without re-sorting and redrawing every task.
+  final ValueNotifier<int> _chipTick = ValueNotifier<int>(0);
   int? _selectedAppId;
   // Expanded task keyed by its stable task id (not the list index) so a
   // reorder/filter/search can't move the expansion to a different task.
@@ -404,6 +408,7 @@ class _IssuesScreenState extends State<IssuesScreen>
     _pollTimer?.cancel();
     _searchDebounce?.cancel();
     _searchController.dispose();
+    _chipTick.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -488,6 +493,16 @@ class _IssuesScreenState extends State<IssuesScreen>
           });
           return;
         }
+        // Nothing changed on the server (304): keep the list as it is instead
+        // of re-sorting and redrawing every task every 5 seconds.
+        if (silent &&
+            result.notModified &&
+            _allItems.isNotEmpty &&
+            _loadError == null) {
+          _lastSyncedAt = DateTime.now();
+          _chipTick.value++;
+          return;
+        }
         setState(() {
           final items = <dynamic>[];
           _loadError = null;
@@ -550,6 +565,11 @@ class _IssuesScreenState extends State<IssuesScreen>
       _loadInFlight = false;
     }
   }
+
+  static Widget _segmentLabel(String text) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(text, maxLines: 1, softWrap: false),
+      );
 
   List<dynamic> get _filteredItems {
     // With an active query the source is the server search result set
@@ -1798,9 +1818,12 @@ class _IssuesScreenState extends State<IssuesScreen>
           children: [
             Text(l10n.issues),
             if (_selectedAppId != null)
-              SyncStatusChip(
-                lastSyncedAt: _lastSyncedAt,
-                failed: _loadError != null,
+              ValueListenableBuilder<int>(
+                valueListenable: _chipTick,
+                builder: (_, __, ___) => SyncStatusChip(
+                  lastSyncedAt: _lastSyncedAt,
+                  failed: _loadError != null,
+                ),
               ),
           ],
         ),
@@ -2062,21 +2085,21 @@ class _IssuesScreenState extends State<IssuesScreen>
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: SegmentedButton<String>(
+              // Labels stay on one line at any font size (they used to break
+              // mid-word: "Postpon / ed"); the colour shows which is selected.
+              showSelectedIcon: false,
               segments: [
                 ButtonSegment(
                   value: 'in_progress',
-                  label: Text(l10n.statusInProgress),
-                  icon: const Icon(Icons.code, size: 18),
+                  label: _segmentLabel(l10n.statusInProgress),
                 ),
                 ButtonSegment(
                   value: 'postponed',
-                  label: Text(l10n.statusPostponed),
-                  icon: const Icon(Icons.pause_circle_outline, size: 18),
+                  label: _segmentLabel(l10n.statusPostponed),
                 ),
                 ButtonSegment(
                   value: 'completed',
-                  label: Text(l10n.statusCompleted),
-                  icon: const Icon(Icons.check_circle_outline, size: 18),
+                  label: _segmentLabel(l10n.statusCompleted),
                 ),
               ],
               selected: {_appCategory},

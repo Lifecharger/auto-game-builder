@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -50,6 +51,11 @@ class _DashboardScreenState extends State<DashboardScreen>
   DateTime? _lastSyncedAt;
   bool _syncFailed = false;
 
+  /// Bumped when only the "Synced ..." label changes, so a poll redraws the
+  /// chip instead of the whole dashboard.
+  final ValueNotifier<int> _chipTick = ValueNotifier<int>(0);
+  DateTime? _installedCheckedAt;
+
   Set<int> _completedAppIds = {};
   Set<int> _postponedAppIds = {};
   bool _completedExpanded = false;
@@ -83,6 +89,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _chipTick.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -90,6 +97,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appInForeground = state == AppLifecycleState.resumed;
+    // Back from installing a build: re-check installed versions next poll.
+    if (_appInForeground) _installedCheckedAt = null;
   }
 
   Future<void> _loadCompletedApps() async {
@@ -192,13 +201,18 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _refresh({bool force = false}) async {
     final state = context.read<AppState>();
     await state.loadApps(force: force);
-    await _loadInstalledVersions();
+    await _loadInstalledVersions(force: force);
     if (mounted) {
       final hasError = state.error != null;
-      setState(() {
-        _syncFailed = hasError;
+      if (hasError != _syncFailed) {
+        setState(() {
+          _syncFailed = hasError;
+          if (!hasError) _lastSyncedAt = DateTime.now();
+        });
+      } else {
         if (!hasError) _lastSyncedAt = DateTime.now();
-      });
+        _chipTick.value++;
+      }
       if (force && !hasError) {
         AppToast.of(context).show(l10n.refreshedFromServer);
       } else if (force) {
@@ -266,15 +280,25 @@ class _DashboardScreenState extends State<DashboardScreen>
   void _showBrainstormSheet() =>
       BrainstormSheet.show(context, onCreated: _refresh);
 
-  Future<void> _loadInstalledVersions() async {
+  /// Asks the phone which of our apps are installed (one platform call for
+  /// every package). Once a minute, on resume and on a pull-to-refresh is
+  /// plenty; running it on every 5 s poll was part of the stutter.
+  Future<void> _loadInstalledVersions({bool force = false}) async {
+    final now = DateTime.now();
+    if (!force &&
+        _installedCheckedAt != null &&
+        now.difference(_installedCheckedAt!) < const Duration(seconds: 60)) {
+      return;
+    }
     final apps = context.read<AppState>().apps;
     final packageNames =
         apps.map((a) => a.packageName).where((p) => p.isNotEmpty).toList();
     if (packageNames.isEmpty) return;
+    _installedCheckedAt = now;
     final versions = await InstalledAppsService.getInstalledVersions(
       packageNames,
     );
-    if (mounted) {
+    if (mounted && !mapEquals(versions, _installedVersions)) {
       setState(() => _installedVersions = versions);
     }
   }
@@ -287,7 +311,13 @@ class _DashboardScreenState extends State<DashboardScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.dashboard),
-            SyncStatusChip(lastSyncedAt: _lastSyncedAt, failed: _syncFailed),
+            ValueListenableBuilder<int>(
+              valueListenable: _chipTick,
+              builder: (_, __, ___) => SyncStatusChip(
+                lastSyncedAt: _lastSyncedAt,
+                failed: _syncFailed,
+              ),
+            ),
           ],
         ),
         actions: [

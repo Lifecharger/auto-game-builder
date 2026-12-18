@@ -23,6 +23,12 @@ class SyncService {
   /// without a `since` parameter — the server replies with the full snapshot
   /// from the database. Use this when the user explicitly asks for a hard
   /// refresh; normal periodic syncs should leave [force] false.
+  bool _lastChanged = true;
+
+  /// Whether the last successful sync brought any change. An idle poll returns
+  /// empty lists; callers then skip re-reading the cache and redrawing.
+  bool get lastChanged => _lastChanged;
+
   Future<bool> sync({bool force = false}) async {
     if (_syncing) return false;
     _syncing = true;
@@ -47,6 +53,12 @@ class SyncService {
       final sessions = (data['sessions'] as List?)?.cast<Map<String, dynamic>>() ?? [];
       final deleted = (data['deleted'] as List?)?.cast<Map<String, dynamic>>() ?? [];
       final serverTime = data['server_time'] as String? ?? '';
+      _lastChanged = force ||
+          apps.isNotEmpty ||
+          issues.isNotEmpty ||
+          builds.isNotEmpty ||
+          sessions.isNotEmpty ||
+          deleted.isNotEmpty;
 
       await _cache.saveApps(apps);
       await _cache.saveIssues(issues);

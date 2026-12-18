@@ -18,11 +18,22 @@ import 'user_session.dart';
 class ApiResult<T> {
   final T? data;
   final String? error;
+
+  /// The server answered 304: [data] is the cached copy and nothing changed,
+  /// so a polling screen can skip its redraw.
+  final bool notModified;
   bool get ok => data != null;
-  const ApiResult({this.data, this.error});
-  const ApiResult.success(T this.data) : error = null;
-  const ApiResult.failure(String this.error) : data = null;
+  const ApiResult({this.data, this.error, this.notModified = false});
+  const ApiResult.success(T this.data, {this.notModified = false}) : error = null;
+  const ApiResult.failure(String this.error) : data = null, notModified = false;
 }
+
+/// Big response bodies (a task list runs to 200+ KB, a first sync to 2 MB) are
+/// decoded on a background isolate so the UI thread never freezes on them.
+Future<dynamic> decodeJsonOffThread(String body) =>
+    body.length < 50000 ? Future.value(jsonDecode(body)) : compute(_decodeJson, body);
+
+dynamic _decodeJson(String body) => jsonDecode(body);
 
 class ApiService {
   /// The message shown for a thrown error. A call the user started names its
@@ -432,7 +443,8 @@ class ApiService {
           : Uri.parse('$_base/api/sync');
       final response = await _getWithRetry(uri, timeout: const Duration(seconds: 30));
       if (response.statusCode == 200) {
-        return ApiResult.success(jsonDecode(response.body) as Map<String, dynamic>);
+        return ApiResult.success(
+            await decodeJsonOffThread(response.body) as Map<String, dynamic>);
       }
       return ApiResult.failure(
           _httpError(response.statusCode, action: 'sync', background: true));
@@ -875,10 +887,10 @@ class ApiService {
       final response = await _getWithRetry(uri, extraHeaders: extra);
 
       if (response.statusCode == 304 && cacheable) {
-        return ApiResult.success(cache.getTasks(appId));
+        return ApiResult.success(cache.getTasks(appId), notModified: true);
       }
       if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
+        final decoded = await decodeJsonOffThread(response.body);
         final list = decoded is List ? decoded : const [];
         if (cacheable) {
           final lm = response.headers['last-modified'] ?? '';
