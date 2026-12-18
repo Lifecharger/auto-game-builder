@@ -313,10 +313,11 @@ class _DashboardScreenState extends State<DashboardScreen>
             Text(l10n.dashboard),
             ValueListenableBuilder<int>(
               valueListenable: _chipTick,
-              builder: (_, __, ___) => SyncStatusChip(
-                lastSyncedAt: _lastSyncedAt,
-                failed: _syncFailed,
-              ),
+              builder:
+                  (_, __, ___) => SyncStatusChip(
+                    lastSyncedAt: _lastSyncedAt,
+                    failed: _syncFailed,
+                  ),
             ),
           ],
         ),
@@ -492,86 +493,86 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ),
                       ],
                     )
-                    : ListView(
-                      // Extra bottom padding clears the stacked FABs
-                      // (lightbulb + plus = ~56+16+56) plus a small
-                      // breathing margin so the last app card never
-                      // sits behind them.
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 160),
-                      children: [
-                        _TaskSummaryCard(
-                          apps: state.apps,
-                          totalBuilds: state.totalBuilds,
-                        ),
-                        if (showAllCategorized)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 24),
-                            child: Center(
-                              child: Column(
-                                children: [
-                                  Icon(
-                                    Icons.check_circle_outline,
-                                    size: 48,
-                                    color: Colors.grey.shade600,
+                    : Builder(
+                      builder: (context) {
+                        // One lazy list item per card (2026-12-18, owner: the
+                        // dashboard froze when scrolling to the bottom). The
+                        // Postponed and Completed folders used to hold all their
+                        // app cards inside one clipped ExpansionTile, so reaching
+                        // them built, laid out and clipped every card at once.
+                        Widget card(
+                          AppModel app,
+                          AppCardStatus status,
+                        ) => AppCard(
+                          app: app,
+                          taskStatus: app.taskStatus,
+                          installedVersion:
+                              app.packageName.isNotEmpty
+                                  ? _installedVersions[app.packageName]
+                                  : null,
+                          hasPackageName: app.packageName.isNotEmpty,
+                          appStatus: status,
+                          storeExpanded: _storeExpandedIds.contains(app.id),
+                          onToggleStore: () => _toggleStoreExpanded(app.id),
+                          onStoreChanged: _refresh,
+                          onToggleCompleted: () => _toggleAppCompleted(app.id),
+                          onTogglePostponed: () => _toggleAppPostponed(app.id),
+                          onIconTap:
+                              () => context
+                                  .read<AppState>()
+                                  .requestIssuesForApp(app.id),
+                          onAttentionTap:
+                              () =>
+                                  context.read<AppState>().requestIssuesForApp(
+                                    app.id,
+                                    statusFilter: 'failed',
                                   ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    l10n.allAppsCompletedOrPostponed,
-                                    style: TextStyle(
-                                      color: Colors.grey.shade400,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    l10n.expandFoldersOrCreate,
-                                    style: TextStyle(
+                        );
+                        final items = <Widget Function()>[
+                          () => _TaskSummaryCard(
+                            apps: state.apps,
+                            totalBuilds: state.totalBuilds,
+                          ),
+                          if (showAllCategorized)
+                            () => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 24),
+                              child: Center(
+                                child: Column(
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle_outline,
+                                      size: 48,
                                       color: Colors.grey.shade600,
-                                      fontSize: 12,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      l10n.allAppsCompletedOrPostponed,
+                                      style: TextStyle(
+                                        color: Colors.grey.shade400,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      l10n.expandFoldersOrCreate,
+                                      style: TextStyle(
+                                        color: Colors.grey.shade600,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        ...activeApps.map(
-                          (app) => AppCard(
-                            app: app,
-                            taskStatus: app.taskStatus,
-                            installedVersion:
-                                app.packageName.isNotEmpty
-                                    ? _installedVersions[app.packageName]
-                                    : null,
-                            hasPackageName: app.packageName.isNotEmpty,
-                            appStatus: AppCardStatus.active,
-                            storeExpanded: _storeExpandedIds.contains(app.id),
-                            onToggleStore: () => _toggleStoreExpanded(app.id),
-                            onStoreChanged: _refresh,
-                            onToggleCompleted:
-                                () => _toggleAppCompleted(app.id),
-                            onTogglePostponed:
-                                () => _toggleAppPostponed(app.id),
-                            onIconTap:
-                                () => context
-                                    .read<AppState>()
-                                    .requestIssuesForApp(app.id),
-                            onAttentionTap:
-                                () => context
-                                    .read<AppState>()
-                                    .requestIssuesForApp(
-                                      app.id,
-                                      statusFilter: 'failed',
-                                    ),
-                          ),
-                        ),
-                        if (postponedApps.isNotEmpty)
-                          Card(
-                            margin: const EdgeInsets.only(top: 4, bottom: 10),
-                            clipBehavior: Clip.antiAlias,
-                            child: ExpansionTile(
-                              key: PageStorageKey('postponed_folder'),
-                              initiallyExpanded: _postponedExpanded,
-                              onExpansionChanged: (expanded) async {
+                          for (final app in activeApps)
+                            () => card(app, AppCardStatus.active),
+                          if (postponedApps.isNotEmpty)
+                            () => _FolderHeader(
+                              expanded: _postponedExpanded,
+                              color: AppColors.warning,
+                              title: l10n.postponedCount(postponedApps.length),
+                              subtitle: l10n.onHold,
+                              onChanged: (expanded) async {
                                 setState(() => _postponedExpanded = expanded);
                                 final prefs =
                                     await SharedPreferences.getInstance();
@@ -580,83 +581,22 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   expanded,
                                 );
                               },
-                              leading: Icon(
-                                _postponedExpanded
-                                    ? Icons.folder_open
-                                    : Icons.folder,
-                                color: AppColors.warning,
-                              ),
-                              title: Text(
-                                l10n.postponedCount(postponedApps.length),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 15,
-                                ),
-                              ),
-                              subtitle: Text(
-                                l10n.onHold,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey.shade500,
-                                ),
-                              ),
-                              tilePadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
-                              childrenPadding: const EdgeInsets.only(
-                                left: 8,
-                                right: 8,
-                                bottom: 8,
-                              ),
-                              children:
-                                  postponedApps
-                                      .map(
-                                        (app) => AppCard(
-                                          app: app,
-                                          taskStatus: app.taskStatus,
-                                          installedVersion:
-                                              app.packageName.isNotEmpty
-                                                  ? _installedVersions[app
-                                                      .packageName]
-                                                  : null,
-                                          hasPackageName:
-                                              app.packageName.isNotEmpty,
-                                          appStatus: AppCardStatus.postponed,
-                                          storeExpanded: _storeExpandedIds
-                                              .contains(app.id),
-                                          onToggleStore:
-                                              () =>
-                                                  _toggleStoreExpanded(app.id),
-                                          onStoreChanged: _refresh,
-                                          onToggleCompleted:
-                                              () => _toggleAppCompleted(app.id),
-                                          onTogglePostponed:
-                                              () => _toggleAppPostponed(app.id),
-                                          onIconTap:
-                                              () => context
-                                                  .read<AppState>()
-                                                  .requestIssuesForApp(app.id),
-                                          onAttentionTap:
-                                              () => context
-                                                  .read<AppState>()
-                                                  .requestIssuesForApp(
-                                                    app.id,
-                                                    statusFilter: 'failed',
-                                                  ),
-                                        ),
-                                      )
-                                      .toList(),
                             ),
-                          ),
-                        if (completedApps.isNotEmpty)
-                          Card(
-                            margin: const EdgeInsets.only(top: 4, bottom: 10),
-                            clipBehavior: Clip.antiAlias,
-                            child: ExpansionTile(
-                              key: PageStorageKey('completed_folder'),
-                              initiallyExpanded: _completedExpanded,
-                              onExpansionChanged: (expanded) async {
+                          if (postponedApps.isNotEmpty && _postponedExpanded)
+                            for (final app in postponedApps)
+                              () => Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                child: card(app, AppCardStatus.postponed),
+                              ),
+                          if (completedApps.isNotEmpty)
+                            () => _FolderHeader(
+                              expanded: _completedExpanded,
+                              color: AppColors.success,
+                              title: l10n.completedCount(completedApps.length),
+                              subtitle: l10n.maintenanceOnly,
+                              onChanged: (expanded) async {
                                 setState(() => _completedExpanded = expanded);
                                 final prefs =
                                     await SharedPreferences.getInstance();
@@ -665,79 +605,76 @@ class _DashboardScreenState extends State<DashboardScreen>
                                   expanded,
                                 );
                               },
-                              leading: Icon(
-                                _completedExpanded
-                                    ? Icons.folder_open
-                                    : Icons.folder,
-                                color: AppColors.success,
-                              ),
-                              title: Text(
-                                l10n.completedCount(completedApps.length),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 15,
-                                ),
-                              ),
-                              subtitle: Text(
-                                l10n.maintenanceOnly,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey.shade500,
-                                ),
-                              ),
-                              tilePadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
-                              childrenPadding: const EdgeInsets.only(
-                                left: 8,
-                                right: 8,
-                                bottom: 8,
-                              ),
-                              children:
-                                  completedApps
-                                      .map(
-                                        (app) => AppCard(
-                                          app: app,
-                                          taskStatus: app.taskStatus,
-                                          installedVersion:
-                                              app.packageName.isNotEmpty
-                                                  ? _installedVersions[app
-                                                      .packageName]
-                                                  : null,
-                                          hasPackageName:
-                                              app.packageName.isNotEmpty,
-                                          appStatus: AppCardStatus.completed,
-                                          storeExpanded: _storeExpandedIds
-                                              .contains(app.id),
-                                          onToggleStore:
-                                              () =>
-                                                  _toggleStoreExpanded(app.id),
-                                          onStoreChanged: _refresh,
-                                          onToggleCompleted:
-                                              () => _toggleAppCompleted(app.id),
-                                          onTogglePostponed:
-                                              () => _toggleAppPostponed(app.id),
-                                          onIconTap:
-                                              () => context
-                                                  .read<AppState>()
-                                                  .requestIssuesForApp(app.id),
-                                          onAttentionTap:
-                                              () => context
-                                                  .read<AppState>()
-                                                  .requestIssuesForApp(
-                                                    app.id,
-                                                    statusFilter: 'failed',
-                                                  ),
-                                        ),
-                                      )
-                                      .toList(),
                             ),
-                          ),
-                      ],
+                          if (completedApps.isNotEmpty && _completedExpanded)
+                            for (final app in completedApps)
+                              () => Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                child: card(app, AppCardStatus.completed),
+                              ),
+                        ];
+                        return ListView.builder(
+                          // Extra bottom padding clears the stacked FABs
+                          // (lightbulb + plus = ~56+16+56) plus a small
+                          // breathing margin so the last app card never
+                          // sits behind them.
+                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 160),
+                          itemCount: items.length,
+                          itemBuilder: (_, i) => items[i](),
+                        );
+                      },
                     ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Header of the Postponed / Completed folder. The folder's app cards are
+/// separate lazy list items below it, not children of one big tile.
+class _FolderHeader extends StatelessWidget {
+  final bool expanded;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final ValueChanged<bool> onChanged;
+
+  const _FolderHeader({
+    required this.expanded,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(top: 4, bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: Icon(
+          expanded ? Icons.folder_open : Icons.folder,
+          color: color,
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+        ),
+        trailing: AnimatedRotation(
+          turns: expanded ? 0.5 : 0,
+          duration: const Duration(milliseconds: 200),
+          child: const Icon(Icons.expand_more),
+        ),
+        onTap: () => onChanged(!expanded),
       ),
     );
   }
