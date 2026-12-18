@@ -4,7 +4,7 @@ class ReportModel {
   final int? appId;
   final String appName;
   final String package;
-  final String category; // bug | suggestion | other
+  final String category; // bug | suggestion | other | game_request
   final String message;
   final String appVersion;
   final String platform;
@@ -70,6 +70,24 @@ class ReportModel {
   String get contactEmail =>
       _contactEmail.isNotEmpty ? _contactEmail : _metaStr('contact_email');
 
+  /// A "which game should we add?" vote from a game-collection app (2026-12-18).
+  bool get isGameRequest => category == 'game_request';
+
+  Map<String, dynamic> get _gameRequest {
+    final v = meta['game_request'];
+    return v is Map ? Map<String, dynamic>.from(v) : const {};
+  }
+
+  /// The picked game ids, e.g. ['mahjong', 'gin_rummy'].
+  List<String> get requestedGames {
+    final v = _gameRequest['picks'];
+    if (v is! List) return const [];
+    return v.map((e) => '$e'.trim()).where((e) => e.isNotEmpty).toList();
+  }
+
+  /// What the player typed under "Something else", or ''.
+  String get requestNote => '${_gameRequest['text'] ?? ''}'.trim();
+
   static String _cap(String s) =>
       s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 
@@ -96,4 +114,53 @@ class ReportModel {
         meta: (j['meta'] is Map) ? Map<String, dynamic>.from(j['meta'] as Map) : const {},
         contactEmail: (j['contact_email'] ?? '').toString(),
       );
+}
+
+/// One app's game requests: votes per picked game (most first) and the notes.
+class GameRequestTally {
+  final String app;
+  final int senders;
+  final List<MapEntry<String, int>> votes;
+  final List<String> notes; // newest first
+  const GameRequestTally(this.app, this.senders, this.votes, this.notes);
+}
+
+/// "gin_rummy" -> "Gin Rummy".
+String gameIdLabel(String id) => id
+    .split(RegExp(r'[_\s]+'))
+    .where((w) => w.isNotEmpty)
+    .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+    .join(' ');
+
+/// Groups the game requests by app, the app with the most requests first.
+List<GameRequestTally> tallyGameRequests(List<ReportModel> reports) {
+  final byApp = <String, List<ReportModel>>{};
+  for (final r in reports.where((r) => r.isGameRequest)) {
+    byApp.putIfAbsent(r.appLabel, () => []).add(r);
+  }
+  final out = <GameRequestTally>[];
+  byApp.forEach((app, rs) {
+    final counts = <String, int>{};
+    for (final r in rs) {
+      for (final g in r.requestedGames.toSet()) {
+        counts[g] = (counts[g] ?? 0) + 1;
+      }
+    }
+    final votes = counts.entries.toList()
+      ..sort((a, b) =>
+          b.value != a.value ? b.value.compareTo(a.value) : a.key.compareTo(b.key));
+    final newest = [...rs]
+      ..sort((a, b) => (int.tryParse(b.receivedAt) ?? 0)
+          .compareTo(int.tryParse(a.receivedAt) ?? 0));
+    final notes = newest
+        .map((r) => r.requestNote.isNotEmpty
+            ? r.requestNote
+            : (r.requestedGames.isEmpty ? r.message.trim() : ''))
+        .where((n) => n.isNotEmpty)
+        .toList();
+    out.add(GameRequestTally(app, rs.length, votes, notes));
+  });
+  out.sort((a, b) =>
+      b.senders != a.senders ? b.senders.compareTo(a.senders) : a.app.compareTo(b.app));
+  return out;
 }

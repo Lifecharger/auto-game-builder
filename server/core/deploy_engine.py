@@ -33,6 +33,10 @@ VALID_TRACKS = ["internal", "alpha", "beta", "production"]
 # Wall-clock ceilings for the engines that build via a polled log file.
 GODOT_MAX_BUILD_SECONDS = 900     # 15 min
 UNITY_MAX_BUILD_SECONDS = 2700    # 45 min — IL2CPP Android builds are slow
+# 12-16: a Flutter build hung silently for 5.7 h (Android Studio's  stuck before it started) and
+# blocked the whole queue: the 600 s wait only began once the build's output closed. Normal builds: p90 2 min, max 9.
+FLUTTER_MAX_BUILD_SECONDS = 2700  # 45 min in all
+FLUTTER_SILENT_SECONDS = 900      # 15 min without a line of output
 
 # Lines of the git-push agent's output kept as the event's `error` on failure.
 GIT_PUSH_ERROR_TAIL_LINES = 15
@@ -1323,8 +1327,27 @@ class DeployEngine:
                     cwd=flutter_cwd,
                 )
                 self._active_processes[app.id] = process
+                watch = {"last": time.time(), "hung": False, "done": False}
+
+                def _watchdog():
+                    while not watch["done"]:
+                        now = time.time()
+                        silent = now - watch["last"] > FLUTTER_SILENT_SECONDS
+                        if silent or now - start > FLUTTER_MAX_BUILD_SECONDS:
+                            watch["hung"] = True
+                            why = (f"no output for {FLUTTER_SILENT_SECONDS // 60} min" if silent
+                                   else f"over {FLUTTER_MAX_BUILD_SECONDS // 60} min")
+                            logger.warning("build %s hung (%s): killing", app.name, why)
+                            self._update_status(app.id, phase="hang_detected",
+                                                message=f"Build hung ({why}) — killing...")
+                            self._kill_build_tree(process)
+                            return
+                        time.sleep(10)
+
+                threading.Thread(target=_watchdog, daemon=True, name=f"build-watchdog-{app.id}").start()
 
                 for line in process.stdout:
+                    watch["last"] = time.time()
                     if self._shutting_down or self._is_cancelled(app.id):
                         process.terminate()
                         try:
@@ -1340,6 +1363,9 @@ class DeployEngine:
                 except subprocess.TimeoutExpired:
                     hung = True
                     self._kill_build_tree(process)
+                watch["done"] = True
+                if watch["hung"]:
+                    hung = True
 
             duration = int(time.time() - start)
             # Godot/Unity: success = output file exists. The exit code is

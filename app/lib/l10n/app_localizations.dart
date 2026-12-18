@@ -756,6 +756,36 @@ abstract class AppLocalizations {
   /// **'Other'**
   String get categoryOther;
 
+  /// No description provided for @categoryGameRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Game request'**
+  String get categoryGameRequest;
+
+  /// No description provided for @filterGameRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Games'**
+  String get filterGameRequests;
+
+  /// No description provided for @gameRequestsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No game requests yet'**
+  String get gameRequestsEmpty;
+
+  /// No description provided for @gameRequestsSenders.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 request} other{{count} requests}}'**
+  String gameRequestsSenders(int count);
+
+  /// No description provided for @gameRequestsNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'What players wrote'**
+  String get gameRequestsNotes;
+
   /// No description provided for @categoryPerformance.
   ///
   /// In en, this message translates to:

@@ -379,6 +379,28 @@ class AppLocalizationsTr extends AppLocalizations {
   String get categoryOther => 'Diğer';
 
   @override
+  String get categoryGameRequest => 'Oyun isteği';
+
+  @override
+  String get filterGameRequests => 'Oyunlar';
+
+  @override
+  String get gameRequestsEmpty => 'Henüz oyun isteği yok';
+
+  @override
+  String gameRequestsSenders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count istek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gameRequestsNotes => 'Oyuncuların yazdıkları';
+
+  @override
   String get categoryPerformance => 'Performans';
 
   @override

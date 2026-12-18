@@ -27,7 +27,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   static const _myTabIndex = 2;
 
-  String _filter = 'open'; // open | closed | all
+  String _filter = 'open'; // open | closed | all | games
   bool _loading = true;
   String? _error;
   List<ReportModel> _reports = const [];
@@ -57,7 +57,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _error = null;
       });
     final result = await ApiService.getReports(
-      status: _filter == 'all' ? null : _filter,
+      status: (_filter == 'all' || _filter == 'games') ? null : _filter,
     );
     if (!mounted) return;
     if (result.ok) {
@@ -154,6 +154,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ButtonSegment(value: 'open', label: Text(l10n.filterOpen)),
                 ButtonSegment(value: 'closed', label: Text(l10n.filterClosed)),
                 ButtonSegment(value: 'all', label: Text(l10n.filterAll)),
+                ButtonSegment(value: 'games', label: Text(l10n.filterGameRequests)),
               ],
               selected: {_filter},
               onSelectionChanged: (s) {
@@ -179,6 +180,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (_error != null) {
       return _centered(Icons.error_outline, _error!, action: () => _load());
     }
+    if (_filter == 'games') return _gameRequestsBody();
     if (_reports.isEmpty) {
       return _centered(
         Icons.inbox_outlined,
@@ -201,6 +203,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
+  /// "Games" view: what players asked to be added, per app, most-wanted first.
+  Widget _gameRequestsBody() {
+    final tallies = tallyGameRequests(_reports);
+    if (tallies.isEmpty) {
+      return _centered(Icons.casino_outlined, l10n.gameRequestsEmpty);
+    }
+    return RefreshIndicator(
+      onRefresh: () => _load(),
+      child: ListView.builder(
+        padding: const EdgeInsets.all(12),
+        itemCount: tallies.length,
+        itemBuilder: (_, i) => _GameRequestCard(tally: tallies[i]),
+      ),
+    );
+  }
+
   Widget _centered(IconData icon, String text, {VoidCallback? action}) {
     return Center(
       child: Column(
@@ -214,6 +232,83 @@ class _ReportsScreenState extends State<ReportsScreen> {
             TextButton(onPressed: action, child: Text(l10n.retry)),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// One app's game requests: a bar per requested game, then what players wrote.
+class _GameRequestCard extends StatelessWidget {
+  final GameRequestTally tally;
+  const _GameRequestCard({required this.tally});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final top = tally.votes.isEmpty ? 1 : tally.votes.first.value;
+    return Card(
+      color: AppColors.bgCard,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.casino_outlined, size: 18, color: AppColors.success),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(tally.app,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis),
+                ),
+                Text(l10n.gameRequestsSenders(tally.senders),
+                    style: const TextStyle(color: Colors.grey, fontSize: 12)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            for (final v in tally.votes)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 120,
+                      child: Text(gameIdLabel(v.key), overflow: TextOverflow.ellipsis),
+                    ),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: v.value / top,
+                          minHeight: 8,
+                          color: AppColors.success,
+                          backgroundColor: Colors.white10,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 36,
+                      child: Text('${v.value}', textAlign: TextAlign.right),
+                    ),
+                  ],
+                ),
+              ),
+            if (tally.notes.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(l10n.gameRequestsNotes,
+                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
+              const SizedBox(height: 4),
+              for (final n in tally.notes.take(8))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text('“$n”',
+                      style: const TextStyle(fontStyle: FontStyle.italic)),
+                ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -265,6 +360,12 @@ class _ReportCard extends StatelessWidget {
           icon: Icons.lightbulb_outline,
           color: AppColors.warning,
           label: l10n.categorySuggestion,
+        );
+      case 'game_request':
+        return (
+          icon: Icons.casino_outlined,
+          color: AppColors.success,
+          label: l10n.categoryGameRequest,
         );
       default:
         return (

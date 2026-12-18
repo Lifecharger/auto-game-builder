@@ -1062,6 +1062,28 @@ def collect(c: dict, w: Win) -> dict:
     return src
 
 
+def ranking_lines(c: dict) -> list[str]:
+    """Live games ranked by the analytics worker (/report/ranking, owner 2026-12-17): mostly store visitors who install
+    and new players who come back after 1 / 7 days, then ads shown (impressions weigh more than ad money, which swings
+    by country), then money. Production monetized apps only; "rank": false in the config leaves one out."""
+    apps = [a for a in c["apps"] if a["group"] == "monetized" and a.get("track") == "production" and a.get("rank", True)]
+    names = {a["package"]: a["name"] for a in apps}
+    if not names:
+        return []
+    try:
+        r = Analytics().get("ranking", apps=",".join(names))
+    except Exception as e:
+        note("Game ranking not read: " + _short_err(e))
+        return []
+    pct = lambda v: "-" if v is None else "%.1f%%" % (100 * v)
+    L = ["Best games (store installs + coming back first, then ads shown, then money):"]
+    for i, x in enumerate(r.get("rows", []), 1):
+        L.append("%d. %s %d  (store %s, back %s / %s, ads %s, %s)%s" % (
+            i, names.get(x["app"], x["app"]), x["score"], pct(x.get("ctr")), pct(x.get("d1")), pct(x.get("d7")),
+            num(x.get("impressions")), tl(x.get("money_try")), ", few players" if x.get("few") else ""))
+    return L
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--end", help="last day of the week (inclusive), default yesterday")
@@ -1087,6 +1109,9 @@ def main() -> int:
         html_path = out_dir / ("%s.html" % w.end)
         md_path = out_dir / ("%s.md" % w.end)
         summary = summary_text(c, w, rows, exp, html_path)
+        rank = ranking_lines(c)
+        if rank:
+            summary = summary + "\n\n" + "\n".join(rank)
         generated = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
         html_path.write_text(render_html(c, w, rows, exp, src, generated), encoding="utf-8")
         md_path.write_text(render_md(c, w, rows, exp, summary), encoding="utf-8")

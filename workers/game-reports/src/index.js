@@ -12,7 +12,7 @@
  *   POST   /report                     -> submit a report     (public, package-gated)
  *          multipart/form-data:
  *            package      (com.lifecharger.*)   required
- *            category     (bug|suggestion|other) required
+ *            category     (bug|suggestion|other|game_request) required
  *            message      (text)                required
  *            app_version, platform, install_id  optional
  *            shot0, shot1, shot2  (image files)  optional, <= 3
@@ -37,7 +37,7 @@ const MAX_SHOTS = 3;
 const MAX_MESSAGE_LEN = 4000;
 const MAX_STRING_LEN = 128;
 const MAX_META_BYTES = 4096;
-const CATEGORIES = new Set(["bug", "suggestion", "other"]);
+const CATEGORIES = new Set(["bug", "suggestion", "other", "game_request"]); // game_request (2026-12-18): "which game should we add?" from the game-collection apps; picks in meta.game_request
 const SHOT_TYPES = {
   "image/jpeg": "jpg",
   "image/png": "png",

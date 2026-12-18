@@ -385,6 +385,29 @@ class AppLocalizationsEs extends AppLocalizations {
   String get categoryOther => 'Otro';
 
   @override
+  String get categoryGameRequest => 'Petición de juego';
+
+  @override
+  String get filterGameRequests => 'Juegos';
+
+  @override
+  String get gameRequestsEmpty => 'Aún no hay peticiones de juegos';
+
+  @override
+  String gameRequestsSenders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count peticiones',
+      one: '1 petición',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gameRequestsNotes => 'Lo que escribieron los jugadores';
+
+  @override
   String get categoryPerformance => 'Rendimiento';
 
   @override

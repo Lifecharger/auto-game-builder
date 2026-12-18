@@ -21,9 +21,10 @@
     },
     {
       "package": "com.lifecharger.hotslider",
-      "name": "Hot Slider",
+      "name": "Hot Slider (moving into Hot Jigsaw)",
       "group": "monetized",
-      "track": "production"
+      "track": "production",
+      "rank": false
     },
     {
       "package": "com.lifecharger.projigsaw",
@@ -39,25 +40,25 @@
     },
     {
       "package": "com.lifecharger.arcadesnake",
-      "name": "Arcade Snake",
+      "name": "Pocket Glow (was Arcade Snake)",
       "group": "monetized",
-      "track": "production"
+      "track": "internal"
     },
     {
       "package": "com.lifecharger.deathpin",
-      "name": "Deathpin",
+      "name": "Deathpin (slot free)",
       "group": "monetized",
-      "track": "production"
+      "track": "internal"
     },
     {
       "package": "com.lifecharger.beestriker",
-      "name": "Bee Striker",
+      "name": "Botpocalypse (was Bee Striker)",
       "group": "monetized",
-      "track": "production"
+      "track": "unpublished"
     },
     {
       "package": "com.lifecharger.animestreamer",
-      "name": "ADSC",
+      "name": "Anime Dance Streamer",
       "group": "monetized",
       "track": "production"
     },
@@ -87,9 +88,9 @@
     },
     {
       "package": "com.lifecharger.animashift",
-      "name": "Animashift",
+      "name": "Animashift (unpublished, empty slot)",
       "group": "monetized",
-      "track": "production"
+      "track": "unpublished"
     },
     {
       "package": "com.lifecharger.locationalarm",
@@ -99,9 +100,9 @@
     },
     {
       "package": "com.lifecharger.acepong",
-      "name": "Ace Pong",
-      "group": "utility",
-      "track": "production"
+      "name": "Washi (was Ace Pong)",
+      "group": "monetized",
+      "track": "internal"
     },
     {
       "package": "com.lifecharger.appmanager",
@@ -113,19 +114,19 @@
       "package": "com.lifecharger.hotclash",
       "name": "Hot Sand",
       "group": "monetized",
-      "track": "alpha"
+      "track": "production"
     },
     {
       "package": "com.lifecharger.hotcollector",
       "name": "Cosmic Grow",
       "group": "monetized",
-      "track": "alpha"
+      "track": "production"
     },
     {
       "package": "com.lifecharger.newcitynewrise",
-      "name": "Settler Sums",
+      "name": "Veranda (was Settler Sums)",
       "group": "monetized",
-      "track": "alpha"
+      "track": "internal"
     },
     {
       "package": "com.lifecharger.paperharbor",
@@ -136,6 +137,18 @@
     {
       "package": "com.lifecharger.modelpainter",
       "name": "Model Painter",
+      "group": "monetized",
+      "track": "alpha"
+    },
+    {
+      "package": "com.lifecharger.hotcolor",
+      "name": "Hot Color",
+      "group": "monetized",
+      "track": "alpha"
+    },
+    {
+      "package": "com.lifecharger.procolor",
+      "name": "Pro Color",
       "group": "monetized",
       "track": "alpha"
     }
