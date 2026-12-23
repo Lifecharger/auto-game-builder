@@ -17,7 +17,6 @@ class AuthService {
   StreamSubscription<GoogleSignInAccount?>? _userChangedSub;
   GoogleSignInAccount? _currentUser;
 
-  GoogleSignInAccount? get currentUser => _currentUser;
   bool get isSignedIn => _currentUser != null;
   String? get userName => _currentUser?.displayName;
   String? get userEmail => _currentUser?.email;

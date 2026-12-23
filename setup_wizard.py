@@ -3,7 +3,6 @@
 import json
 import os
 import platform
-import shutil
 import subprocess
 import sys
 import time
@@ -525,7 +524,7 @@ def run_wizard():
 
     projects_root = _ask("Projects root directory", "~/Projects")
     keys_dir = _ask("Keys directory (for signing keystores)", "")
-    tools_dir = _ask("Tools directory (Python scripts for asset generation)", "")
+    tools_dir = _ask("Tools directory (helper scripts; leave empty to use this repo's tools/)", "")
 
     print()
     print("  \033[36mDeveloper identity\033[0m — used for Android package names (com.yourname.appname)")

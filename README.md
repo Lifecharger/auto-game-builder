@@ -69,7 +69,7 @@ One-tap Studio Actions — each button creates an enriched task in your project'
 **Task creation**:
 - **Brainstorm** — AI-generated game concepts with full GDD scaffolding (Dashboard → Brainstorm FAB)
 - **Generate Ideas** — session-focused idea generation weighted by visual / gameplay / code / polish (Issues screen top bar)
-- **Document Enhancement** — AI-powered improvement of `gdd.md` and `CLAUDE.md` files (App Detail screen)
+- **Document Enhancement** — AI-powered improvement of `gdd.md`, `CLAUDE.md`, `AGENTS.md` and `design/art-bible.md` (App Detail screen)
 
 **Built-in knowledge base** at `server/config/studio/*.md` — 15 condensed specialist files covering brainstorming, GDD templates, gameplay/UX, code quality, visual audit, polish, consistency scanning, tech debt, asset audit, content audit, scope, performance, art bible, asset specs. Each is ~40-60 lines, autonomous-first, and loads into task prompts automatically based on the action.
 
@@ -104,9 +104,9 @@ Every app card shows where each build is, on both stores:
 - Create issues (bug, ANR, crash, improvement, feature, idea) with priority levels
 - Queue issues for AI auto-fix with engine-specific prompt templates
 - Session tracking with 20-minute timeout, internet-aware scheduling
-- ANR report parsing from Google Play Console crash data
 
 ### Task Automation
+- Every run starts by reading the project's own documents in full (`CLAUDE.md` or `AGENTS.md`, `gdd.md`, `design/art-bible.md`), with every agent
 - Continuous automation loops with configurable intervals
 - One-shot and per-task execution scripts
 - Background process management with auto-restart on failure
@@ -142,12 +142,12 @@ Extend AI agent capabilities with Model Context Protocol servers:
 - **Cloudflare Tunnel** with auto-registration to KV
 - Access your server from anywhere — the URL never changes even when the tunnel restarts
 
-### AI Chat
-- Conversational AI endpoint with context-aware specialist routing
+### AI Chat (API)
+- `POST /api/chat`: conversational AI endpoint with context-aware specialist routing
 - Automatically loads relevant knowledge (brainstorm, code quality, visual audit, polish, gameplay) based on the question
 
-### Asset Tools (optional)
-Helper scripts in `tools/` for making game assets — AI agents can call them while they work on a task:
+### Helper Scripts (optional)
+Stand-alone scripts in `tools/`. The server and the app do not need them; an AI agent can call them while it works on a task:
 - **`tools/pixellab/`** — pixel art: characters, tilesets, UI elements, backgrounds
 - **`tools/meshy/`**, **`tools/tripo/`** — 3D models from text or images, with rigging and animation
 - **`tools/blender/`** — mesh splitting and Mixamo animation import
@@ -182,7 +182,7 @@ Phone ──X-API-Key──> Worker ──verify HMAC──> Tunnel ──valida
 
 ### What's Protected
 
-- All `/api/*` endpoints require a valid API key (except `/api/health`)
+- All `/api/*` endpoints require a valid API key (except `/api/health` and pairing, which needs a one-time code)
 - The Worker rejects requests without a valid key before they ever reach your PC
 - Tunnel URLs in KV are cryptographically signed — even with Cloudflare account access, an attacker cannot redirect traffic without the HMAC secret
 
@@ -197,7 +197,7 @@ auto-game-builder/
     database/            SQLite with WAL mode (thread-safe, auto-migrating)
   app/                 Flutter companion app (Android, iPhone, Windows)
   worker/              Cloudflare Worker proxy (JS)
-  tools/               Asset generation + store toolkit, organized by vendor:
+  tools/               Optional helper scripts, organized by vendor:
     apple/ (App Store Connect capabilities, Game Center, profiles)
     pixellab/ meshy/ tripo/ blender/ media/ ...
 ```
@@ -210,9 +210,7 @@ auto-game-builder/
 | **Godot 4.x** | `project.godot` | AAB, APK, IPA, Dual (AAB + IPA), Windows, Linux, Web | Google Play + App Store | — |
 | **Unity 6** | `ProjectSettings/ProjectVersion.txt` | AAB, APK, Debug APK | Google Play | — (see [Unity Support](#unity-support)) |
 | **Phaser** (Capacitor) | `capacitor.config.ts` | AAB, APK, Debug APK, Web | Google Play | Custom template |
-| **React Native** | `package.json` | Its own build command (`npx react-native build-android`) | — | `npx react-native init` |
-| **Python** | `pyproject.toml` | `python -m build` → `dist/` | — | — |
-| **Custom** | Manual | User-defined command | — | — |
+| **React Native**, **Python**, **Custom** | `package.json`, `pyproject.toml`, manual | — (tasks, documents and AI runs only) | — | — |
 
 IPA and Dual builds need a macOS host with Xcode.
 
@@ -305,6 +303,8 @@ To access your server from your phone over the internet:
 ## API Reference
 
 ### Core Endpoints
+
+The full list with request bodies is in [docs/api.md](docs/api.md).
 
 | Group | Endpoints | Description |
 |-------|-----------|-------------|
@@ -413,7 +413,7 @@ This project is meant to be forked and customized. Change the app name, the them
 
 Some ideas:
 - Add your own AI prompts and automation scripts
-- Swap the color scheme in `app/lib/theme.dart`
+- Swap the color scheme in `app/lib/theme/palette.dart`
 - Add new build targets or deploy pipelines
 - Integrate your own MCP servers for specialized tools
 - Add custom studio knowledge files for your genre
@@ -426,7 +426,7 @@ Games and apps you build with Auto Game Builder are **entirely yours**. You own 
 
 - [x] **Meshy MCP Integration** — 3D model generation via Meshy AI
 - [x] **Phaser Engine Support** — Full build pipeline for Phaser + Capacitor
-- [x] **React Native Support** — Detection, build pipeline, and scaffolding
+- [x] **React Native Support** — Detection, tasks and AI runs
 - [x] **Game Studio System** — AI-powered brainstorming, design review, and code review
 - [x] **AI Chat** — Context-aware conversational interface with specialist routing
 - [x] **Local AI** — Offline AI mode via Aider + Ollama

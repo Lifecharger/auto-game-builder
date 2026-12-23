@@ -44,23 +44,6 @@ class AppColors {
     }
   }
 
-  static Color priorityColor(int priority) {
-    switch (priority) {
-      case 1:
-        return error;
-      case 2:
-        return warning;
-      case 3:
-        return Colors.yellow;
-      case 4:
-        return info;
-      case 5:
-        return Colors.grey;
-      default:
-        return Colors.grey;
-    }
-  }
-
   static Color agentColor(String agent) {
     switch (agent.toLowerCase()) {
       case 'claude':

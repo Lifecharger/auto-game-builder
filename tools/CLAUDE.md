@@ -12,13 +12,9 @@ tools/
 ├── tripo/                # Tripo3D — text/image → 3D, rigging, animation (official + studio-scraped APIs)
 ├── chrome/               # Chrome DevTools Protocol launcher + network capture
 ├── blender/              # Blender FBX splitter + Mixamo bulk downloader
-├── extract/              # Per-project asset extractors (extract_all, extract_single, extract_elven_duty)
+├── extract/              # Per-project asset extractors (extract_all, extract_single)
 ├── media/                # Image/video utilities (pad_image, video_to_frames, png_to_pixel_array)
-├── pixel_guy/            # Merged Pixel Guy project (Flutter character viewer + Python pipeline)
-├── comic_translator/     # Merged Comic Translator project (Gemini-powered comic translation)
-├── animation_generator/  # Merged 2D Animation Generator (CustomTkinter UI wrapping grok/tripo/media)
-├── dart/                 # Dart/Flutter test-mode asset generators
-└── character_creator/    # Godot character creator WIP (gitignored)
+└── comic_translator/     # Merged Comic Translator project (Gemini-powered comic translation)
 ```
 
 ## When to use what

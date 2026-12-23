@@ -1,7 +1,6 @@
 """Machine-specific paths for the event queue scripts.
 
-The repo is public -> no absolute path is written into code. Same pattern as tools/character/common.py
-and tools/comfyui/kid_cbn.py: environment variable first, then the dotted key in
+The repo is public -> no absolute path is written into code. Same pattern as tools/comfyui/kid_cbn.py: environment variable first, then the dotted key in
 `server/config/settings.json` (git-ignored, per machine), then a portable default.
 
 Keys:

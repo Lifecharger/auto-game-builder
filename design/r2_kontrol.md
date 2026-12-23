@@ -1,7 +1,6 @@
 # Kovalar - R2 kova denetimi (#381)
 
-AGB'nin akislari (jigsaw, CBN, kart, karakter) YEREL klasorleri gorur. Push'tan sonra kovada ne
-oldugunu goremiyorduk: bir strike geldiginde nesneyi silmek icin wrangler'a, bir baslik yanlis
+Dosyalar kovaya baska araclarla yuklenir; kovada ne oldugunu AGB'den goremiyorduk: bir strike geldiginde nesneyi silmek icin wrangler'a, bir baslik yanlis
 konduysa elle kopyalamaya, "yerelde var ama kovada yok mu?" sorusuna hicbir cevaba sahip degildik.
 Kovalar kipi bu bosugu kapatir.
 
@@ -41,7 +40,7 @@ sunucu onu dosya yolundan yukler, kopyasini cikarmaz.
 | GET | `/api/r2/diff?rating=&collection=` | Yerel "Push edilmis" klasoru <-> kova |
 | GET | `/api/r2/twin-diff?bucket=` | YENI kova <-> ESKI ikizi |
 | GET | `/api/r2/audit?limit=` | Denetim defterinin sonu |
-| GET | `/api/r2/ops`, `/api/r2/op/{id}` | Arka plan islemleri (akis op'lariyla ayni govde) |
+| GET | `/api/r2/ops`, `/api/r2/op/{id}` | Arka plan islemleri (`background_ops`) |
 | POST | `/api/r2/op/{id}/cancel` | Islemi iptal et |
 
 Kimlik dogrulama diger uclarla aynidir (`X-API-Key`).
@@ -100,7 +99,7 @@ belli olur.
 
 ## 6. Farklar
 
-* `diff?rating=hot|kid[&collection=]` - jigsaw akisinin yerel "Push edilmis" klasoru ile kovayi
+* `diff?rating=hot|kid[&collection=]` - yerel "Push edilmis" klasoru ile kovayi
   karsilastirir. Yerel duzen `<koleksiyon>/<n>.jpg` kova anahtari `collections/<koleksiyon>/images/<n>.jpg`
   olur (`.mp4` -> `videos/`, `.webp` -> `videos_webp/`, `.mp3` -> `music/`). `.json` yan dosyasi
   yerel kayittir, karsilastirmaya girmez. Gri thumb agaci (`collections/<k>/thumbs/`) kovada
@@ -108,21 +107,9 @@ belli olur.
   arasinda gercek bir eksik gozden kacar.
 * `twin-diff?bucket=` - yukaridaki esleme uzerinden yeni kova ile eski ikizi.
 
-## 7. r2manager'dan tasinan son parcalar
+## 7. Neyi yapmaz
 
-`tools/r2manager` masaustu araci calisir durumda kalir ama artik AGB'nin gerisindedir. Bu is
-sirasinda kalan dort ozellik de sunucuya tasindi (`server/core/jigsaw_flow.py`):
-
-| r2manager | AGB |
-|---|---|
-| `match_videos` / `_do_match` | `match_videos(rating)` + `POST /api/jigsaw/flow/match`. Bayti bayta ayni gorselleri siler, her gorselin ve her videonun ILK karesinden 64x64 gri onizleme cikarir, MSE < 2000 ciftlerini hataya gore siralar, once her gorsele bir birincil video verir (videosuz gorsel, videosu olan gorselin fazlasina video kaptirmaz), artanlari `-extraN` yapar, eslesmeyenleri `orphan_N.mp4` adlandirir. cv2 yerine PIL + ffmpeg. |
-| `reject_selected` | `remove()` artik TAM demeti siler (`-extraN` videolar ve yan dosyalari dahil); `bundle()` + `GET /api/jigsaw/flow/bundle` onay penceresine listeyi verir. |
-| `accept_keep_names` | `accept(..., keep_names=True)` + `POST /api/jigsaw/flow/accept {"keep_names": true}`. Numarayi baska bir varlik tutuyorsa varlik ATLANIR, uzerine yazilmaz. |
-| `encode_missing_webps` | `webp_missing()` artik staging KOKUNU dolasir (1000 satirlik liste sayfasina bagli degil), gorseli kalmamis videoyu da bulur, `-extra` videolari atlar; `GET /api/jigsaw/flow/webp` sayiyi onceden verir. |
-
-## 8. Neyi yapmaz
-
-* Dosya YUKLEMEZ. Kovaya yazmak akislarin isidir (`/flow/push`, kart hatti, `upload_relationships.py`).
+* Dosya YUKLEMEZ. Kovaya yazmak yukleme araclarinin isidir.
 * Kova olusturmaz / silmez, custom domain ya da worker yonetmez - bunlar Cloudflare panelinin isi.
 * Kayit defterinde olmayan kovayi gostermez. Yeni bir kova acildiginda `r2_buckets.json`'a bir satir
   eklenir (ad, alan adi, rol, ne tuttugu, varsa ikizi) ve `R2_MAP.md` §1 ile birlikte guncellenir.

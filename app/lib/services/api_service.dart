@@ -7,7 +7,6 @@ import 'package:path_provider/path_provider.dart';
 import '../config.dart';
 import '../l10n/app_localizations.dart';
 import '../models/app_model.dart';
-import '../models/issue_model.dart';
 import '../models/build_model.dart';
 import '../models/automation_model.dart';
 import 'app_l10n.dart';
@@ -476,19 +475,6 @@ class ApiService {
     }
   }
 
-  // Dashboard
-  static Future<ApiResult<Map<String, dynamic>>> getDashboard() async {
-    try {
-      final response = await _getWithRetry(Uri.parse('$_base/api/dashboard'));
-      if (response.statusCode == 200) {
-        return ApiResult.success(jsonDecode(response.body));
-      }
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
   // Apps
   static Future<ApiResult<List<AppModel>>> getApps() async {
     try {
@@ -532,24 +518,6 @@ class ApiService {
     }
   }
 
-  // Issues
-  static Future<ApiResult<List<IssueModel>>> getIssues({int? appId, String? status}) async {
-    try {
-      final params = <String, String>{};
-      if (appId != null) params['app_id'] = appId.toString();
-      if (status != null && status != 'all') params['status'] = status;
-      final uri = Uri.parse('$_base/api/issues').replace(queryParameters: params.isNotEmpty ? params : null);
-      final response = await _getWithRetry(uri);
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        return ApiResult.success(data.map((json) => IssueModel.fromJson(json)).toList());
-      }
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
   static Future<ApiResult<bool>> createIssue(Map<String, dynamic> issue) async {
     try {
       final response = await http
@@ -560,35 +528,6 @@ class ApiService {
           )
           .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200 || response.statusCode == 201) return const ApiResult.success(true);
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  static Future<ApiResult<bool>> updateIssue(
-      int id, Map<String, dynamic> updates) async {
-    try {
-      final response = await http
-          .patch(
-            Uri.parse('$_base/api/issues/$id'),
-            headers: _headers,
-            body: jsonEncode(updates),
-          )
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) return const ApiResult.success(true);
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  static Future<ApiResult<bool>> deleteIssue(int id) async {
-    try {
-      final response = await http
-          .delete(Uri.parse('$_base/api/issues/$id'), headers: _headers)
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200 || response.statusCode == 204) return const ApiResult.success(true);
       return ApiResult.failure(_httpError(response.statusCode));
     } catch (e) {
       return ApiResult.failure(_friendlyError(e));
@@ -606,95 +545,6 @@ class ApiService {
         final List<dynamic> data = jsonDecode(response.body);
         return ApiResult.success(data.map((json) => BuildModel.fromJson(json)).toList());
       }
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  // Sessions
-  static Future<ApiResult<List<dynamic>>> getSessions() async {
-    try {
-      final response = await _getWithRetry(Uri.parse('$_base/api/sessions'));
-      if (response.statusCode == 200) {
-        return ApiResult.success(jsonDecode(response.body));
-      }
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  // Deathpin
-  static Future<ApiResult<Map<String, dynamic>>> getDeathpinStatus() async {
-    try {
-      final response = await _getWithRetry(Uri.parse('$_base/api/deathpin/status'));
-      if (response.statusCode == 200) {
-        return ApiResult.success(jsonDecode(response.body));
-      }
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  static Future<ApiResult<List<dynamic>>> getDeathpinTasks() async {
-    try {
-      final response = await _getWithRetry(Uri.parse('$_base/api/deathpin/tasks'));
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
-        if (decoded is List) return ApiResult.success(decoded);
-        return const ApiResult.success([]);
-      }
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  static Future<ApiResult<List<dynamic>>> getDeathpinLog() async {
-    try {
-      final response = await _getWithRetry(Uri.parse('$_base/api/deathpin/log'));
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
-        if (decoded is Map) return ApiResult.success((decoded['lines'] as List?) ?? []);
-        if (decoded is List) return ApiResult.success(decoded);
-        return const ApiResult.success([]);
-      }
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  /// Directives previously sent via [sendDeathpinDirective], oldest first.
-  static Future<ApiResult<List<dynamic>>> getDeathpinDirectives() async {
-    try {
-      final response = await _getWithRetry(Uri.parse('$_base/api/deathpin/directives'));
-      if (response.statusCode == 200) {
-        return ApiResult.success(jsonDecode(response.body) as List<dynamic>);
-      }
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  static Future<ApiResult<bool>> sendDeathpinDirective(
-      String directive, String priority) async {
-    try {
-      final response = await http
-          .post(
-            Uri.parse('$_base/api/deathpin/directive'),
-            headers: _headers,
-            body: jsonEncode({
-              'message': directive,
-              'priority': priority,
-              'target_app': '',
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200 || response.statusCode == 201) return const ApiResult.success(true);
       return ApiResult.failure(_httpError(response.statusCode));
     } catch (e) {
       return ApiResult.failure(_friendlyError(e));
@@ -768,18 +618,6 @@ class ApiService {
       return ApiResult.failure(_httpError(response.statusCode, action: 'automation_update'));
     } catch (e) {
       return ApiResult.failure(_friendlyError(e, action: 'automation_update'));
-    }
-  }
-
-  static Future<ApiResult<bool>> autoSetupMcpPresets() async {
-    try {
-      final response = await http
-          .post(Uri.parse('$_base/api/mcp/presets/auto-setup'), headers: _headers)
-          .timeout(const Duration(seconds: 15));
-      if (response.statusCode == 200) return const ApiResult.success(true);
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
     }
   }
 
@@ -959,10 +797,6 @@ class ApiService {
     }
   }
 
-  /// Absolute URL for a task attachment served by the API.
-  static String taskAttachmentUrl(int appId, int taskId, int index) =>
-      '$_base/api/apps/$appId/tasks/$taskId/attachments/$index';
-
   /// Download an attachment into the app cache and return the local path.
   /// The attachment endpoint requires the API key header, so an external
   /// viewer cannot fetch the URL itself — the bytes have to come through here.
@@ -983,18 +817,6 @@ class ApiService {
       await file.parent.create(recursive: true);
       await file.writeAsBytes(response.bodyBytes);
       return ApiResult.success(file.path);
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  static Future<ApiResult<Map<String, dynamic>>> getAppTasksStatus(int appId) async {
-    try {
-      final response = await _getWithRetry(Uri.parse('$_base/api/apps/$appId/tasks/status'));
-      if (response.statusCode == 200) {
-        return ApiResult.success(jsonDecode(response.body));
-      }
-      return ApiResult.failure(_httpError(response.statusCode));
     } catch (e) {
       return ApiResult.failure(_friendlyError(e));
     }
@@ -1185,23 +1007,6 @@ class ApiService {
   static String reportShotUrl(String reportId, int index) =>
       '$_base/api/reports/$reportId/shot/$index';
 
-  // Ideas
-  static Future<ApiResult<List<dynamic>>> getIdeas({int? appId}) async {
-    try {
-      final params = <String, String>{};
-      if (appId != null) params['app_id'] = appId.toString();
-      final uri = Uri.parse('$_base/api/ideas')
-          .replace(queryParameters: params.isNotEmpty ? params : null);
-      final response = await _getWithRetry(uri);
-      if (response.statusCode == 200) {
-        return ApiResult.success(jsonDecode(response.body));
-      }
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
   /// [appId] matters: every project numbers its ideas from 1.
   static Future<ApiResult<bool>> deleteIdea(int ideaId, {required int appId}) async {
     try {
@@ -1223,18 +1028,6 @@ class ApiService {
       final uri = Uri.parse('$_base/api/logs')
           .replace(queryParameters: params);
       final response = await _getWithRetry(uri);
-      if (response.statusCode == 200) {
-        return ApiResult.success(jsonDecode(response.body));
-      }
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  static Future<ApiResult<Map<String, dynamic>>> getAutomationStatus(int appId) async {
-    try {
-      final response = await _getWithRetry(Uri.parse('$_base/api/automations/$appId/status'));
       if (response.statusCode == 200) {
         return ApiResult.success(jsonDecode(response.body));
       }
@@ -1606,51 +1399,6 @@ class ApiService {
     }
   }
 
-  // Agent Chat
-  static Future<ApiResult<Map<String, dynamic>>> askAgent({
-    required String question,
-    int? appId,
-    String agent = 'claude',
-    String? sessionId,
-    List<Map<String, String>>? history,
-    String? appContext,
-    String? model,
-    int? timeoutSeconds,
-  }) async {
-    try {
-      final body = <String, dynamic>{
-        'question': question,
-        'agent': agent,
-      };
-      if (appId != null) body['app_id'] = appId;
-      if (sessionId != null) body['session_id'] = sessionId;
-      if (history != null && history.isNotEmpty) body['history'] = history;
-      if (appContext != null) body['context'] = appContext;
-      if (model != null) body['model'] = model;
-      if (timeoutSeconds != null) body['timeout'] = timeoutSeconds;
-      final response = await http
-          .post(
-            Uri.parse('$_base/api/chat'),
-            headers: _headers,
-            body: jsonEncode(body),
-          )
-          .timeout(Duration(seconds: timeoutSeconds ?? 120));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return _done(
-            'agent_chat',
-            ApiResult.success(<String, dynamic>{
-              'response': data['response']?.toString() ?? '',
-              'session_id': data['session_id']?.toString(),
-            }));
-      }
-      return ApiResult.failure(
-          _httpError(response.statusCode, action: 'agent_chat'));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e, action: 'agent_chat'));
-    }
-  }
-
   // MCP Presets
   static Future<ApiResult<List<dynamic>>> getMcpPresets() async {
     try {
@@ -1658,36 +1406,6 @@ class ApiService {
       if (response.statusCode == 200) {
         return ApiResult.success(jsonDecode(response.body));
       }
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  static Future<ApiResult<bool>> enableMcpPreset(String name, {String? apiKey}) async {
-    try {
-      final body = <String, dynamic>{};
-      if (apiKey != null && apiKey.isNotEmpty) body['api_key'] = apiKey;
-      final response = await http
-          .post(
-            Uri.parse('$_base/api/mcp/presets/$name/enable'),
-            headers: _headers,
-            body: jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) return const ApiResult.success(true);
-      return ApiResult.failure(_httpError(response.statusCode));
-    } catch (e) {
-      return ApiResult.failure(_friendlyError(e));
-    }
-  }
-
-  static Future<ApiResult<bool>> disableMcpPreset(String name) async {
-    try {
-      final response = await http
-          .delete(Uri.parse('$_base/api/mcp/presets/$name'), headers: _headers)
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) return const ApiResult.success(true);
       return ApiResult.failure(_httpError(response.statusCode));
     } catch (e) {
       return ApiResult.failure(_friendlyError(e));
@@ -1748,13 +1466,12 @@ class ApiService {
     }
   }
 
-  /// List available Game Studio knowledge files
-  static Future<ApiResult<List<dynamic>>> getStudioKnowledge() async {
+  /// Directives previously sent via [sendDeathpinDirective], oldest first.
+  static Future<ApiResult<List<dynamic>>> getDeathpinDirectives() async {
     try {
-      final response = await _getWithRetry(Uri.parse('$_base/api/studio/knowledge'));
+      final response = await _getWithRetry(Uri.parse('$_base/api/deathpin/directives'));
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return ApiResult.success(data['files'] ?? []);
+        return ApiResult.success(jsonDecode(response.body) as List<dynamic>);
       }
       return ApiResult.failure(_httpError(response.statusCode));
     } catch (e) {
@@ -1762,4 +1479,24 @@ class ApiService {
     }
   }
 
+  static Future<ApiResult<bool>> sendDeathpinDirective(
+      String directive, String priority) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$_base/api/deathpin/directive'),
+            headers: _headers,
+            body: jsonEncode({
+              'message': directive,
+              'priority': priority,
+              'target_app': '',
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200 || response.statusCode == 201) return const ApiResult.success(true);
+      return ApiResult.failure(_httpError(response.statusCode));
+    } catch (e) {
+      return ApiResult.failure(_friendlyError(e));
+    }
+  }
 }

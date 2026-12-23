@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../config.dart';
 import '../models/app_model.dart';
-import '../models/issue_model.dart';
 import 'api_service.dart';
 import 'app_l10n.dart';
 import 'auth_service.dart';
@@ -14,7 +13,6 @@ import 'user_session.dart';
 
 class AppState extends ChangeNotifier {
   List<AppModel> _apps = [];
-  List<IssueModel> _issues = [];
   bool _loading = false;
   String? _error;
   int _activeTabIndex = 0;
@@ -25,11 +23,9 @@ class AppState extends ChangeNotifier {
   int? _issuesRequestedAppId;
   String? _issuesRequestedStatus;
   Future<void>? _appsInFlight;
-  Future<void>? _issuesInFlight;
   EventService? _eventService;
 
   List<AppModel> get apps => _apps;
-  List<IssueModel> get issues => _issues;
   bool get loading => _loading;
   String? get error => _error;
   int get activeTabIndex => _activeTabIndex;
@@ -213,7 +209,6 @@ class AppState extends ChangeNotifier {
     if (!changed || _disposed) return;
     _eventService?.stop();
     _apps = [];
-    _issues = [];
     _error = null;
     _pendingTaskCount = 0;
     _serverEpoch++;
@@ -282,36 +277,4 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadIssues({String? status}) {
-    if (_issuesInFlight != null) return _issuesInFlight!;
-    _issuesInFlight = _doLoadIssues(status: status).whenComplete(() => _issuesInFlight = null);
-    return _issuesInFlight!;
-  }
-
-  Future<void> _doLoadIssues({String? status}) async {
-    _loading = true;
-    _error = null;
-    notifyListeners();
-
-    final cached = CacheService.instance.getIssues(status: status);
-    if (cached.isNotEmpty) {
-      _issues = cached;
-      _loading = false;
-      notifyListeners();
-    }
-
-    final result = await ApiService.getIssues(status: status);
-    if (result.ok) {
-      _issues = result.data!;
-    } else if (cached.isEmpty) {
-      _error = result.error ?? appL10n.failedToLoadTasks;
-    }
-    _loading = false;
-    notifyListeners();
-  }
-
-  String getAppName(int appId) {
-    final app = _apps.where((a) => a.id == appId).firstOrNull;
-    return app?.name ?? '${appL10n.appFallback} #$appId';
-  }
 }

@@ -34,10 +34,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get agentNone => 'कोई नहीं';
 
   @override
-  String get agentRunsOnServer =>
-      'एजेंट सर्वर पर चलता है और प्रोजेक्ट तक पहुँच रखता है';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return '\"$title\" के लिए $agent शुरू हुआ';
   }
@@ -169,15 +165,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String artBibleTitle(Object app) {
     return 'आर्ट गाइड - $app';
   }
-
-  @override
-  String get askAQuestionHint => 'सवाल पूछें...';
-
-  @override
-  String get askAgent => 'एजेंट से पूछें';
-
-  @override
-  String get askAnythingAboutYourApps => 'अपने ऐप के बारे में कुछ भी पूछें';
 
   @override
   String get assetAudit => 'एसेट जाँच';
@@ -411,15 +398,7 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => 'चैट इतिहास';
-
-  @override
   String get chatLogs => 'रिपोर्ट';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return '$count संदेश • $date';
-  }
 
   @override
   String get checkBugsCrashes => 'बग और क्रैश';
@@ -465,14 +444,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get clearFilters => 'फ़िल्टर हटाएँ';
-
-  @override
-  String get clearMessages => 'संदेश साफ़ करें';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return 'इस चैट के सभी $count संदेश हटाएँ?';
-  }
 
   @override
   String get close => 'बंद करें';
@@ -644,12 +615,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return '$app का ऑटोमेशन हटाएँ?';
   }
-
-  @override
-  String get deleteChat => 'चैट हटाएँ';
-
-  @override
-  String get deleteChatConfirm => 'यह बातचीत हटाएँ?';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1163,9 +1128,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get newAutomation => 'नया ऑटोमेशन';
 
   @override
-  String get newChat => 'नई चैट';
-
-  @override
   String get newItem => 'नया आइटम';
 
   @override
@@ -1207,9 +1169,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get noBuildsYet => 'अभी कोई बिल्ड नहीं';
-
-  @override
-  String get noChatsYet => 'अभी कोई चैट नहीं';
 
   @override
   String get noClaudeMdYet =>
@@ -1334,9 +1293,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get pressBackAgainToExit => 'बाहर जाने के लिए फिर से वापस दबाएँ';
-
-  @override
-  String get previousChat => 'पिछली चैट';
 
   @override
   String get priority => 'प्राथमिकता';
@@ -1582,10 +1538,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get selectApp => 'ऐप चुनें';
 
   @override
-  String get selectAppForContext =>
-      'संदर्भ के लिए ऐप चुनें, या सामान्य सवाल पूछें';
-
-  @override
   String get selectAppToViewItems => 'आइटम देखने के लिए ऐप चुनें';
 
   @override
@@ -1630,9 +1582,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get sessionEndsIn => 'सत्र इतने में खत्म';
-
-  @override
-  String get sessionRefreshed => 'सत्र नया हुआ: हाल का संदर्भ रखा गया';
 
   @override
   String get settings => 'सेटिंग';
@@ -1847,10 +1796,6 @@ class AppLocalizationsHi extends AppLocalizations {
       'पहला ऑटोमेशन बनाने के लिए + पर टैप करें';
 
   @override
-  String get tapPlusToStartConversation =>
-      'बातचीत शुरू करने के लिए + पर टैप करें';
-
-  @override
   String get tapToAddLongPressToEdit =>
       'जोड़ने के लिए टैप करें, बदलने के लिए दबाए रखें';
 
@@ -1901,9 +1846,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get theme => 'थीम';
-
-  @override
-  String get thinking => 'सोच रहा है...';
 
   @override
   String timeDaysAgo(Object days) {

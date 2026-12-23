@@ -46,10 +46,6 @@ def _run(op_id, ticket, project, argv, timeout):
             if (project / "Temp/UnityLockfile").exists():
                 raise RuntimeError("Project already has an open Unity editor")
             Path(argv[-1]).parent.mkdir(parents=True, exist_ok=True)
-            # A server restart loses the previous lane kind, so explicitly ask the
-            # existing Comfy owner to free idle models after acquiring the lane.
-            from core import comfy_gen
-            comfy_gen.free_memory("Unity editor review")
             with _lock:
                 _jobs[op_id]["status"] = "running"
             proc = subprocess.Popen(argv, cwd=str(project), stdin=subprocess.DEVNULL,

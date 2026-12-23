@@ -34,10 +34,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get agentNone => 'Brak';
 
   @override
-  String get agentRunsOnServer =>
-      'Agent działa na serwerze i ma dostęp do projektu';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return 'Uruchomiono $agent dla \"$title\"';
   }
@@ -173,16 +169,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String artBibleTitle(Object app) {
     return 'Biblia graficzna - $app';
   }
-
-  @override
-  String get askAQuestionHint => 'Zadaj pytanie...';
-
-  @override
-  String get askAgent => 'Zapytaj agenta';
-
-  @override
-  String get askAnythingAboutYourApps =>
-      'Zapytaj o cokolwiek o swoich aplikacjach';
 
   @override
   String get assetAudit => 'Przegląd zasobów';
@@ -419,15 +405,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => 'Historia czatów';
-
-  @override
   String get chatLogs => 'Zgłoszenia';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return 'Wiadomości: $count • $date';
-  }
 
   @override
   String get checkBugsCrashes => 'Błędy i awarie';
@@ -473,14 +451,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get clearFilters => 'Wyczyść filtry';
-
-  @override
-  String get clearMessages => 'Wyczyść wiadomości';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return 'Usunąć wszystkie wiadomości z tego czatu ($count)?';
-  }
 
   @override
   String get close => 'Zamknij';
@@ -655,12 +625,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return 'Usunąć automatyzację aplikacji $app?';
   }
-
-  @override
-  String get deleteChat => 'Usuń czat';
-
-  @override
-  String get deleteChatConfirm => 'Usunąć tę rozmowę?';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1183,9 +1147,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get newAutomation => 'Nowa automatyzacja';
 
   @override
-  String get newChat => 'Nowy czat';
-
-  @override
   String get newItem => 'Nowy element';
 
   @override
@@ -1226,9 +1187,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get noBuildsYet => 'Nie ma jeszcze kompilacji';
-
-  @override
-  String get noChatsYet => 'Nie ma jeszcze czatów';
 
   @override
   String get noClaudeMdYet =>
@@ -1355,9 +1313,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get pressBackAgainToExit => 'Naciśnij wstecz jeszcze raz, aby wyjść';
-
-  @override
-  String get previousChat => 'Poprzedni czat';
 
   @override
   String get priority => 'Priorytet';
@@ -1606,10 +1561,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get selectApp => 'Wybierz aplikację';
 
   @override
-  String get selectAppForContext =>
-      'Wybierz aplikację jako kontekst lub pytaj ogólnie';
-
-  @override
   String get selectAppToViewItems => 'Wybierz aplikację, aby zobaczyć elementy';
 
   @override
@@ -1654,9 +1605,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get sessionEndsIn => 'Sesja kończy się za';
-
-  @override
-  String get sessionRefreshed => 'Sesja odświeżona: zachowano ostatni kontekst';
 
   @override
   String get settings => 'Ustawienia';
@@ -1872,9 +1820,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Dotknij +, aby utworzyć pierwszą automatyzację';
 
   @override
-  String get tapPlusToStartConversation => 'Dotknij +, aby rozpocząć rozmowę';
-
-  @override
   String get tapToAddLongPressToEdit =>
       'Dotknij, aby dodać; przytrzymaj, aby edytować';
 
@@ -1926,9 +1871,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get theme => 'Motyw';
-
-  @override
-  String get thinking => 'Myślę...';
 
   @override
   String timeDaysAgo(Object days) {

@@ -95,7 +95,6 @@ class EventService {
       final uri = Uri.parse('$base/api/events').replace(queryParameters: {
         'client_id': clientId,
         'last_seq': '$lastSeq',
-        if (email.isNotEmpty) 'email': email,
       });
 
       final req = http.Request('GET', uri);
@@ -103,6 +102,10 @@ class EventService {
       req.headers['Cache-Control'] = 'no-cache';
       if (AppConfig.apiKey.isNotEmpty) {
         req.headers['X-API-Key'] = AppConfig.apiKey;
+      }
+      // Not in the address: addresses end up in server and proxy logs.
+      if (email.isNotEmpty) {
+        req.headers['X-Client-Email'] = Uri.encodeComponent(email);
       }
 
       final resp = await client

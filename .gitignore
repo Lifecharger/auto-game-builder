@@ -38,7 +38,7 @@ tools/animation_generator/projects/
 *.lnk
 
 # Logs
-server/api/server_crash.log
+server/api/server_crash.log*
 server/logs/
 app/*.log
 app/flutter_*.log

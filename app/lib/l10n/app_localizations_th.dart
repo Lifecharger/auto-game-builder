@@ -34,10 +34,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get agentNone => 'ไม่มี';
 
   @override
-  String get agentRunsOnServer =>
-      'เอเจนต์ทำงานบนเซิร์ฟเวอร์และเข้าถึงโปรเจกต์ได้';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return 'เริ่ม $agent กับ \"$title\" แล้ว';
   }
@@ -169,15 +165,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String artBibleTitle(Object app) {
     return 'คู่มืองานภาพ - $app';
   }
-
-  @override
-  String get askAQuestionHint => 'ถามคำถาม...';
-
-  @override
-  String get askAgent => 'ถามเอเจนต์';
-
-  @override
-  String get askAnythingAboutYourApps => 'ถามอะไรก็ได้เกี่ยวกับแอปของคุณ';
 
   @override
   String get assetAudit => 'ตรวจแอสเซต';
@@ -410,15 +397,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => 'ประวัติแชต';
-
-  @override
   String get chatLogs => 'รายงาน';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return '$count ข้อความ • $date';
-  }
 
   @override
   String get checkBugsCrashes => 'บั๊กและแครช';
@@ -464,14 +443,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get clearFilters => 'ล้างตัวกรอง';
-
-  @override
-  String get clearMessages => 'ล้างข้อความ';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return 'ลบข้อความทั้ง $count ข้อความในแชตนี้ไหม';
-  }
 
   @override
   String get close => 'ปิด';
@@ -643,12 +614,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return 'ลบระบบอัตโนมัติของ $app ไหม';
   }
-
-  @override
-  String get deleteChat => 'ลบแชต';
-
-  @override
-  String get deleteChatConfirm => 'ลบการสนทนานี้ไหม';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1162,9 +1127,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get newAutomation => 'ระบบอัตโนมัติใหม่';
 
   @override
-  String get newChat => 'แชตใหม่';
-
-  @override
   String get newItem => 'รายการใหม่';
 
   @override
@@ -1205,9 +1167,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get noBuildsYet => 'ยังไม่มีบิลด์';
-
-  @override
-  String get noChatsYet => 'ยังไม่มีแชต';
 
   @override
   String get noClaudeMdYet =>
@@ -1332,9 +1291,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get pressBackAgainToExit => 'กดกลับอีกครั้งเพื่อออก';
-
-  @override
-  String get previousChat => 'แชตก่อนหน้า';
 
   @override
   String get priority => 'ความสำคัญ';
@@ -1580,9 +1536,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get selectApp => 'เลือกแอป';
 
   @override
-  String get selectAppForContext => 'เลือกแอปเป็นบริบท หรือถามคำถามทั่วไป';
-
-  @override
   String get selectAppToViewItems => 'เลือกแอปเพื่อดูรายการ';
 
   @override
@@ -1626,9 +1579,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get sessionEndsIn => 'เซสชันจะจบใน';
-
-  @override
-  String get sessionRefreshed => 'เริ่มเซสชันใหม่แล้ว โดยเก็บบริบทล่าสุดไว้';
 
   @override
   String get settings => 'การตั้งค่า';
@@ -1841,9 +1791,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get tapPlusToCreateAutomation => 'แตะ + เพื่อสร้างระบบอัตโนมัติแรก';
 
   @override
-  String get tapPlusToStartConversation => 'แตะ + เพื่อเริ่มสนทนา';
-
-  @override
   String get tapToAddLongPressToEdit => 'แตะเพื่อเพิ่ม กดค้างเพื่อแก้ไข';
 
   @override
@@ -1892,9 +1839,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get theme => 'ธีม';
-
-  @override
-  String get thinking => 'กำลังคิด...';
 
   @override
   String timeDaysAgo(Object days) {

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:app_manager_mobile/l10n/app_localizations.dart';
 import 'package:app_manager_mobile/screens/app_detail_screen.dart';
 import 'package:app_manager_mobile/screens/chat_logs_screen.dart';
-import 'package:app_manager_mobile/screens/chat_screen.dart';
 import 'package:app_manager_mobile/screens/control_screen.dart';
 import 'package:app_manager_mobile/screens/dashboard_screen.dart';
 import 'package:app_manager_mobile/screens/issues_screen.dart';
@@ -63,7 +62,6 @@ void main() {
     'notices': () => const Scaffold(body: SafeArea(child: NoticesScreen())),
     'logs': () => const LogsScreen(),
     'control': () => const ControlScreen(),
-    'chat': () => const ChatScreen(),
     'settings': () => const SettingsScreen(),
     'app detail': () => const AppDetailScreen(appId: 2),
     'app detail, not building': () => const AppDetailScreen(appId: 1),

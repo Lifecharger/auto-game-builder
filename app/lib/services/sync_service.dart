@@ -12,7 +12,6 @@ class SyncService {
   bool _syncing = false;
   String? _lastError;
 
-  bool get isSyncing => _syncing;
 
   /// Reason the most recent sync attempt failed, or null if the last attempt
   /// succeeded. Cleared at the start of every new sync.

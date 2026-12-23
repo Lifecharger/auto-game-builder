@@ -23,8 +23,8 @@ from database.models import App
 from config.path_utils import to_unix_path
 from core.event_log import event_log
 from core import unity_project
-from core.apple_manager import AppleManager, IOS_TRACK_MAP
 from core import play_levelling
+from core import agent_docs
 SCOPES = ["https://www.googleapis.com/auth/androidpublisher"]
 
 # Valid Google Play tracks
@@ -547,15 +547,10 @@ class DeployEngine:
             self._emit("deploy_status", app_id, self._active_deploys[app_id])
 
     def _run_deploy(self, app: App, track: str, build_target: str, upload: bool, max_retries: int):
-        """#349: build ARTIK gpu_lane'den gecer.
+        """Run one build in the shared lane (`gpu_lane`).
 
-        Build ekran kartina dokunmaz ama ayni RAM'i kullanir ve gun boyu bellek
-        biriktiren ComfyUI ile ayni anda calisinca sistem 32 GB'da tikaniyordu
-        (bugun uc kez oldu; bir kez build'i, iki kez izleyiciyi oldurdu).
-        Seride alinca: kuyruk bos olana kadar bekler, sirasi gelince tur degisimi
-        kancasi ComfyUI/Ollama bellegini birakir, build temiz RAM ile baslar ve
-        bu sure boyunca yeni uretim isi baslamaz. Ayrica Sira ekraninda gorunur -
-        "her agir is seritten gecer" kurali artik build'i de kapsiyor.
+        A build waits until the lane is free, so two heavy jobs never run at the
+        same time, and it is visible on the queue screen like any other job.
         """
         etiket = "build: %s %s" % (app.name or app.id, build_target)
         from . import gpu_lane
@@ -1451,7 +1446,8 @@ class DeployEngine:
                 output_path=output_path if success else "",
                 log_output="\n".join(output_lines[-200:])
                 + (f"\n[EXPORT FAILED] {export_error}" if not is_unity and export_error else "")
-                + ("\n[HUNG] Build killed after timeout" if hung else ""),
+                + ("\n[HUNG] Build killed after timeout" if hung else "")
+                + ("" if success or hung else f"\n{self._why_build_ended(app.id, process)}"),
                 duration_seconds=duration,
                 completed_at=datetime.now().isoformat(),
             )
@@ -1721,19 +1717,22 @@ class DeployEngine:
         except Exception as e:
             print(f"[DeployEngine] Failed to mark tasks as built for {app.name}: {e}")
 
+    def _why_build_ended(self, app_id: int, process) -> str:
+        """Last line of a failed build's log. A build stopped from outside leaves
+        a log that just ends, with nothing in it that looks like an error."""
+        if self._is_cancelled(app_id):
+            return "[CANCELLED] Build stopped on request"
+        if self._shutting_down:
+            return "[STOPPED] The AGB server was shutting down"
+        code = process.returncode if process else None
+        if isinstance(code, int) and code < 0:
+            return f"[KILLED] The build process was ended from outside (signal {-code})"
+        return f"[EXIT] The build ended with code {code} and no usable output file"
+
     def _auto_fix_hung_build(self, app: App) -> bool:
         """Spawn Claude to diagnose and fix a hung build (especially Godot)."""
         if self._is_cancelled(app.id):
             return False
-
-        claude_md = ""
-        claude_md_path = os.path.join(app.project_path, "CLAUDE.md")
-        if os.path.isfile(claude_md_path):
-            try:
-                with open(claude_md_path, "r", encoding="utf-8") as f:
-                    claude_md = f"\n\nProject context (CLAUDE.md):\n{f.read()[:2000]}"
-            except Exception:
-                pass
 
         claude_path = self.settings.get("claude_path", "") or "claude"
         project_path_unix = to_unix_path(app.project_path)
@@ -1754,11 +1753,10 @@ class DeployEngine:
             ),
         }.get(app.app_type, "7. If you can't find any script errors, check the build/packaging configuration.")
 
-        prompt = f"""The {app.app_type} build for {app.name} HUNG during export — the build process started but produced no output and had to be killed.
+        prompt = agent_docs.read_first(app.project_path) + f"""The {app.app_type} build for {app.name} HUNG during export — the build process started but produced no output and had to be killed.
 
 Project path: {app.project_path}
 App type: {app.app_type}
-{claude_md}
 
 This is a {app.app_type} project. The headless export hung silently.
 
@@ -1836,25 +1834,14 @@ Do NOT attempt to run the build yourself — just fix the code."""
 
         error_log = "\n".join(build.log_output.split("\n")[-100:])
 
-        # Read CLAUDE.md context if available
-        claude_md = ""
-        claude_md_path = os.path.join(app.project_path, "CLAUDE.md")
-        if os.path.isfile(claude_md_path):
-            try:
-                with open(claude_md_path, "r", encoding="utf-8") as f:
-                    claude_md = f"\n\nProject context (CLAUDE.md):\n{f.read()[:2000]}"
-            except Exception:
-                pass
-
         claude_path = self.settings.get("claude_path", "") or "claude"
         project_path_unix = to_unix_path(app.project_path)
         mcp_config_path = os.path.join(app.project_path, "mcp_config.json")
         mcp_flag = f"--mcp-config '{project_path_unix}/mcp_config.json'" if os.path.isfile(mcp_config_path) else ""
 
-        prompt = f"""The build for {app.name} ({app.app_type}) failed. Fix the build errors.
+        prompt = agent_docs.read_first(app.project_path) + f"""The build for {app.name} ({app.app_type}) failed. Fix the build errors.
 
 Project path: {app.project_path}
-{claude_md}
 
 Build error log (last 100 lines):
 ```

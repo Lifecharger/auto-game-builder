@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Callable, Optional
 from database.db_manager import DBManager
 from database.models import Issue, App
+from core.agent_docs import with_documents
 from core.ai_tools import AITools
 from core.internet_monitor import InternetMonitor
 
@@ -17,8 +18,6 @@ from core.internet_monitor import InternetMonitor
 
 FLUTTER_FIX_TEMPLATE = """You are fixing a {category} in {app_name}, a Flutter app.
 Project path: {project_path}
-
-{context_section}
 
 ## The Issue
 Title: {title}
@@ -51,8 +50,6 @@ Description:
 
 GODOT_FIX_TEMPLATE = """You are fixing a {category} in {app_name}, a Godot 4.6.1 game.
 Project path: {project_path}
-
-{context_section}
 
 ## The Issue
 Title: {title}
@@ -87,8 +84,6 @@ Description:
 
 UNITY_FIX_TEMPLATE = """You are fixing a {category} in {app_name}, a Unity 6 game.
 Project path: {project_path}
-
-{context_section}
 
 ## The Issue
 Title: {title}
@@ -125,8 +120,6 @@ Description:
 
 GENERIC_FIX_TEMPLATE = """You are fixing a {category} in {app_name}.
 Project path: {project_path}
-
-{context_section}
 
 ## The Issue
 Title: {title}
@@ -193,20 +186,10 @@ class AutoFixEngine:
     def queue(self) -> list[int]:
         return self._queue.copy()
 
-    @property
-    def current_session_id(self) -> Optional[int]:
-        return self._current_session_id
-
     def enqueue_issue(self, issue_id: int):
         if issue_id not in self._queue:
             self._queue.append(issue_id)
             self.db.update_issue(issue_id, status="queued")
-            self._emit("queue_changed")
-
-    def dequeue_issue(self, issue_id: int):
-        if issue_id in self._queue:
-            self._queue.remove(issue_id)
-            self.db.update_issue(issue_id, status="open")
             self._emit("queue_changed")
 
     def start_processing(self):
@@ -219,9 +202,6 @@ class AutoFixEngine:
 
     def stop_processing(self):
         self._running = False
-        self._cancel_requested = True
-
-    def cancel_current(self):
         self._cancel_requested = True
 
     def load_queued_issues(self):
@@ -295,10 +275,10 @@ class AutoFixEngine:
                 return
 
         # Build prompt
-        prompt = self._build_prompt(issue, app)
 
         # Create session record
         ai_tool = issue.assigned_ai or app.fix_strategy or "claude"
+        prompt = self._build_prompt(issue, app, ai_tool)
         log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs")
         os.makedirs(log_dir, exist_ok=True)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -382,19 +362,10 @@ class AutoFixEngine:
 
         self._current_session_id = None
 
-    def _build_prompt(self, issue: Issue, app: App) -> str:
+    def _build_prompt(self, issue: Issue, app: App, agent: str = "claude") -> str:
         # Custom override takes precedence
         if issue.fix_prompt:
-            return issue.fix_prompt
-
-        # Read CLAUDE.md if exists
-        context_section = ""
-        if app.claude_md_path and os.path.isfile(app.claude_md_path):
-            try:
-                with open(app.claude_md_path, "r", encoding="utf-8") as f:
-                    context_section = f"## Project Context (CLAUDE.md)\n{f.read()[:2000]}"
-            except Exception:
-                pass
+            return with_documents(issue.fix_prompt, app.project_path, agent)
 
         # Raw data section
         raw_data_section = ""
@@ -411,16 +382,16 @@ class AutoFixEngine:
         else:
             template = GENERIC_FIX_TEMPLATE
 
-        return template.format(
+        prompt = template.format(
             app_name=app.name,
             project_path=app.project_path,
-            context_section=context_section,
             title=issue.title,
             category=issue.category,
             priority=PRIORITY_NAMES.get(issue.priority, "Medium"),
             description=issue.description,
             raw_data_section=raw_data_section,
         )
+        return with_documents(prompt, app.project_path, agent)
 
     def _get_changed_files(self, project_path: str) -> list[str]:
         try:

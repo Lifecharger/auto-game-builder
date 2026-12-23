@@ -3,14 +3,13 @@ import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'cache_constants.dart';
 import '../models/app_model.dart';
-import '../models/issue_model.dart';
 import '../models/build_model.dart';
 
 class CacheService {
   static final CacheService instance = CacheService._();
   CacheService._();
 
-  /// Bump this whenever AppModel/IssueModel/BuildModel JSON shape changes in a
+  /// Bump this whenever AppModel/BuildModel JSON shape changes in a
   /// way that makes old cache entries semantically stale (e.g. a new field that
   /// the dashboard relies on). On mismatch, openBoxes() wipes the cache and
   /// forces the next sync to fetch a fresh full snapshot.
@@ -131,17 +130,6 @@ class CacheService {
     }
   }
 
-  List<IssueModel> getIssues({String? status}) {
-    final box = Hive.box<String>(CacheBoxes.issues);
-    var items = box.values
-        .map((json) => IssueModel.fromJson(jsonDecode(json) as Map<String, dynamic>))
-        .toList();
-    if (status != null) {
-      items = items.where((i) => i.status == status).toList();
-    }
-    return items;
-  }
-
   // ── Builds ───────────────────────────────────────────
 
   Future<void> saveBuilds(List<Map<String, dynamic>> builds) async {
@@ -248,11 +236,6 @@ class CacheService {
   Future<void> setClientId(String id) async {
     final box = Hive.box<String>(CacheBoxes.syncMeta);
     await box.put('client_id', id);
-  }
-
-  bool get hasCachedData {
-    final box = Hive.box<String>(CacheBoxes.apps);
-    return box.isNotEmpty;
   }
 
   /// The server the cache belongs to (see [AppConfig.serverIdentity]).

@@ -20,8 +20,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import card_flow as _CF
-
 # Dagitim TOPOLOJISI kodda DURMAZ: worker adresleri, yonetim anahtarinin yolu
 # ve hangi uygulamanin hangi havuzdan manifest cektigi `settings.json`'dan
 # okunur (o dosya gitignore'da). Depoda yalnizca sekli vardir -
@@ -32,7 +30,7 @@ _SETTINGS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__
 
 
 def _ayar(anahtar: str, default=None):
-    """settings.json'dan herhangi bir deger - `_CF._setting` yalniz METIN dondurur."""
+    """settings.json'dan herhangi bir deger."""
     try:
         with open(_SETTINGS_FILE, encoding="utf-8") as fh:
             d = json.load(fh) or {}
@@ -41,6 +39,12 @@ def _ayar(anahtar: str, default=None):
         return default if d is None else d
     except Exception:  # noqa: BLE001
         return default
+
+
+def _metin(anahtar: str) -> str:
+    """settings.json'dan metin; baska turde ya da bos ise ""."""
+    v = _ayar(anahtar)
+    return v.strip() if isinstance(v, str) else ""
 
 
 def _liste(anahtar: str) -> list[dict]:
@@ -61,8 +65,8 @@ _POOL_AYAR = {"jigsaw": ("delivery.worker_url", "delivery.apps"),
               "cards": ("delivery.card_worker_url", "delivery.card_apps"),
               "events": ("delivery.event_worker_url", "delivery.event_apps"),
               # 2026-12-08: Hot Color (cbn-web worker, R2 bucket cbn). Same admin API; groups = Library
-              # categories ("category:<name>") and sets, items = pictures. Tags come from the PC pipeline
-              # (D:/Asset Generation Pipeline/Hot Color/_pipeline/catalog.py), not from this server's normalizer.
+              # categories ("category:<name>") and sets, items = pictures. Tags come with
+              # the pictures from outside, not from this server's normalizer.
               "color": ("delivery.color_worker_url", "delivery.color_apps")}
 
 
@@ -123,14 +127,14 @@ def worker_url(pool: str = "jigsaw") -> str:
     if pool not in _POOL_AYAR:
         raise ValueError("Unknown delivery pool: " + pool)
     anahtar = _POOL_AYAR[pool][0]
-    url = _CF._setting(anahtar) or ""
+    url = _metin(anahtar)
     if not url:
         raise ValueError("delivery worker adresi tanimsiz (settings.json -> %s)" % anahtar)
     return url.rstrip("/")
 
 
 def admin_key() -> str:
-    yol = _CF._setting("delivery.admin_key_file") or ""
+    yol = os.path.expanduser(_metin("delivery.admin_key_file"))
     if not yol:
         return ""
     try:

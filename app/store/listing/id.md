@@ -26,7 +26,6 @@ MUDAH DIPANTAU
 AI & MCP
 • Pilih Claude, Gemini, Codex, atau model lokal untuk tiap engine
 • Aktifkan server MCP per proyek: PixelLab untuk pixel art, ElevenLabs untuk audio, Meshy untuk 3D, alat uji
-• Chat yang paham konteks dan memuat pengetahuan yang tepat untuk tiap jenis proyek
 
 UNTUK SIAPA
 Pengembang indie, sendiri atau tim kecil, yang mengerjakan beberapa game sekaligus dan ingin tetap produktif saat jauh dari meja.

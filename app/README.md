@@ -6,7 +6,7 @@
 
 **The remote control for your [Auto Game Builder](../README.md) server.**
 
-Android · iPhone · Windows — 7 languages — works without an account
+Android · iPhone · Windows — 20 languages — works without an account
 
 <img src="../docs/screenshots/welcome.png" alt="Welcome screen" width="220" />&nbsp;&nbsp;<img src="../docs/screenshots/dashboard.png" alt="Dashboard" width="220" />
 
@@ -74,13 +74,13 @@ lib/
   widgets/             cards, store status, task items, toasts
   models/              apps, builds, issues, store status
   services/            API client, sync + events, accounts (Google / Apple), cache, locale, demo/
-  l10n/                ARB files (en, de, es, fr, ja, pt, tr) + generated localizations
+  l10n/                ARB files (20 languages) + generated localizations
 test/                  widget and unit tests
 ```
 
 ## Languages
 
-Every visible text comes from `lib/l10n/app_*.arb`. Add a key to **all seven** files, then run `flutter gen-l10n`; `test/l10n_keys_test.dart` fails if a language misses a key, drops a placeholder, or copies the English text.
+Every visible text comes from `lib/l10n/app_*.arb`. Add a key to **all 20 languages**, then run `flutter gen-l10n`; `test/l10n_keys_test.dart` fails if a language misses a key, drops a placeholder, or copies the English text.
 
 ## Checks
 

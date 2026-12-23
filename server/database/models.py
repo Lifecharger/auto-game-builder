@@ -1,7 +1,6 @@
 """Dataclass models mirroring database tables."""
 
-from dataclasses import dataclass, field
-from datetime import datetime
+from dataclasses import dataclass
 from typing import Optional
 import json
 
@@ -47,19 +46,6 @@ class App:
     git_ssh_key_path: str = ""  # optional deploy key for the release git push
     created_at: str = ""
     updated_at: str = ""
-
-    def build_targets_dict(self) -> dict[str, bool]:
-        try:
-            return json.loads(self.build_targets) if self.build_targets else {}
-        except json.JSONDecodeError:
-            return {}
-
-    def tech_stack_dict(self) -> dict:
-        try:
-            return json.loads(self.tech_stack) if self.tech_stack else {}
-        except json.JSONDecodeError:
-            return {}
-
 
 @dataclass
 class Issue:
@@ -120,38 +106,3 @@ class Build:
     created_at: str = ""
     updated_at: str = ""
     started_by_user_id: Optional[int] = None  # who queued it (None = before multi-user)
-
-
-@dataclass
-class VersionHistory:
-    id: int = 0
-    app_id: int = 0
-    old_version: str = ""
-    new_version: str = ""
-    bump_type: str = ""  # patch|minor|major|build_number
-    changed_by: str = "manual"  # manual|autofix|build
-    created_at: str = ""
-
-
-@dataclass
-class AppGroup:
-    id: int = 0
-    name: str = ""
-    description: str = ""
-    color: str = "#3498db"
-    created_at: str = ""
-
-
-@dataclass
-class AppTemplate:
-    id: int = 0
-    name: str = ""
-    app_type: str = "flutter"
-    description: str = ""
-    default_build_command: str = ""
-    default_build_output: str = ""
-    default_prompt_template: str = ""
-    tech_stack: str = "{}"  # JSON
-    created_at: str = ""
-
-

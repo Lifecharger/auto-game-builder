@@ -694,11 +694,26 @@ def _derived(key: str) -> bool:
     return len(parcalar) > 2 and parcalar[2] in _DERIVED_FOLDERS
 
 
+_RATINGS = {"hot": ("Teen", "Hot Jigsaw (teen)"), "kid": ("Kid", "Kid Jigsaw (kid)")}
+
+
+def _pushed_folder(rating: str) -> tuple[str, str]:
+    """(yerel "Pushed" klasoru, kova) - tools/r2manager/config.py'den."""
+    if rating not in _RATINGS:
+        raise ValueError("bilinmeyen derece: %s" % rating)
+    yol = os.path.join(_ROOT, "tools", "r2manager", "config.py")
+    if not os.path.isfile(yol):
+        raise ValueError("r2manager config.py bulunamadi: %s" % yol)
+    spec = importlib.util.spec_from_file_location("r2m_config", yol)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    kova, klasor = _RATINGS[rating]
+    return str(mod.PUSHED_ROOTS[klasor]), mod.BUCKET_BY_RATING[kova]
+
+
 def diff(rating: str, collection: str = "") -> dict:
     """Yerel "Push edilmis" klasoru <-> kova: kovada eksik, yerelde eksik, boyut farki."""
-    from . import jigsaw_flow as JF
-    p = JF.paths(rating)
-    kok, bucket = p["pushed"], p["bucket"]
+    kok, bucket = _pushed_folder(rating)
 
     yerel: dict[str, int] = {}
     try:

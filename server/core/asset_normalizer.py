@@ -21,19 +21,18 @@ Havuzlar ve indeks mekanizmasi (her havuz icin TEK mekanizma, bilincli secim):
   ``{updated, levels: {"<n>": {subject_fields, title_fields, ...}}}``.
   events worker'in KV baglantisi yok, kovayi okuyor - indeks de orada durur.
 
-Calisma sekli: her havuz bir OP'tur (jigsaw_flow op defteri -> `/api/queue`
+Calisma sekli: her havuz bir OP'tur (background_ops op defteri -> `/api/queue`
 ilerlemesi, `/api/queue/cancel` ile iptal). sha256 ile atlanabilir, yani yarida
 kesilen bir kosu bastan baslatilabilir. `dry_run` yalniz rapor uretir.
 
 Etiketleyici YEREL Ollama'dir (asla bulut): GPU seridi (`gpu_lane`) parti
 basina BIR kez alinir, model parti boyunca bellekte kalir, parti bitince
-birakilir - `jigsaw_flow._tag_batch` ile ayni sozlesme.
+birakilir - `background_ops.tagging_lane` ile ayni sozlesme.
 """
 from __future__ import annotations
 
 import hashlib
 import importlib.util
-import io
 import json
 import os
 import shutil
@@ -44,7 +43,8 @@ import threading
 import urllib.request
 from datetime import datetime
 
-from . import jigsaw_flow as JF
+from config.settings_loader import get_settings
+from . import background_ops as OPS
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _SETTINGS = os.path.join(_ROOT, "server", "config", "settings.json")
@@ -104,7 +104,7 @@ def _schema():
 def validate_tags(data: dict) -> None:
     """Ollama'nin dondurdugu TAM semayi dogrular; ihlalde ValueError.
 
-    card_metadata.tag_still ile ayni kurallar - eksik alan varsayilana
+    Eksik alan varsayilana
     DUSMEZ, hata olur (rapor satiri olur, sessiz varsayilan olmaz).
     """
     sema = _schema()._OLLAMA_TAG_SCHEMA
@@ -223,12 +223,12 @@ def write_exif(jpg: str, data: dict) -> None:
 def tag_image(yol: str, op_id: str = "") -> dict:
     """Bir gorseli YEREL Ollama ile etiketler ve semayi dogrular.
 
-    GPU seridini ALMAZ - cagiran `_tag_batch` ile parti basina bir kez alir,
+    GPU seridini ALMAZ - cagiran `tagging_lane` ile parti basina bir kez alir,
     yoksa 2000 gorsel 2000 bilet uretirdi. `keep_alive` parti boyunca modeli
-    bellekte tutar; seridi birakan `_tag_batch.__exit__` unload eder.
+    bellekte tutar; seridi birakan `tagging_lane.__exit__` unload eder.
     """
     sema = _schema()
-    url, model = JF._ollama_cfg()
+    url, model = OPS.ollama_config()
     govde = {"model": model, "stream": False, "format": sema._OLLAMA_TAG_SCHEMA,
              "keep_alive": "10m", "options": {"temperature": 0.2, "num_predict": 1200},
              "messages": [{"role": "user",
@@ -269,8 +269,7 @@ def _ayar(anahtar: str, default=None):
 
 
 def _wrangler() -> str:
-    from . import card_flow
-    wr = card_flow._wrangler()
+    wr = get_settings().get("wrangler_path", "") or shutil.which("wrangler.cmd") or shutil.which("wrangler") or ""
     if not wr or not (os.path.isfile(wr) or shutil.which(wr)):
         raise ValueError("wrangler bulunamadi (%s) - kovaya yazilamaz" % wr)
     return wr
@@ -282,7 +281,7 @@ _ASSET_CC = "public, max-age=7776000, immutable"
 
 def r2_put(bucket: str, key: str, dosya: str, content_type: str, cache_control: str,
            timeout: int = 600) -> None:
-    """wrangler ile kovaya yazar (card_flow'un `_r2_put`'uyla ayni yol).
+    """wrangler ile kovaya yazar.
     Basarisizsa YUKARI ATAR - sessiz gecis yok."""
     wr = _wrangler()
     proc = subprocess.run(
@@ -378,7 +377,7 @@ def _isaretle(pool: str, op_id: str) -> None:
     with _calisan_kilit:
         eski = _calisan.get(pool)
         if eski:
-            o = JF.op_status(eski)
+            o = OPS.op_status(eski)
             if o and o.get("status") == "running":
                 raise ValueError("%s havuzu icin normalizasyon zaten calisiyor (%s)" % (pool, eski))
         _calisan[pool] = op_id
@@ -390,11 +389,11 @@ def status() -> dict:
     raporlar = _rapor_oku()
     for p in POOLS:
         op_id = _calisan.get(p, "")
-        op = JF.op_status(op_id) if op_id else None
+        op = OPS.op_status(op_id) if op_id else None
         out["pools"][p] = dict(POOL_INFO[p], pool=p, op=op,
                                running=bool(op and op.get("status") == "running"),
                                last=raporlar.get(p) or None)
-    out["ollama"] = JF.ollama_ready()
+    out["ollama"] = OPS.ollama_ready()
     return out
 
 
@@ -474,9 +473,9 @@ def run(pool: str, dry_run: bool = False, limit: int = 0, force: bool = False) -
     ogeler = _enumerate(pool)
     if limit > 0:
         ogeler = ogeler[:limit]
-    op_id = JF._op_new("normalize-" + pool, len(ogeler))
+    op_id = OPS.start_op("normalize-" + pool, len(ogeler))
     _isaretle(pool, op_id)
-    JF._op(op_id, message="%s: %d gorsel" % (pool, len(ogeler)))
+    OPS.update_op(op_id, message="%s: %d gorsel" % (pool, len(ogeler)))
 
     def calis():
         rapor = {"pool": pool, "dry_run": bool(dry_run), "started_at":
@@ -491,7 +490,7 @@ def run(pool: str, dry_run: bool = False, limit: int = 0, force: bool = False) -
             else:
                 _events(ogeler, rapor, dry_run, force, op_id)
             rapor["status"] = "completed"
-        except JF.OpCancelled:
+        except OPS.OpCancelled:
             rapor["status"] = "cancelled"
             raise
         except Exception as e:                     # noqa: BLE001
@@ -501,10 +500,10 @@ def run(pool: str, dry_run: bool = False, limit: int = 0, force: bool = False) -
         finally:
             rapor["finished_at"] = datetime.now().isoformat(timespec="seconds")
             _rapor_yaz(pool, rapor)
-        JF._op(op_id, message="bitti: %d gecerli, %d etiketlendi, %d basarisiz"
+        OPS.update_op(op_id, message="bitti: %d gecerli, %d etiketlendi, %d basarisiz"
                % (rapor["valid"], rapor["tagged"], rapor["failed"]))
 
-    JF._run(op_id, calis)
+    OPS.run_op(op_id, calis)
     return op_id
 
 
@@ -512,12 +511,12 @@ def _hata(rapor: dict, op_id: str, oge_id: str, neden: str) -> None:
     rapor["failed"] += 1
     rapor["failures"].append({"id": oge_id, "reason": neden[:300]})
     # Op defterindeki sayaclar Sira ekraninda gorunur - rapor ile ayni kalmali.
-    JF._op(op_id, failed=rapor["failed"], log="BASARISIZ %s: %s" % (oge_id, neden[:200]))
+    OPS.update_op(op_id, failed=rapor["failed"], log="BASARISIZ %s: %s" % (oge_id, neden[:200]))
 
 
 def _sayac(rapor: dict, op_id: str) -> None:
     """Op defterinin ok/failed sayaclarini rapordan tazeler."""
-    JF._op(op_id, ok=rapor["valid"] + rapor["tagged"], failed=rapor["failed"])
+    OPS.update_op(op_id, ok=rapor["valid"] + rapor["tagged"], failed=rapor["failed"])
 
 
 def _grup(rapor: dict, ad: str) -> dict:
@@ -546,7 +545,7 @@ def _gallery(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id:
         eksikler: list[dict] = []
         for o in liste:
             yapildi += 1
-            JF._op(op_id, done=yapildi, message="%s okunuyor (%d/%d)"
+            OPS.update_op(op_id, done=yapildi, message="%s okunuyor (%d/%d)"
                    % (koleksiyon, yapildi, rapor["total"]))
             try:
                 yol = fetch("gallery-hot", o["key"], o["size"])
@@ -570,18 +569,18 @@ def _gallery(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id:
     # 2. asama: ilerleme sayaci ETIKETLENECEK sayiya doner - okuma bitti,
     # ekranda "2140/2140" donup kalmasin (Sira ekrani bu iki alani cizer).
     _sayac(rapor, op_id)
-    JF._op(op_id, message="%d gorsel etiketlenecek" % etiketlenecek,
+    OPS.update_op(op_id, message="%d gorsel etiketlenecek" % etiketlenecek,
            done=0, total=etiketlenecek)
     if etiketlenecek and not dry_run:
-        if not JF.ollama_ready():
+        if not OPS.ollama_ready():
             raise RuntimeError("Ollama yanit vermiyor - etiketleme yapilamaz")
         sayac = 0
-        with JF._tag_batch("Ollama", etiketlenecek, op_id):
+        with OPS.tagging_lane(etiketlenecek, op_id):
             for koleksiyon, eksikler in sorted(per.items()):
                 g = _grup(rapor, koleksiyon)
                 for o in eksikler:
                     sayac += 1
-                    JF._op(op_id, done=sayac,
+                    OPS.update_op(op_id, done=sayac,
                            message="%s etiketleniyor (%d/%d): %s"
                                    % (koleksiyon, sayac, etiketlenecek, o["name"]))
                     try:
@@ -598,7 +597,7 @@ def _gallery(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id:
                         rapor["tagged"] += 1
                         g["tagged"] += 1
                         _sayac(rapor, op_id)
-                        JF._op(op_id, log="etiketlendi %s" % o["id"])
+                        OPS.update_op(op_id, log="etiketlendi %s" % o["id"])
                     except Exception as e:         # noqa: BLE001
                         _hata(rapor, op_id, o["id"], str(e))
                         g["failed"] += 1
@@ -614,7 +613,7 @@ def _gallery(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id:
         if dry_run:
             continue
         if not indeks:
-            JF._op(op_id, log="indeks bos, yazilmadi: %s" % koleksiyon)
+            OPS.update_op(op_id, log="indeks bos, yazilmadi: %s" % koleksiyon)
             continue
         try:
             delivery.put_serve_index(koleksiyon, indeks)
@@ -644,7 +643,7 @@ def _cards(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id: s
     try:
         eksikler = []
         for i, o in enumerate(ogeler, 1):
-            JF._op(op_id, done=i, message="kart okunuyor (%d/%d) %s" % (i, len(ogeler), o["id"]))
+            OPS.update_op(op_id, done=i, message="kart okunuyor (%d/%d) %s" % (i, len(ogeler), o["id"]))
             g = _grup(rapor, o["group"])
             g["total"] += 1
             girdi = (mevcut.get(o["id"]) or {}).get("metadata")
@@ -655,7 +654,7 @@ def _cards(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id: s
                 continue
             eksikler.append(dict(o, reason=neden))
         _sayac(rapor, op_id)
-        JF._op(op_id, message="%d kart etiketlenecek" % len(eksikler),
+        OPS.update_op(op_id, message="%d kart etiketlenecek" % len(eksikler),
                done=0, total=len(eksikler))
         if eksikler and dry_run:
             rapor["skipped"] = len(eksikler)
@@ -663,15 +662,15 @@ def _cards(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id: s
                 rapor["failures"].append({"id": o["id"], "reason": "dry-run: " + o["reason"]})
             return
         if eksikler:
-            if not JF.ollama_ready():
+            if not OPS.ollama_ready():
                 raise RuntimeError("Ollama yanit vermiyor - etiketleme yapilamaz")
-            _, model = JF._ollama_cfg()
+            _, model = OPS.ollama_config()
             sayac = 0
-            with JF._tag_batch("Ollama", len(eksikler), op_id):
+            with OPS.tagging_lane(len(eksikler), op_id):
                 for o in eksikler:
                     g = _grup(rapor, o["group"])
                     sayac += 1
-                    JF._op(op_id, done=sayac,
+                    OPS.update_op(op_id, done=sayac,
                            message="kart etiketleniyor (%d/%d): %s"
                                    % (sayac, len(eksikler), o["id"]))
                     try:
@@ -688,7 +687,7 @@ def _cards(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id: s
                         rapor["tagged"] += 1
                         g["tagged"] += 1
                         _sayac(rapor, op_id)
-                        JF._op(op_id, log="etiketlendi %s" % o["id"])
+                        OPS.update_op(op_id, log="etiketlendi %s" % o["id"])
                     except Exception as e:         # noqa: BLE001
                         _hata(rapor, op_id, o["id"], str(e))
                         g["failed"] += 1
@@ -718,7 +717,7 @@ def _cards(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id: s
     r2_put("cards", "manifest.json", yol, "application/json", _JSON_CC)
     rapor["manifest_written"] = True
     rapor["manifest_entries"] = dokunulan
-    JF._op(op_id, log="+ manifest.json (%d girdiye metadata)" % dokunulan)
+    OPS.update_op(op_id, log="+ manifest.json (%d girdiye metadata)" % dokunulan)
 
 
 # ---- events -------------------------------------------------------------
@@ -743,7 +742,7 @@ def _events(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id: 
     try:
         eksikler = []
         for i, o in enumerate(ogeler, 1):
-            JF._op(op_id, done=i, message="host okunuyor (%d/%d) %s" % (i, len(ogeler), o["id"]))
+            OPS.update_op(op_id, done=i, message="host okunuyor (%d/%d) %s" % (i, len(ogeler), o["id"]))
             g = _grup(rapor, "host")
             g["total"] += 1
             n = o["id"][1:]
@@ -754,7 +753,7 @@ def _events(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id: 
                 continue
             eksikler.append(dict(o, reason=neden, level=n))
         _sayac(rapor, op_id)
-        JF._op(op_id, message="%d host gorseli etiketlenecek" % len(eksikler),
+        OPS.update_op(op_id, message="%d host gorseli etiketlenecek" % len(eksikler),
                done=0, total=len(eksikler))
         if eksikler and dry_run:
             rapor["skipped"] = len(eksikler)
@@ -762,15 +761,15 @@ def _events(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id: 
                 rapor["failures"].append({"id": o["id"], "reason": "dry-run: " + o["reason"]})
             return
         if eksikler:
-            if not JF.ollama_ready():
+            if not OPS.ollama_ready():
                 raise RuntimeError("Ollama yanit vermiyor - etiketleme yapilamaz")
-            _, model = JF._ollama_cfg()
+            _, model = OPS.ollama_config()
             sayac = 0
-            with JF._tag_batch("Ollama", len(eksikler), op_id):
+            with OPS.tagging_lane(len(eksikler), op_id):
                 for o in eksikler:
                     g = _grup(rapor, "host")
                     sayac += 1
-                    JF._op(op_id, done=sayac,
+                    OPS.update_op(op_id, done=sayac,
                            message="host etiketleniyor (%d/%d): %s"
                                    % (sayac, len(eksikler), o["id"]))
                     try:
@@ -787,7 +786,7 @@ def _events(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id: 
                         rapor["tagged"] += 1
                         g["tagged"] += 1
                         _sayac(rapor, op_id)
-                        JF._op(op_id, log="etiketlendi %s" % o["id"])
+                        OPS.update_op(op_id, log="etiketlendi %s" % o["id"])
                     except Exception as e:         # noqa: BLE001
                         _hata(rapor, op_id, o["id"], str(e))
                         g["failed"] += 1
@@ -804,8 +803,8 @@ def _events(ogeler: list[dict], rapor: dict, dry_run: bool, force: bool, op_id: 
     r2_put("events", _HOST_INDEX_KEY, yol, "application/json", _JSON_CC)
     rapor["host_index_written"] = True
     rapor["host_levels"] = len(seviyeler)
-    JF._op(op_id, log="+ %s (%d seviye)" % (_HOST_INDEX_KEY, len(seviyeler)))
+    OPS.update_op(op_id, log="+ %s (%d seviye)" % (_HOST_INDEX_KEY, len(seviyeler)))
 
 
 def cancel(op_id: str) -> dict:
-    return JF.cancel_op(op_id)
+    return OPS.cancel_op(op_id)

@@ -87,7 +87,7 @@ REVEAL_MAX_SIDE = 1280           # the replay video stays phone-sized
 
 # "bold clean black ink outlines, flat cel shading, minimal gradients, simple
 # uncluttered background" - the flatter/cleaner the source, the cleaner the
-# line layer and the regions. Same sentence in server/config/cbn_options.json.
+# line layer and the regions.
 STYLE_PROMPT = (
     "{}, clean semi-realistic digital illustration, bold clean black ink outlines, "
     "flat cel shading, minimal gradients, crisp clean edges, glossy highlights, "

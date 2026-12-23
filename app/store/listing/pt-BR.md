@@ -26,7 +26,6 @@ VISIBILIDADE
 IA E MCP
 • Alterne entre Claude, Gemini, Codex ou modelos locais por motor
 • Ative servidores MCP por projeto: PixelLab para pixel art, ElevenLabs para áudio, Meshy para 3D, ferramentas de teste
-• Chat com contexto que carrega o conhecimento certo para cada tipo de projeto
 
 PARA QUEM É
 Desenvolvedores indie, sozinhos ou em equipes pequenas, que cuidam de vários jogos ao mesmo tempo e querem continuar produtivos longe da mesa.

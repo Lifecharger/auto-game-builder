@@ -16,6 +16,7 @@ import shutil
 import random
 import urllib.request
 import urllib.error
+import urllib.parse
 from pathlib import Path
 import time
 import psutil
@@ -29,6 +30,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
+from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -42,7 +44,8 @@ from config.path_utils import to_unix_path
 from core import access as access_policy
 from core import users as users_core
 from core import store_status as store_status_core
-from core import play_levelling
+from core import server_log
+from core import agent_docs
 
 logger = logging.getLogger(__name__)
 
@@ -50,8 +53,7 @@ DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 # Where screenshots pulled from the game-reports worker are stored on disk. Kept
 # next to the DB; served to the mobile app only through the reports endpoints.
 REPORTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "report_attachments")
-DEATHPIN_DIR = ""  # Legacy — disabled
-DIRECTIVES_FILE = os.path.join(DEATHPIN_DIR, "user_directives.json")
+DIRECTIVES_FILE = "user_directives.json"
 
 
 def _get_tool_paths() -> dict:
@@ -142,6 +144,7 @@ async def lifespan(app: FastAPI):
     # thread that's not the main one and events get silently dropped —
     # which would break live push for every sync endpoint in the server.
     event_bus.bind_loop(asyncio.get_running_loop())
+    server_log.install()
 
     app.state.db = DBManager(DB_PATH)
     _cleanup_stale_db_state(app.state.db)
@@ -168,14 +171,6 @@ async def lifespan(app: FastAPI):
     app.state.deploy.on("deploy_status", app.state.store_status.on_deploy_status)
     app.state.store_status.start_periodic(lambda: app.state.db.get_all_apps())
 
-    # ComfyUI ve LAN sitesi AGB ile birlikte kalksin. Ayri thread'de: ComfyUI'nin
-    # acilmasi dakikalar surebilir, sunucu bunu beklemesin. Ayakta olanlara
-    # dokunulmaz, kapanista da oldurulmezler (settings.json -> side_services).
-    if yan_servisler is not None:
-        try:
-            yan_servisler.start_all()
-        except Exception as e:
-            logger.warning("yan servisler baslatilamadi: %s", e)
     # Auto-setup MCP presets if not yet populated
     if not _load_mcp_servers():
         try:
@@ -438,10 +433,6 @@ class AutomationUpdate(BaseModel):
     max_session_minutes: Optional[int] = None
     mcp_servers: Optional[list] = None
 
-class BuildTrigger(BaseModel):
-    app_id: int
-    build_type: str = "appbundle"
-
 class DeployRequest(BaseModel):
     track: str = "internal"  # internal|alpha|beta|production
     build_target: str = "aab"  # flutter: apk|aab|exe|web|ios|dual / godot: apk|aab|windows|web|linux
@@ -462,43 +453,6 @@ def deploy_engine() -> DeployEngine:
 @app.get("/")
 def root():
     return {"name": "AppManager API", "version": "1.0.0", "status": "running", "docs": "/docs"}
-
-try:
-    from core import comfy_gen
-except Exception as _e:  # ComfyUI kurulu degilse sunucu yine acilsin
-    comfy_gen = None
-    print(f"[AutoGameBuilder] comfy_gen yuklenemedi: {_e}")
-
-try:  # Jigsaw dort akisli yayin hatti (r2manager boru hattinin sunucu tarafi)
-    from core import jigsaw_flow
-    try:
-        from core import cbn_flow
-    except Exception as _e2:  # noqa: BLE001
-        cbn_flow = None
-        print(f"[AutoGameBuilder] cbn_flow yuklenemedi: {_e2}")
-    try:  # Karakter Modu (gorev #286) - ayni op defterini paylasir
-        from core import character_flow
-    except Exception as _e3:  # noqa: BLE001
-        character_flow = None
-        print(f"[AutoGameBuilder] character_flow yuklenemedi: {_e3}")
-    try:  # Kart Modu (gorev #321) - Hot Card Games kart hatti, ayni op defteri
-        from core import card_flow
-    except Exception as _e4:  # noqa: BLE001
-        card_flow = None
-        print(f"[AutoGameBuilder] card_flow yuklenemedi: {_e4}")
-except Exception as _e:
-    jigsaw_flow = None
-    cbn_flow = None
-    character_flow = None
-    card_flow = None
-    print(f"[AutoGameBuilder] jigsaw_flow yuklenemedi: {_e}")
-
-try:  # AGB ile birlikte kalkan yerel servisler (ComfyUI + LAN sitesi)
-    from core import yan_servisler
-except Exception as _e:
-    yan_servisler = None
-    print(f"[AutoGameBuilder] yan_servisler yuklenemedi: {_e}")
-
 
 @app.get("/api/health")
 def health():
@@ -674,12 +628,19 @@ def _sse_frame(event: dict) -> bytes:
     return f"data: {body}\n\n".encode("utf-8")
 
 
+def _baseline_apps(user) -> list[dict]:
+    """The current state of every app this user may see."""
+    counts = db().count_issues_by_app(status="open")
+    return [_app_dict(a, issue_counts=counts) for a in db().get_all_apps(include_archived=True)
+            if user.is_admin or a.owner_user_id == user.id]
+
+
 @app.get("/api/events")
 async def events_stream(
     request: Request,
     client_id: str = Query(default="", description="Per-install UUID so the server can track per-client cursors."),
     last_seq: int = Query(default=0, description="Highest seq the client has successfully applied. Server replays everything after this."),
-    email: str = Query(default="", description="Optional human-readable label (Google sign-in email) stored alongside the cursor for debugging."),
+    email: str = Query(default="", description="Optional human-readable label (Google sign-in email) stored alongside the cursor for debugging. Older apps send it here; it now comes in the X-Client-Email header, so it stays out of addresses and logs."),
 ):
     """Operation-log SSE stream.
 
@@ -700,6 +661,7 @@ async def events_stream(
     that goes offline for 20 minutes comes back, sends `last_seq=1247`,
     and only downloads the ops that happened in those 20 minutes.
     """
+    email = urllib.parse.unquote(request.headers.get("X-Client-Email", "")) or email
     if client_id:
         try:
             client_cursors.touch(client_id, email=email or None)
@@ -711,8 +673,10 @@ async def events_stream(
     # its DB row, reconcile emits an op which lands in the log — and the
     # replay loop below picks it up along with everything else, so the
     # client gets it without a separate code path.
+    # In a worker thread: it reads every app's tasklist, and this handler runs
+    # on the event loop, where it would hold up all other requests.
     try:
-        _reconcile_tasklist_mtimes()
+        await run_in_threadpool(_reconcile_tasklist_mtimes)
     except Exception as e:
         logger.debug("events connect reconcile failed: %s", e)
 
@@ -729,8 +693,11 @@ async def events_stream(
             yield b": connected\n\n"
 
             # Replay the persistent log from wherever this client left off.
+            # A client without a cursor needs the state, not the history: the
+            # baseline below gives it that. Files are read off the event loop.
             try:
-                for entry in event_log.replay_since(last_seq):
+                missed = event_log.replay_since(last_seq) if last_seq > 0 else iter(())
+                async for entry in iterate_in_threadpool(missed):
                     seq = entry.get("seq")
                     if _event_visible(user, entry):
                         yield _sse_frame(entry)
@@ -755,16 +722,12 @@ async def events_stream(
             if high_water == last_seq and last_seq == 0:
                 try:
                     baseline_seq = event_log.current_seq
-                    counts = db().count_issues_by_app(status="open")
-                    for a in db().get_all_apps(include_archived=True):
-                        if not user.is_admin and a.owner_user_id != user.id:
-                            continue
-                        snapshot_frame = {
+                    for app_state in await run_in_threadpool(_baseline_apps, user):
+                        yield _sse_frame({
                             "seq": baseline_seq,
                             "type": "app.updated",
-                            "app": _app_dict(a, issue_counts=counts),
-                        }
-                        yield _sse_frame(snapshot_frame)
+                            "app": app_state,
+                        })
                     high_water = max(high_water, baseline_seq)
                 except Exception as e:
                     logger.debug("baseline snapshot failed: %s", e)
@@ -832,7 +795,10 @@ def events_ack(body: _AckBody):
 # API key.
 _PAIRING_TTL_SECONDS = 600  # 10 minutes
 _pairing_lock = threading.Lock()
-_pairing_state = {"code": "", "expires": 0.0, "used": False}
+_pairing_state = {"code": "", "expires": 0.0, "used": False, "misses": 0}
+# The answer to the right code is the admin key, and this address needs no key:
+# after a few wrong codes nothing is accepted until the window ends.
+_PAIRING_MAX_MISSES = 5
 
 
 def _announce_pairing_code(code: str) -> None:
@@ -848,10 +814,14 @@ def _current_pairing_code() -> str:
     it has expired or was already consumed. Must be called under _pairing_lock."""
     now = time.time()
     st = _pairing_state
+    locked = st["misses"] >= _PAIRING_MAX_MISSES and now < st["expires"]
+    if locked:
+        raise HTTPException(429, "Too many wrong pairing codes. Try again in a few minutes.")
     if (not st["code"]) or st["used"] or now >= st["expires"]:
         st["code"] = secrets.token_hex(3).upper()  # 6 hex chars, easy to type
         st["expires"] = now + _PAIRING_TTL_SECONDS
         st["used"] = False
+        st["misses"] = 0
         _announce_pairing_code(st["code"])
     return st["code"]
 
@@ -866,7 +836,11 @@ def pair(request: Request, code: str = Query("")):
     with _pairing_lock:
         expected = _current_pairing_code()
         provided = (code or "").strip().upper()
-        if not provided or not secrets.compare_digest(provided, expected):
+        if not provided or not secrets.compare_digest(provided.encode("utf-8"), expected.encode("utf-8")):
+            if provided:
+                _pairing_state["misses"] += 1
+                if _pairing_state["misses"] >= _PAIRING_MAX_MISSES:
+                    logger.warning("Pairing locked after %d wrong codes", _PAIRING_MAX_MISSES)
             raise HTTPException(
                 403,
                 "Pairing requires the one-time code shown on the server console. "
@@ -1001,7 +975,7 @@ _ADMIN_ONLY_APP_FIELDS = ("owner_user_id", "play_account", "git_ssh_key_path")
 
 @app.patch("/api/apps/{app_id}")
 def update_app(app_id: int, body: AppUpdate, request: Request):
-    a = _require_own_app(request, app_id)
+    _require_own_app(request, app_id)
     user = _current_user(request)
     updates = {k: v for k, v in body.model_dump().items() if v is not None}
     if not user.is_admin:
@@ -1955,7 +1929,7 @@ def list_issues(
 
 @app.post("/api/issues")
 def create_issue(body: IssueCreate, request: Request):
-    a = _require_own_app(request, body.app_id)
+    _require_own_app(request, body.app_id)
     issue_id = db().create_issue(**body.model_dump())
 
     # Auto-queue for fixing
@@ -1963,27 +1937,6 @@ def create_issue(body: IssueCreate, request: Request):
     engine.enqueue_issue(issue_id)
     if not engine.is_running:
         engine.start_processing()
-
-    # For Deathpin: also write as directive so auto-builder picks it up
-    if a.slug and "deathpin" in a.slug.lower():
-        directive = {
-            "message": f"[ISSUE #{issue_id}] {body.category.upper()}: {body.title}\n{body.description}",
-            "priority": "urgent" if body.priority <= 2 else "normal",
-            "target_app": "deathpin",
-            "created_at": datetime.now().isoformat(),
-            "read": False,
-        }
-        directives = []
-        if os.path.isfile(DIRECTIVES_FILE):
-            try:
-                with open(DIRECTIVES_FILE, "r", encoding="utf-8") as f:
-                    directives = json.load(f)
-            except Exception as e:
-                logger.debug("Failed to load directives: %s", e)
-                directives = []
-        directives.append(directive)
-        with open(DIRECTIVES_FILE, "w", encoding="utf-8") as f:
-            json.dump(directives, f, indent=2)
 
     return {"id": issue_id, "queued": True, "ok": True}
 
@@ -3872,59 +3825,7 @@ def enhance_status(app_id: int):
     return status
 
 
-# ── Deathpin Auto-Builder (legacy compat) ─────────────────────
-
-@app.get("/api/deathpin/status")
-def deathpin_status():
-    tasks_file = os.path.join(DEATHPIN_DIR, "tasks.json")
-    result = {"running": False, "total": 0, "completed": 0, "pending": 0, "in_progress": 0}
-    try:
-        with open(tasks_file, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        tasks = data.get("tasks", [])
-        result["total"] = len(tasks)
-        result["completed"] = sum(1 for t in tasks if t["status"] == "completed")
-        result["pending"] = sum(1 for t in tasks if t["status"] == "pending")
-        result["in_progress"] = sum(1 for t in tasks if t["status"] in ("in_progress", "partial"))
-        # Check if auto-builder is running (recent log file modified in last 15 min)
-        log_dir = os.path.join(DEATHPIN_DIR, "build_logs")
-        if os.path.isdir(log_dir):
-            logs = sorted(
-                [f for f in os.listdir(log_dir) if f.startswith("session_") and f.endswith(".log")],
-                reverse=True,
-            )
-            if logs:
-                latest = os.path.join(log_dir, logs[0])
-                mtime = os.path.getmtime(latest)
-                if (datetime.now().timestamp() - mtime) < 900:
-                    result["running"] = True
-                result["latest_session"] = logs[0]
-    except Exception as e:
-        result["error"] = str(e)
-    return result
-
-@app.get("/api/deathpin/tasks")
-def deathpin_tasks(status: Optional[str] = None, limit: int = 50):
-    tasks_file = os.path.join(DEATHPIN_DIR, "tasks.json")
-    try:
-        with open(tasks_file, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        tasks = data.get("tasks", [])
-        if status:
-            tasks = [t for t in tasks if t["status"] == status]
-        return tasks[-limit:]
-    except Exception as e:
-        raise HTTPException(500, str(e))
-
-@app.get("/api/deathpin/log")
-def deathpin_log(lines: int = 50):
-    log_file = os.path.join(DEATHPIN_DIR, "build_logs", "task_completions.log")
-    try:
-        with open(log_file, "r", encoding="utf-8") as f:
-            all_lines = f.readlines()
-        return {"lines": [l.strip() for l in all_lines[-lines:]]}
-    except FileNotFoundError:
-        return {"lines": []}
+# ── Directives (notes the project page writes) ────────────────
 
 @app.post("/api/deathpin/directive")
 def send_directive(body: DirectiveCreate):
@@ -4148,33 +4049,15 @@ def _resolve_mcp_config(a, config: dict, project_path_unix: str) -> str:
 
 def _generate_auto_build_script(a, config: dict) -> str:
     """Generate an auto_build.sh for any app."""
-    app_id = str(config["app_id"])
     ai_agent = config.get("ai_agent", "claude")
     interval = config.get("interval_minutes", 10) * 60
     timeout = config.get("max_session_minutes", 18) * 60
     prompt = config.get("prompt", "")
     project_path_unix = to_unix_path(a.project_path)
-    project_path_win = a.project_path.replace("/", "\\")
     log_dir = f"{project_path_unix}/auto_build_logs"
     claude_bin = _get_tool_paths()["claude_bin"]
     gemini_bin = _get_tool_paths()["gemini_bin"]
     codex_bin = _get_tool_paths()["codex_bin"]
-
-    # Check if GDD exists
-    gdd_path = os.path.join(a.project_path, "gdd.md")
-    gdd_section = ""
-    if os.path.isfile(gdd_path):
-        gdd_section = f"""
-IMPORTANT: Read gdd.md in the project root. This is the Game Design Document / App Design Document.
-Follow its vision, goals, and specifications when working on tasks or generating ideas.
-"""
-
-    art_bible_path = os.path.join(a.project_path, "design", "art-bible.md")
-    art_bible_section = ""
-    if os.path.isfile(art_bible_path):
-        art_bible_section = """
-IMPORTANT: Also read design/art-bible.md — the visual identity anchor. Every asset you generate (sprites, UI, backgrounds) MUST match its palette, style, and prohibitions.
-"""
 
     status_contract = f"""
 CRITICAL — MANDATORY TASK STATUS CONTRACT (APPLIES TO EVERY TASK YOU PICK):
@@ -4246,7 +4129,7 @@ You MUST follow these steps IN ORDER for EVERY task. Skipping any step is a fail
     if not prompt:
         prompt = f"""You are autonomously working on {a.name} ({a.app_type} project).
 Project path: {a.project_path}
-{gdd_section}{art_bible_section}
+
 STEP 1 - READ TASKS:
 Read tasklist.json in the project root. It has a "tasks" array. Each task has: id, title, description, type, priority, status, response.
 Focus on tasks with status "pending". Work on them in this order:
@@ -4296,11 +4179,11 @@ If this is a buildable project, attempt a build to verify nothing is broken. Do 
 REPEAT: The system will call you again after a break. Leave the project in a good state.
 """
     automation_instructions = _load_automation_instructions()
-    prompt = f"""{prompt}
+    prompt = agent_docs.with_documents(f"""{prompt}
 
 {status_contract}
 {automation_instructions}
-"""
+""", a.project_path, ai_agent)
 
     mcp_config_path = _resolve_mcp_config(a, config, project_path_unix)
     ai_cmd = _build_ai_command(ai_agent, timeout, claude_bin, gemini_bin, codex_bin, project_path_unix, a, mcp_config_path)
@@ -4423,11 +4306,6 @@ def _generate_one_shot_script(a, config: dict) -> str:
     gemini_bin = _get_tool_paths()["gemini_bin"]
     codex_bin = _get_tool_paths()["codex_bin"]
 
-    gdd_path = os.path.join(a.project_path, "gdd.md")
-    gdd_section = ""
-    if os.path.isfile(gdd_path):
-        gdd_section = "\nIMPORTANT: Read gdd.md in the project root for design guidance.\n"
-
     status_contract = f"""
 CRITICAL — MANDATORY TASK STATUS CONTRACT (APPLIES TO EVERY TASK YOU PICK):
 You MUST follow these steps IN ORDER for EVERY task. Skipping any step is a failure.
@@ -4473,7 +4351,7 @@ You MUST follow these steps IN ORDER for EVERY task. Skipping any step is a fail
     if not prompt:
         prompt = f"""You are autonomously working on {a.name} ({a.app_type} project).
 Project path: {a.project_path}
-{gdd_section}
+
 Read tasklist.json, fix pending tasks. Work in this order: urgent first, then oldest (lowest ID) first. Crashes and build failures ALWAYS come first. SKIP any task whose "depends_on" list contains a task id that is not yet "completed" or "built" — work on the blocker first if it is pending.
 Before starting each task, set its "status" to "in_progress" in tasklist.json immediately.
 After completing each task, set "status" to "completed", write what you did in "response", and set "completed_by" to "{ai_agent}".
@@ -4481,11 +4359,11 @@ If you cannot complete a task you started, set "status" to "failed", set "comple
 ONLY generate new tasks if fewer than 5 pending tasks remain. If generating: 3-5 new tasks. SESSION FOCUS: {session_focus_b}. {session_focus_details_b}
 Never generate more than 1 code-quality task (null checks, signal cleanup) per session. ALWAYS prioritize existing tasks over creating new ones."""
     automation_instructions = _load_automation_instructions()
-    prompt = f"""{prompt}
+    prompt = agent_docs.with_documents(f"""{prompt}
 
 {status_contract}
 {automation_instructions}
-"""
+""", a.project_path, ai_agent)
 
     mcp_config_path = _resolve_mcp_config(a, config, project_path_unix)
     ai_cmd = _build_ai_command(ai_agent, timeout, claude_bin, gemini_bin, codex_bin, project_path_unix, a, mcp_config_path)
@@ -4574,16 +4452,6 @@ def _generate_task_script(a, config: dict, task: dict) -> str:
         and "generate" in f"{task.get('title', '')} {task.get('description', '')}".lower()
     )
 
-    gdd_path = os.path.join(a.project_path, "gdd.md")
-    gdd_section = ""
-    if os.path.isfile(gdd_path):
-        gdd_section = "\nIMPORTANT: Read gdd.md in the project root for design guidance.\n"
-
-    art_bible_path = os.path.join(a.project_path, "design", "art-bible.md")
-    art_bible_section = ""
-    if os.path.isfile(art_bible_path):
-        art_bible_section = "\nIMPORTANT: Also read design/art-bible.md for visual direction before generating any asset.\n"
-
     idea_generation_rules = ""
     if is_idea_generation_task:
         brainstorm_knowledge = _load_studio_knowledge("brainstorm")
@@ -4610,7 +4478,7 @@ Follow these standards as you write code. Do NOT write code and plan to fix it i
 
     prompt = f"""You are working on {a.name} ({a.app_type} project).
 Project path: {a.project_path}
-{gdd_section}{art_bible_section}
+
 YOU HAVE ONE SPECIFIC TASK TO DO:
 
 Task #{task_id}: {task_title}
@@ -4634,10 +4502,10 @@ INSTRUCTIONS:
 6. Run appropriate lightweight checks for the change. If a build is needed, request it through the AGB build pipeline, which owns gpu_lane scheduling and version changes. Never start Flutter, Godot, Unity or Gradle builds directly. Report the pipeline's actual result; a timeout or a recent artifact alone is not proof of success. Do not wait synchronously for another pipeline build when this agent is already running inside a build's repair step.
 7. If this task is too large to finish in one session: FIRST create the sub-tasks as new entries in tasklist.json with status "pending" and SAVE. THEN mark this task "divided" with response listing the sub-task IDs. Sub-tasks MUST exist before marking divided.{idea_generation_rules}{coding_rules_section}"""
     automation_instructions = _load_automation_instructions()
-    prompt = f"""{prompt}
+    prompt = agent_docs.with_documents(f"""{prompt}
 
 {automation_instructions}
-"""
+""", a.project_path, ai_agent)
 
     mcp_config_path = _resolve_mcp_config(a, config, project_path_unix)
     ai_cmd = _build_ai_command(ai_agent, timeout, claude_bin, gemini_bin, codex_bin, project_path_unix, a, mcp_config_path)
@@ -4744,9 +4612,11 @@ def _build_ai_command(ai_agent: str, timeout: int, claude_bin: str, gemini_bin: 
         2>&1 | tee "$LOG_FILE"'''
     elif ai_agent == "local":
         ollama_url = get_settings().get("ollama_url", "http://localhost:11434")
+        documents = " ".join(f'"{part}"' for part in agent_docs.aider_read_arguments(a.project_path))
         return f'''export OLLAMA_API_BASE="{ollama_url}" && \\
         timeout {timeout} "{aider_bin}" \\
         --model {local_model} \\
+        {documents} \\
         --message "$(cat "$PROMPT_FILE")" \\
         --yes-always \\
         --no-git \\
@@ -4770,6 +4640,8 @@ def list_automations(request: Request):
             continue
         a = db().get_app(app_id)
         running = app_id in _running_automations and _running_automations[app_id].poll() is None
+        if a is None and not running:
+            continue  # the app is gone; its saved automation stays on disk
         result.append({
             "app_id": app_id,
             "app_name": a.name if a else "Unknown",
@@ -4900,8 +4772,11 @@ def start_automation(app_id: int):
 
     script_name = f"{a.slug}_auto.sh"
     script_path = os.path.join(AUTOMATIONS_DIR, script_name)
-    if not os.path.isfile(script_path):
-        raise HTTPException(404, "Script not found. Recreate automation.")
+    # Written anew at every start, so the run uses the current prompt and is
+    # told about the documents the project has now.
+    os.makedirs(AUTOMATIONS_DIR, exist_ok=True)
+    with open(script_path, "w", newline="\n", encoding="utf-8") as f:
+        f.write(_generate_auto_build_script(a, configs[key]))
 
     with _proc_lock:
         # Kill any existing instances of this script first (prevents duplication)
@@ -6221,263 +6096,6 @@ if __name__ == "__main__":
     uvicorn.run("server:app", host=_s.get("host", "0.0.0.0"), port=int(_s.get("port", 8000)), reload=True)
 
 
-# ---------------------------------------------------------------- yerel uretim
-class GenerateRequest(BaseModel):
-    task: str
-    prompt: str
-    prompt2: str = ""          # ikinci pozitif prompt (jigsaw kipinde guzellik sablonu)
-    negative: str = ""
-    width: int = 0
-    height: int = 0
-    duration: int = 5
-    seed: int | None = None
-    turbo: bool = True
-    image_path: str | None = None
-    source_job: str | None = None
-    client: str | None = None
-    mode: str = "free"         # free | jigsaw
-    category: str = ""         # eski istemcilerden gelebilir, artik yonlendirmede kullanilmaz
-    extras: list[str] = []     # secili prompt ekleri (kadraj, aci, poz, isik)
-    # is akisinin girdi yuvalari (gorev #287): {"image_1": {"job_id": "ab12"},
-    # "video_1": {"path": "C:/.../dans.mp4"}}. Yuva adlari /api/generate/tasks
-    # icindeki "inputs" listesinden gelir.
-    inputs: dict[str, dict] = {}
-    # #337: yerel LLM'e prompt'u isletme secenekleri. Ikisi de kapaliysa hicbir
-    # sey degismez; LLM kapaliysa prompt AYNEN gecer (uretim asla engellenmez).
-    enrich: bool = False       # kisa fikri zengin prompt'a cevir (video ise hareket cumlesi)
-    normalize: bool = False    # kipin ev uslubuna oturt, cop terimleri at
-
-
-class JobMetaRequest(BaseModel):
-    favorite: bool | None = None
-    note: str | None = None
-
-
-class MoveRequest(BaseModel):
-    delta: int = -1            # -1 yukari, +1 asagi
-
-
-class JigsawExportRequest(BaseModel):
-    image_job: str
-    video_job: str | None = None
-    collection: str = ""
-    category: str = ""        # eski istemciler bu adi gonderiyor
-    number: int | None = None
-
-
-class JigsawRejectRequest(BaseModel):
-    image_job: str
-
-
-class FlowStageRequest(BaseModel):
-    """1 -> 2: uretim islerini _Incoming'e tasi ve etiketle."""
-    jobs: list[str]
-    rating: str = "hot"
-    agent: str = "Gemini"
-
-
-class FlowItemsRequest(BaseModel):
-    """Bir akistaki varliklar uzerinde toplu islem."""
-    rating: str = "hot"
-    stage: str = "incoming"
-    ids: list[str] = []
-    collection: str = ""
-    duration: int = 5
-    turbo: bool = True
-    method: str = ""            # #319: CBN asama C cizgi kipi (anyline | qwen); bos = ayar
-    # --- video uretimi (2. akis)
-    prompt: str = ""            # bos = varligin kendi konu prompt'u
-    prompt2: str = ""           # hareket sablonu; bos + rotate = hazir sablonlar
-    negative: str = ""          # bos = derecenin varsayilan video negatifi
-    rotate_templates: bool = False   # "Que All": sablonlari sirayla dagit
-    task: str = ""              # bos = LTX'i sec
-    keep_names: bool = False    # #381: kabulde ozgun dosya adini koru (renumbering yok)
-
-
-class FlowMusicRequest(BaseModel):
-    """Koleksiyon muzigi uretimi (ACE-Step, yerel)."""
-    rating: str = "hot"
-    collections: list[str] = []
-    tags: str = ""              # bos = koleksiyon adindan tema uretilir
-    seconds: float = 30.0
-    overwrite: bool = False
-
-
-class BulkDeleteRequest(BaseModel):
-    ids: list[str]
-    keep_files: bool = False
-
-
-def _gen_ready():
-    if comfy_gen is None:
-        raise HTTPException(503, "Uretim modulu yuklenemedi")
-    return comfy_gen
-
-
-@app.get("/api/generate/tasks")
-def generate_tasks(mode: str = ""):
-    """Istemcinin gosterecegi gorev listesi + kipler + prompt ekleri."""
-    g = _gen_ready()
-    return {"comfy_up": g.comfy_up(), "tasks": g.tasks(mode),
-            "modes": g.modes(), "extras": g.extras()}
-
-
-@app.get("/api/generate/workflows")
-def generate_workflows():
-    """ComfyUI klasorundeki tum is akislari + manifest'te tanimli mi."""
-    return {"workflows": _gen_ready().available_workflows()}
-
-
-@app.get("/api/generate/queue")
-def generate_queue():
-    """Kuyrugun anlik hali: calisan is + bekleyenler, sirasiyla."""
-    g = _gen_ready()
-    st = g.queue_state()
-    st["comfy_up"] = g.comfy_up()
-    return st
-
-
-@app.post("/api/generate/queue/clear")
-def generate_queue_clear():
-    return {"cancelled": _gen_ready().clear_queue()}
-
-
-@app.get("/api/generate")
-def generate_list(limit: int = 30, client: str | None = None,
-                  mode: str | None = None, favorites: bool = False):
-    return {"jobs": _gen_ready().list_jobs(limit, client, mode, favorites)}
-
-
-@app.post("/api/generate")
-def generate_submit(body: GenerateRequest):
-    g = _gen_ready()
-    prompt = body.prompt
-    # #337: yerel prompt yazari - istege bagli, sessizce basarisiz olur.
-    if body.enrich or body.normalize:
-        try:
-            from core import prompt_smith as PS
-            spec = g._task(body.task) or {}
-            if body.enrich:
-                prompt = (PS.motion(prompt) if spec.get("is_video")
-                          else PS.enrich(prompt, body.mode))
-            if body.normalize:
-                prompt = PS.normalize(prompt, body.mode)
-        except Exception:
-            prompt = body.prompt         # LLM patlarsa uretim yine de kosar
-    try:
-        return g.submit(body.task, prompt, prompt2=body.prompt2,
-                        negative=body.negative,
-                        width=body.width, height=body.height, duration=body.duration,
-                        seed=body.seed, turbo=body.turbo, image_path=body.image_path,
-                        source_job=body.source_job, client=body.client,
-                        mode=body.mode, category=body.category, extras=body.extras,
-                        inputs=body.inputs)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    except RuntimeError as e:
-        raise HTTPException(503, str(e))
-
-
-class GenerateUploadRequest(BaseModel):
-    """Girdi yuvasi icin dosya yukleme (gorev #287 'Dosyadan sec').
-
-    Telefon sunucudaki dosya yollarini bilmez; secilen dosya base64 olarak
-    gelir, sunucu data/generated/_uploads altina yazar ve yolu doner.
-    """
-    name: str = ""             # ozgun dosya adi - uzantisi tur denetiminde kullanilir
-    data: str = ""             # base64 (data: URL on eki kabul edilir)
-
-
-_GEN_UPLOAD_MAX = 96 * 1024 * 1024      # 96 MB - video da gelebilir
-
-
-@app.post("/api/generate/upload")
-def generate_upload(body: GenerateUploadRequest):
-    """Yerel bir dosyayi sunucuya alir; girdi yuvasina verilecek yolu doner."""
-    import base64 as _b64
-    import uuid as _uuid
-    g = _gen_ready()
-    ext = os.path.splitext(body.name or "")[1].lower()
-    if ext not in g.input_extensions():
-        raise HTTPException(415, "desteklenmeyen dosya turu: %s" % (ext or "(uzantisiz)"))
-    ham = body.data.split(",", 1)[-1] if body.data.startswith("data:") else body.data
-    try:
-        blob = _b64.b64decode(ham)
-    except Exception:
-        raise HTTPException(400, "dosya cozulemedi (base64 bekleniyor)")
-    if not blob:
-        raise HTTPException(400, "dosya bos")
-    if len(blob) > _GEN_UPLOAD_MAX:
-        raise HTTPException(413, "dosya cok buyuk (en fazla %d MB)"
-                            % (_GEN_UPLOAD_MAX // (1024 * 1024)))
-    hedef = os.path.join(g.OUT_DIR, "_uploads")
-    os.makedirs(hedef, exist_ok=True)
-    yol = os.path.join(hedef, _uuid.uuid4().hex[:12] + ext)
-    with open(yol, "wb") as fh:
-        fh.write(blob)
-    return {"path": yol, "name": os.path.basename(body.name), "size": len(blob)}
-
-
-@app.post("/api/generate/delete")
-def generate_delete_many(body: BulkDeleteRequest):
-    """Toplu silme - galerideki coklu secim bunu kullanir."""
-    g = _gen_ready()
-    done = [i for i in body.ids if g.delete_job(i, remove_file=not body.keep_files)]
-    return {"deleted": done, "count": len(done)}
-
-
-# --------------------------------------------------------------- jigsaw kipi
-# r2manager'in Incoming -> Accept / Reject akisinin sunucu tarafi.
-@app.get("/api/jigsaw/collections")
-def jigsaw_collections():
-    """Hot Jigsaw havuzundaki koleksiyonlar + siradaki numaralari."""
-    c = _gen_ready().jigsaw_collections()
-    return {"collections": c, "categories": c}   # 'categories' eski istemciler icin
-
-
-@app.get("/api/jigsaw/categories")
-def jigsaw_categories_legacy():
-    return jigsaw_collections()
-
-
-@app.get("/api/jigsaw/pending")
-def jigsaw_pending():
-    """Kabul bekleyen gorsel+video ciftleri."""
-    return {"pending": _gen_ready().jigsaw_pending()}
-
-
-@app.post("/api/jigsaw/accept")
-def jigsaw_accept(body: JigsawExportRequest):
-    """Cifti havuza <n>.jpg / <n>.mp4 / <n>.webp olarak yazar."""
-    try:
-        return _gen_ready().jigsaw_accept(body.image_job, body.video_job,
-                                          body.collection or body.category,
-                                          body.number)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@app.post("/api/jigsaw/reject")
-def jigsaw_reject(body: JigsawRejectRequest):
-    """Cifti tumuyle siler (gorsel + ona bagli videolar)."""
-    return _gen_ready().jigsaw_reject(body.image_job)
-
-
-@app.post("/api/jigsaw/export")
-def jigsaw_export_legacy(body: JigsawExportRequest):
-    return jigsaw_accept(body)
-
-
-# ------------------------------------------------- jigsaw dort akisli hat
-# Akis islemlerinin sunucu tarafi; telefon da
-# ayni akisi kullanabilsin diye. Uzun isler (etiketleme, webp, push) arka
-# planda calisir, istemci /op ile ilerlemeyi izler.
-def _flow():
-    if jigsaw_flow is None:
-        raise HTTPException(503, "Jigsaw akis modulu yuklenemedi")
-    return jigsaw_flow
-
-
 def _flow_call(fn, *a, **kw):
     try:
         return fn(*a, **kw)
@@ -6487,326 +6105,10 @@ def _flow_call(fn, *a, **kw):
         raise HTTPException(400, "eksik ayar: %s" % e)
 
 
-@app.get("/api/services/side")
-def side_services_status():
-    """ComfyUI ve LAN sitesinin anlik durumu."""
-    if yan_servisler is None:
-        raise HTTPException(503, "Yan servis modulu yuklenemedi")
-    return yan_servisler.status()
-
-
-@app.post("/api/services/side/start")
-def side_services_start():
-    """Kapali olanlari elle baslatir (acilistaki isin aynisi)."""
-    if yan_servisler is None:
-        raise HTTPException(503, "Yan servis modulu yuklenemedi")
-    yan_servisler.start_all()
-    return {"started": True}
-
-
-@app.get("/api/jigsaw/profiles")
-def jigsaw_profiles():
-    """Dropdown profilleri (hot/kid) - masaustuyle TEK dosya paylasilir."""
-    return _flow().profiles()
-
-
-class JigsawRollRequest(BaseModel):
-    """#353: tutarli karistirma - kilitli alanlar aynen kalir, n adet secim doner."""
-    rating: str = "hot"
-    values: dict = {}
-    locks: list[str] = []
-    n: int = 1
-
-
-@app.post("/api/jigsaw/roll")
-def jigsaw_roll(body: JigsawRollRequest):
-    """#353: secenek dosyasindaki etiket/kurallarla CELISMEYEN rastgele secim
-    (mekan-hava-kimlik-kiyafet-poz uyumu). Uygulama ve LAN ayni ucu
-    kullanir; eski istemciler yerel karistirmaya duser."""
-    from core import jigsaw_roll as JR
-    try:
-        return {"rating": body.rating, "rolls": JR.roll(body.rating, body.values, body.locks, body.n)}
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@app.get("/api/jigsaw/flow/ratings")
-def jigsaw_flow_ratings():
-    f = _flow()
-    return {"ratings": f.ratings(),
-            "paths": {r["id"]: _flow_call(f.paths, r["id"]) for r in f.ratings()}}
-
-
-@app.get("/api/jigsaw/flow/collections")
-def jigsaw_flow_collections(rating: str = "hot"):
-    return _flow_call(_flow().collections, rating)
-
-
-@app.get("/api/jigsaw/flow/list")
-def jigsaw_flow_list(rating: str = "hot", stage: str = "incoming",
-                     collection: str = "", limit: int = 200, offset: int = 0):
-    """Bir akisin varliklari - sayfali."""
-    return _flow_call(_flow().list_items, rating, stage, collection, limit, offset)
-
-
-@app.get("/api/jigsaw/flow/thumb")
-def jigsaw_flow_thumb(rating: str, stage: str, id: str, size: int = 360):
-    t = _flow_call(_flow().thumb, rating, stage, id, max(64, min(1024, size)))
-    if not t:
-        raise HTTPException(404, "Onizleme yok")
-    return FileResponse(t, media_type="image/jpeg",
-                        headers={"Cache-Control": "public, max-age=604800"})
-
-
-@app.get("/api/jigsaw/flow/file")
-def jigsaw_flow_file(rating: str, stage: str, id: str, kind: str = "image"):
-    p = _flow_call(_flow().item_path, rating, stage, id, kind)
-    if not p:
-        raise HTTPException(404, "Dosya yok")
-    tip = GENERATED_MEDIA_TYPES.get(os.path.splitext(p)[1].lower(),
-                                    "application/octet-stream")
-    return FileResponse(p, media_type=tip, filename=os.path.basename(p))
-
-
-@app.post("/api/jigsaw/flow/stage")
-def jigsaw_flow_stage(body: FlowStageRequest):
-    """1 -> 2. Gorselleri _Incoming'e yazar ve EXIF etiketini isler."""
-    if not body.jobs:
-        raise HTTPException(400, "is secilmedi")
-    return {"op": _flow_call(_flow().stage_jobs, body.jobs, body.rating, body.agent)}
-
-
-@app.get("/api/jigsaw/flow/video-templates")
-def jigsaw_flow_video_templates(rating: str = "hot"):
-    """2. akistaki hazir hareket sablonlari + varsayilan negatif."""
-    return _flow_call(_flow().video_templates, rating)
-
-
-@app.post("/api/jigsaw/flow/video")
-def jigsaw_flow_video(body: FlowItemsRequest):
-    """2. akis: secili gorseller icin LTX video isi acar.
-
-    rotate_templates=true ("Que All") hazir sablonlari siradaki varliga
-    sirayla dagitir; boylece parti tek tip olmaz.
-    """
-    return _flow_call(_flow().make_videos, body.rating, body.ids,
-                      body.duration, body.turbo, body.prompt, body.prompt2,
-                      body.negative, body.rotate_templates, body.task)
-
-
-@app.post("/api/jigsaw/flow/accept")
-def jigsaw_flow_accept(body: FlowItemsRequest):
-    """2 -> 3. Koleksiyona <n>.jpg / .mp4 / .webp olarak tasir.
-
-    keep_names=true numaralandirmaz, ozgun adi korur (#381, r2manager "Save
-    Accept"): kovadaki mevcut <n>.jpg icin uretilen video <n>.mp4 olarak doner.
-    """
-    if not body.ids:
-        raise HTTPException(400, "varlik secilmedi")
-    return {"op": _flow_call(_flow().accept, body.rating, body.ids, body.collection,
-                             body.keep_names)}
-
-
-@app.post("/api/jigsaw/flow/match")
-def jigsaw_flow_match(body: FlowItemsRequest):
-    """#381: 2. akistaki videolari ilk karelerine bakarak gorselleriyle esler."""
-    return {"op": _flow_call(_flow().match_videos, body.rating)}
-
-
-@app.get("/api/jigsaw/flow/bundle")
-def jigsaw_flow_bundle(rating: str, stage: str, ids: str):
-    """#381: secili varliklarla birlikte SILINECEK dosyalar (onay penceresi icin)."""
-    liste = [x for x in (ids or "").split(",") if x.strip()]
-    if not liste:
-        raise HTTPException(400, "varlik secilmedi")
-    return _flow_call(_flow().bundle, rating, stage, liste)
-
-
-@app.post("/api/jigsaw/flow/push")
-def jigsaw_flow_push(body: FlowItemsRequest):
-    """3 -> 4. R2'ye yukler ve Pushed'a tasir. GERI ALINAMAZ."""
-    if not body.ids:
-        raise HTTPException(400, "varlik secilmedi")
-    return {"op": _flow_call(_flow().push, body.rating, body.ids)}
-
-
-@app.post("/api/jigsaw/flow/webp")
-def jigsaw_flow_webp(body: FlowItemsRequest):
-    """3. akista videosu olup webp'i olmayanlar icin webp uretir."""
-    return {"op": _flow_call(_flow().webp_missing, body.rating, body.collection)}
-
-
-@app.get("/api/jigsaw/flow/webp")
-def jigsaw_flow_webp_status(rating: str = "hot", collection: str = ""):
-    """#381: webp ikizi eksik video sayisi - dugmeyi bosuna basmamak icin."""
-    return _flow_call(_flow().webp_status, rating, collection)
-
-
-@app.post("/api/jigsaw/flow/retag")
-def jigsaw_flow_retag(body: FlowStageRequest):
-    """2. akistaki varliklari yeniden etiketler (jobs alani = varlik id'leri)."""
-    if not body.jobs:
-        raise HTTPException(400, "varlik secilmedi")
-    return {"op": _flow_call(_flow().retag, body.rating, body.jobs, body.agent)}
-
-
-@app.get("/api/jigsaw/flow/meta")
-def jigsaw_flow_meta(rating: str, stage: str, id: str):
-    """Bir varligin EXIF etiketleri + yan dosyasi (telefondaki Etiket dugmesi)."""
-    return _flow_call(_flow().item_meta, rating, stage, id)
-
-
-@app.post("/api/jigsaw/flow/delete-video")
-def jigsaw_flow_delete_video(body: FlowItemsRequest):
-    """Yalniz mp4 + webp'i siler; gorsel kalir, yeniden video uretilebilir."""
-    if not body.ids:
-        raise HTTPException(400, "varlik secilmedi")
-    return _flow_call(_flow().remove_video, body.rating, body.stage, body.ids)
-
-
-@app.post("/api/jigsaw/flow/delete")
-def jigsaw_flow_delete(body: FlowItemsRequest):
-    if not body.ids:
-        raise HTTPException(400, "varlik secilmedi")
-    return _flow_call(_flow().remove, body.rating, body.stage, body.ids)
-
-
-@app.get("/api/jigsaw/flow/music")
-def jigsaw_flow_music_status(rating: str = "hot"):
-    """Koleksiyon muzikleri: hangisinde var, model hazir mi."""
-    return _flow_call(_flow().music_status, rating)
-
-
-@app.post("/api/jigsaw/flow/music")
-def jigsaw_flow_music(body: FlowMusicRequest):
-    """Secili koleksiyonlar icin yerel ACE-Step ile mp3 uretir."""
-    if not body.collections:
-        raise HTTPException(400, "koleksiyon secilmedi")
-    return {"op": _flow_call(_flow().make_music, body.rating, body.collections,
-                             body.tags, body.seconds, body.overwrite)}
-
-
-class MusicRequest(BaseModel):
-    """Game music (ACE-Step, local): one queued job per track."""
-    out_dir: str
-    tracks: list[dict] = []     # [{"name": ..., "tags": ..., "seconds"?: ...}]
-    seconds: float = 60.0
-
-
-@app.post("/api/music/generate")
-def music_generate(body: MusicRequest):
-    if not body.tracks:
-        raise HTTPException(400, "no tracks")
-    from core import music_gen
-    try:
-        return {"op": music_gen.start(body.tracks, body.out_dir, body.seconds)}
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@app.get("/api/music/op/{op_id}")
-def music_op(op_id: str):
-    from core import music_gen
-    o = music_gen.status(op_id)
-    if not o:
-        raise HTTPException(404, "no such op")
-    return o
-
-
-@app.get("/api/jigsaw/flow/ops")
-def jigsaw_flow_ops():
-    return {"ops": _flow().ops(), "videos": _flow().pending_videos()}
-
-
-@app.get("/api/jigsaw/flow/op/{op_id}")
-def jigsaw_flow_op(op_id: str):
-    o = _flow().op_status(op_id)
-    if not o:
-        raise HTTPException(404, "Islem bulunamadi")
-    return o
-
-
-@app.get("/api/generate/{job_id}")
-def generate_status(job_id: str):
-    j = _gen_ready().get_job(job_id)
-    if not j:
-        raise HTTPException(404, "Is bulunamadi")
-    return j
-
-
-@app.delete("/api/generate/{job_id}")
-def generate_delete(job_id: str, keep_file: bool = False):
-    if not _gen_ready().delete_job(job_id, remove_file=not keep_file):
-        raise HTTPException(404, "Is bulunamadi")
-    return {"deleted": job_id}
-
-
-@app.post("/api/generate/{job_id}/cancel")
-def generate_cancel(job_id: str):
-    if not _gen_ready().cancel_job(job_id):
-        raise HTTPException(400, "Is iptal edilebilir durumda degil")
-    return {"cancelled": job_id}
-
-
-@app.post("/api/generate/{job_id}/move")
-def generate_move(job_id: str, body: MoveRequest):
-    if not _gen_ready().move_job(job_id, body.delta):
-        raise HTTPException(400, "Is kuyrukta degil veya zaten ucta")
-    return _gen_ready().queue_state()
-
-
-@app.post("/api/generate/{job_id}/meta")
-def generate_meta(job_id: str, body: JobMetaRequest):
-    j = _gen_ready().set_meta(job_id, favorite=body.favorite, note=body.note)
-    if not j:
-        raise HTTPException(404, "Is bulunamadi")
-    return j
-
-
-@app.get("/api/generate/{job_id}/thumb")
-def generate_thumb(job_id: str, size: int = 360):
-    """Galeri icin kucuk JPEG onizleme (video islerde ilk kare)."""
-    t = _gen_ready().thumb(job_id, max(64, min(1024, size)))
-    if not t:
-        raise HTTPException(404, "Onizleme yok")
-    return FileResponse(t, media_type="image/jpeg",
-                        headers={"Cache-Control": "public, max-age=604800"})
-
-
-# Uretim ciktilarinin tipleri. Gorev eklerinin beyaz listesi (ATTACHMENT_MEDIA_TYPES)
-# video icermez - o liste kullanicidan gelen dosyalar icin bir guvenlik kontrolu;
-# buradaki dosyalari ise ComfyUI uretti, kapsami ayri tutuyoruz.
-GENERATED_MEDIA_TYPES = {
-    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-    ".webp": "image/webp", ".gif": "image/gif",
-    ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
-    ".mp3": "audio/mpeg", ".wav": "audio/wav", ".flac": "audio/flac",
-    ".ogg": "audio/ogg", ".opus": "audio/ogg", ".m4a": "audio/mp4", ".aac": "audio/aac",
-}
-
-
-@app.get("/api/generate/{job_id}/file")
-def generate_file(job_id: str):
-    f = _gen_ready().job_file(job_id)
-    if not f:
-        raise HTTPException(404, "Cikti hazir degil")
-    ext = os.path.splitext(f)[1].lower()
-    return FileResponse(f, media_type=GENERATED_MEDIA_TYPES.get(ext, "application/octet-stream"),
-                        filename=os.path.basename(f), content_disposition_type="inline")
-
-
-# ------------------------------------------------- CBN (color-by-number) hatti
-# Jigsaw hattinin ikizi: 1 uretim (mode="cbn") -> 2 Gelen (etiket) -> 3 Hazir
-# (Opus + SAM3 [+ Qwen cizgi] insa) -> 4 Push. Uzun isler arka planda, /op ile.
-def _cbn():
-    if cbn_flow is None:
-        raise HTTPException(503, "CBN akis modulu yuklenemedi")
-    return cbn_flow
-
-
+# ------------------------------------------------- Sira ve Unity incelemesi
 @app.get("/api/gpu/queue")
 def gpu_queue():
-    """Ekran karti seridi: calisan is + bekleyenler (uretim, etiketleme, CBN insa, muzik)."""
+    """Ekran karti seridi: calisan is + bekleyenler (derleme, Unity incelemesi, etiketleme)."""
     from core import gpu_lane
     return gpu_lane.status()
 
@@ -7124,9 +6426,8 @@ def r2_op_cancel(op_id: str):
 
 @app.get("/api/queue")
 def unified_queue():
-    """#299: TEK Sira ekrani. Serit biletleri (op ilerlemesi eklenmis) +
-    comfy_gen kuyrugunda bekleyen isler tek govdede:
-    {"running": bilet|null, "waiting": [bilet], "comfy_pending": [is],
+    """#299: TEK Sira ekrani. Serit biletleri, op ilerlemesi eklenmis:
+    {"running": bilet|null, "waiting": [bilet], "comfy_pending": [],
      "depth": int, "recent": [bilet]}. Bilet: {id,kind,label,op_id,job_id,
      total,queued_at,...,"op":{done,total,message,...}|null,"job":{...}|null}."""
     from core import queue_view
@@ -7134,7 +6435,7 @@ def unified_queue():
 
 
 class QueueCancelRequest(BaseModel):
-    """#352: birlesik siradan iptal - bilet, op ya da comfy isi kimligiyle."""
+    """#352: birlesik siradan iptal - bilet, op ya da derleme kimligiyle."""
     ticket_id: str = ""
     op_id: str = ""
     job_id: str = ""
@@ -7144,14 +6445,14 @@ class QueueCancelRequest(BaseModel):
 def unified_queue_cancel(body: QueueCancelRequest):
     """#352: Sira ekranindaki HER SATIR iptal edilebilir.
 
-    * comfy isi (job_id): kuyruktan cikar / calisani keser (comfy_gen.cancel_job)
-    * akis op'u (op_id): op defterine bayrak + actigi comfy isleri + serit bileti
-      (jigsaw_flow.cancel_op); govde bir sonraki ilerleme adiminda durur
+    * derleme (job_id "build:<app_id>"): derleme motoru uzerinden iptal
+    * op (op_id): op defterine bayrak + serit bileti (background_ops.cancel_op);
+      govde bir sonraki ilerleme adiminda durur
     * yalniz bilet (ticket_id): bilet op/is tasiyorsa onlara cevrilir, bekleyen
       bilet seritten dusurulur
     """
     from core import gpu_lane
-    from core import jigsaw_flow as JF
+    from core import background_ops
     op_id, job_id = (body.op_id or "").strip(), (body.job_id or "").strip()
     tid = (body.ticket_id or "").strip()
     if tid and not (op_id or job_id):
@@ -7167,13 +6468,8 @@ def unified_queue_cancel(body: QueueCancelRequest):
             out["job"] = bool(deploy_engine().cancel(int(job_id.split(":", 1)[1])).get("ok"))
         except ValueError:
             raise HTTPException(400, "gecersiz build kimligi")
-    elif job_id:
-        try:
-            out["job"] = bool(_gen_ready().cancel_job(job_id))
-        except Exception:
-            out["job"] = False
     if op_id:
-        out["op"] = JF.cancel_op(op_id)
+        out["op"] = background_ops.cancel_op(op_id)
     if tid:
         out["ticket"] = gpu_lane.cancel_ticket(ticket_id=tid)
     out["ok"] = bool(out["job"] or (out["op"] or {}).get("ok")
@@ -7182,1287 +6478,3 @@ def unified_queue_cancel(body: QueueCancelRequest):
         raise HTTPException(400, (out["op"] or {}).get("detail")
                             or "iptal edilecek is bulunamadi")
     return out
-
-
-@app.get("/api/cbn/profiles")
-def cbn_profiles():
-    return _flow_call(_cbn().profiles)
-
-
-@app.get("/api/cbn/flow/ratings")
-def cbn_flow_ratings():
-    """Dereceler + klasor kokleri."""
-    f = _cbn()
-    return {"ratings": _flow_call(f.ratings),
-            "paths": {r["id"]: _flow_call(f.paths, r["id"]) for r in f.ratings()}}
-
-
-@app.get("/api/cbn/flow/collections")
-def cbn_flow_collections(rating: str = "hot"):
-    return _flow_call(_cbn().collections, rating)
-
-
-@app.get("/api/cbn/flow/list")
-def cbn_flow_list(rating: str = "hot", stage: str = "incoming",
-                  collection: str = "", limit: int = 200, offset: int = 0):
-    return _flow_call(_cbn().list_items, rating, stage, collection, limit, offset)
-
-
-@app.get("/api/cbn/flow/meta")
-def cbn_flow_meta(rating: str, stage: str, id: str):
-    """#318: EXIF etiketleri + yan dosya + Gelen ara ciktilari (nesne listesi,
-    SAM/cizgi var mi). Gelen on izlemesi "Nesneler" sekmesini bundan doldurur."""
-    return _flow_call(_cbn().item_meta, rating, stage, id)
-
-
-@app.get("/api/cbn/flow/thumb")
-def cbn_flow_thumb(rating: str, stage: str, id: str, kind: str = "image", size: int = 360):
-    # #318: kind=lineart|segments Gelen'de de calisir (ara ciktilar <stem>.work/)
-    t = _flow_call(_cbn().thumb, rating, stage, id, kind, max(64, min(1024, size)))
-    if not t:
-        raise HTTPException(404, "Onizleme yok")
-    return FileResponse(t, media_type="image/jpeg",
-                        headers={"Cache-Control": "public, max-age=604800"})
-
-
-@app.get("/api/cbn/flow/file")
-def cbn_flow_file(rating: str, stage: str, id: str, kind: str = "image"):
-    p = _flow_call(_cbn().item_path, rating, stage, id, kind)
-    if not p:
-        raise HTTPException(404, "Dosya yok")
-    tip = GENERATED_MEDIA_TYPES.get(os.path.splitext(p)[1].lower(), "application/octet-stream")
-    if p.endswith(".svg"):
-        tip = "image/svg+xml"
-    elif p.endswith(".json"):
-        tip = "application/json"
-    return FileResponse(p, media_type=tip, filename=os.path.basename(p))
-
-
-@app.post("/api/cbn/flow/stage")
-def cbn_flow_stage(body: FlowStageRequest):
-    """1 -> 2. Uretim islerini Gelen'e yazar ve EXIF etiketler."""
-    if not body.jobs:
-        raise HTTPException(400, "is secilmedi")
-    return {"op": _flow_call(_cbn().stage_jobs, body.jobs, body.rating, body.agent)}
-
-
-@app.post("/api/cbn/flow/retag")
-def cbn_flow_retag(body: FlowStageRequest):
-    """Gelen'deki varliklari yeniden etiketler (jobs alani = varlik id'leri)."""
-    if not body.jobs:
-        raise HTTPException(400, "varlik secilmedi")
-    return {"op": _flow_call(_cbn().retag, body.rating, body.jobs, body.agent)}
-
-
-@app.post("/api/cbn/flow/objects")
-def cbn_flow_objects(body: FlowItemsRequest):
-    """Asama A: secili Gelen varliklari icin nesne listesi (parti halinde)."""
-    if not body.ids:
-        raise HTTPException(400, "varlik secilmedi")
-    return {"op": _flow_call(_cbn().stage_objects, body.rating, body.ids)}
-
-
-@app.post("/api/cbn/flow/sam")
-def cbn_flow_sam(body: FlowItemsRequest):
-    """Asama B: SAM3 maskeleri (parti halinde, model bir kez yuklenir)."""
-    if not body.ids:
-        raise HTTPException(400, "varlik secilmedi")
-    return {"op": _flow_call(_cbn().stage_sam, body.rating, body.ids)}
-
-
-@app.post("/api/cbn/flow/lineart")
-def cbn_flow_lineart(body: FlowItemsRequest):
-    """Asama C (hot): cizgi sayfasi (parti halinde).
-    #319: body.method = anyline (varsayilan) | qwen; bos = settings hot_cbn.lineart."""
-    if not body.ids:
-        raise HTTPException(400, "varlik secilmedi")
-    return {"op": _flow_call(_cbn().stage_lineart, body.rating, body.ids, body.method)}
-
-
-@app.post("/api/cbn/flow/build")
-def cbn_flow_build(body: FlowItemsRequest):
-    """2 -> 3. Secili Gelen varliklarini koleksiyona insa eder (uzun surer)."""
-    if not body.ids:
-        raise HTTPException(400, "varlik secilmedi")
-    return {"op": _flow_call(_cbn().build, body.rating, body.ids, body.collection)}
-
-
-@app.post("/api/cbn/flow/push")
-def cbn_flow_push(body: FlowItemsRequest):
-    """3 -> 4. R2'ye yukler ve Pushed'a tasir. GERI ALINAMAZ."""
-    if not body.ids:
-        raise HTTPException(400, "varlik secilmedi")
-    return {"op": _flow_call(_cbn().push, body.rating, body.ids)}
-
-
-@app.post("/api/cbn/flow/delete")
-def cbn_flow_delete(body: FlowItemsRequest):
-    if not body.ids:
-        raise HTTPException(400, "varlik secilmedi")
-    return _flow_call(_cbn().remove, body.rating, body.stage, body.ids)
-
-
-@app.get("/api/cbn/flow/ops")
-def cbn_flow_ops():
-    return {"ops": _flow().ops()}
-
-
-@app.get("/api/cbn/flow/op/{op_id}")
-def cbn_flow_op(op_id: str):
-    o = _flow().op_status(op_id)
-    if not o:
-        raise HTTPException(404, "islem yok")
-    return o
-
-
-# ------------------------------------------------- Kart Modu (gorev #321)
-# Hot Card Games koleksiyon kartlari. Kullanicinin dort asamasi (design/kart_modu.md
-# bolum 0): 1 Still -> 2 Video (LTX i2v) -> 3 WebP (SAM3 kesim + sheet) -> 4 Push
-# (manifest push'un ICINDE uretilir, once dosyalar sonra manifest; geri alinamaz).
-# Iki tur: card (Normal) ve dealer (Krupiye). Uzun isler arka planda, /op ile.
-def _card():
-    if card_flow is None:
-        raise HTTPException(503, "Kart akis modulu yuklenemedi")
-    return card_flow
-
-
-class CardCollectionCreateRequest(BaseModel):
-    id: str
-    name: str = ""
-    theme: str = ""
-    jokers: int = 0               # 0 | 2
-    kind: str = "card"            # card | dealer (dealer bu uctan da acilabilir)
-    style: str = "realistic"
-    gesture: str = "idle"         # #324: krupiye varsayilan jesti
-    outfit: str = ""              # #324: krupiye kiyafeti (bos = rotasyondan)
-
-
-class CardDealerCreateRequest(BaseModel):
-    """#323/#324: `id` ya da `name` ile krupiye acilir."""
-    id: str = ""
-    name: str = ""
-    theme: str = ""
-    gesture: str = "idle"
-    outfit: str = ""
-
-
-class CardStageRequest(BaseModel):
-    """Uretilenler'den bir isi rutbenin still'i yapar (rutbe bos = Gelen klasoru)."""
-    collection: str = ""
-    rank: str = ""
-    job_id: str = ""
-    file: str = ""
-    kind: str = "card"
-
-
-class CardStillsRequest(BaseModel):
-    collection: str
-    ranks: list[str] = []
-    kind: str = "card"
-    n: int = 1
-
-
-class CardRewriteRequest(BaseModel):
-    collection: str
-    kind: str = "card"
-    theme: str = ""
-
-
-class CardTemplateRequest(BaseModel):
-    collection: str
-    rank: str
-    kind: str = "card"
-    template: dict = {}          # eksen degerleri + locked[] + manual
-
-
-class CardAxisRequest(BaseModel):
-    collection: str
-    axis: str
-    value: str
-    kind: str = "card"
-    lock: bool = True
-    ranks: list[str] = []
-
-
-class CardRollRequest(BaseModel):
-    collection: str
-    kind: str = "card"
-    ranks: list[str] = []        # bos = hepsi
-    axes: list[str] = []         # bos = butun eksenler
-
-
-class CardSettingsRequest(BaseModel):
-    collection: str
-    kind: str = "card"
-    model: str | None = None          # zimage | qwen
-    face_detail: bool | None = None   # yuz rotusu acik/kapali
-    video_engine: str | None = None   # #357: ltx | wan
-
-
-class CardThemeRequest(BaseModel):
-    collection: str
-    theme: str
-    kind: str = "card"
-
-
-class PromptSmithRequest(BaseModel):
-    """#337: butun kiplerin ortak prompt yazari - tek uc, bes is."""
-    op: str                      # enrich | normalize | variants | motion | looks
-    prompt: str = ""
-    mode: str = "free"           # free | jigsaw | cbn | card | character
-    n: int = 3                   # variants
-    hint: str = ""               # enrich ipucu / motion ipucu
-    subject: str = ""            # motion: goruntudeki ozne
-    theme: str = ""              # looks
-    ranks: list[str] = []        # looks
-    kind: str = "card"           # looks: card | dealer
-
-
-class CardPickRequest(BaseModel):
-    collection: str
-    rank: str
-    file: str
-    kind: str = "card"
-
-
-class CardEditRequest(BaseModel):
-    collection: str
-    rank: str
-    prompt: str
-    kind: str = "card"
-    nsfw: bool = False      # #361: MCNL LoRA'li duzenleme (sinirsiz)
-
-
-class CardAnimDeleteRequest(BaseModel):
-    collection: str
-    rank: str
-    anim: str
-    kind: str = "card"
-
-
-class CardAnimateRequest(BaseModel):
-    collection: str
-    ranks: list[str] = []
-    gesture: str = "idle"   # hazir anahtar YA DA serbest hareket cumlesi (#335)
-    kind: str = "card"
-    anim: str = ""          # #338: bos/idle = kokteki ana animasyon
-    pool_only: bool = False  # #357: True = yalniz havuza, etiket atama yok
-    engine: str = ""         # #357: ltx | wan (bos = koleksiyon ayari)
-
-
-class CardVideoAssignRequest(BaseModel):
-    """#357: havuzdaki videoyu bir animasyon etiketine ata."""
-    collection: str
-    rank: str
-    video: str
-    tag: str = "idle"
-    kind: str = "card"
-
-
-class CardCutRequest(BaseModel):
-    collection: str
-    ranks: list[str] = []
-    mode: str = "sam"             # sam | hybrid (eski yesil Grok masterlari)
-    kind: str = "card"
-    dealers_v3: bool = False
-    anim: str = ""          # #338: bos/idle = kokteki ana animasyon; "*" = videosu olan hepsi (#362)
-
-
-class CardAnimateSetRequest(BaseModel):
-    """#362: secili kartlarin her birine ANIM_SET (idle + victory) uretir."""
-    collection: str
-    ranks: list[str] = []
-    kind: str = "card"
-    engine: str = ""
-
-
-class CardReanimateRequest(BaseModel):
-    """Gece modu: still -> i2v -> kesim tek zincirde. collection "all" = hepsi."""
-    collection: str = "all"
-    gesture: str = "idle"
-    kind: str = "card"
-    include_dealers: bool = False
-    dealers_v3: bool = False
-    restill_first: bool = False   # #325: once yesil fonlari duz acik griye al
-    realify_first: bool = False   # #325: once anime koleksiyonlari gercekci yap
-
-
-class CardRestillRequest(BaseModel):
-    """#325: yesil fonlu still'leri duz acik gri studyo fonuna cevirir.
-    `force` zaten gri olanlari da yeniden isler (varsayilan: atlanir)."""
-    collection: str = "all"
-    kind: str = "card"
-    include_dealers: bool = True
-    force: bool = False
-    ranks: list[str] = []
-
-
-class CardRealifyRequest(BaseModel):
-    """#325: anime stilli koleksiyonun still'lerini gercekci kadina cevirir
-    (edit_qwen). Koleksiyonun id/ad'i degismez, yalniz gorseller + `style`."""
-    collection: str
-    kind: str = "card"
-    ranks: list[str] = []
-
-
-class CardRecutRequest(BaseModel):
-    collection: str = "all"
-    kind: str = "card"
-    include_dealers: bool = False
-    dealers_v3: bool = False
-
-
-class CardManifestRequest(BaseModel):
-    """Kuru calisma / onizleme: manifest'i uretir ama YUKLEMEZ."""
-    dealers_v3: bool = False
-    out_dir: str = ""
-    published_only: bool = False
-
-
-class CardPushRequest(BaseModel):
-    collection: str
-    kind: str = "card"
-    ranks: list[str] = []
-    dealers_v3: bool = False
-
-
-class CardMigrateRequest(BaseModel):
-    """Grok masterlarini card.root altina KOPYALAR (kaynak silinmez)."""
-    collection: str = ""
-    include_dealers: bool = True
-    dry_run: bool = False
-
-
-@app.get("/api/card/profiles")
-def card_profiles():
-    """Dropdown profilleri (card/dealer) + turler + jestler + v3 geometrisi."""
-    return _flow_call(_card().profiles)
-
-
-@app.get("/api/card/flow/profiles")
-def card_flow_profiles():
-    return _flow_call(_card().profiles)
-
-
-@app.get("/api/card/flow/collections")
-def card_flow_collections(kind: str = ""):
-    """Koleksiyon listesi (kart + krupiye): kapak, sayaclar, asama bayraklari."""
-    return _flow_call(_card().collections, kind)
-
-
-@app.post("/api/card/flow/collections")
-def card_flow_collection_create(body: CardCollectionCreateRequest):
-    """Yeni koleksiyon: 13 (+2 joker) rutbe icin 1'er still kuyruga girer (asama 1).
-    Rutbe basina ten/sac/kiyafet/poz rotasyonu collection.json'a yazilir."""
-    if (body.kind or "card").lower() == "dealer":
-        # #324: studyo krupiyeyi de bu uctan aciyor (gesture/outfit govdede).
-        return _flow_call(_card().dealer_create, body.id, body.name, body.theme,
-                          body.gesture, body.outfit)
-    return _flow_call(_card().create, body.id, body.name, body.theme, body.jokers,
-                      body.kind, body.style)
-
-
-@app.post("/api/card/flow/dealers")
-def card_flow_dealer_create(body: CardDealerCreateRequest):
-    """Yeni krupiye: _Dealers/<ad>/ tek ogeli koleksiyon (rutbe ["main"]) + 1 still."""
-    return _flow_call(_card().dealer_create, body.id or body.name, body.name, body.theme,
-                      body.gesture, body.outfit)
-
-
-@app.get("/api/card/flow/collection")
-def card_flow_collection(id: str, kind: str = "card"):
-    """Koleksiyon detayi: her rutbenin still/video/sheet/push bayraklari + guard."""
-    return _flow_call(_card().collection, id, kind)
-
-
-@app.post("/api/card/flow/stage")
-def card_flow_stage(body: CardStageRequest):
-    """Uretilenler'deki bir isi (Kart Modu filtresi) rutbeye still olarak baglar."""
-    return _flow_call(_card().stage, body.collection, body.rank, body.job_id,
-                      body.kind, body.file)
-
-
-@app.post("/api/card/flow/stills")
-def card_flow_stills(body: CardStillsRequest):
-    """Asama 1: secili rutbeler icin still uretir, otomatik kabul eder."""
-    return {"op": _flow_call(_card().stills, body.collection, body.ranks, body.kind, body.n)}
-
-
-@app.get("/api/card/flow/templates")
-def card_flow_templates(collection: str, kind: str = "card"):
-    """#347: koleksiyonun 13 sablonu + karistirici listeleri + onizleme."""
-    return _flow_call(_card().templates, collection, kind)
-
-
-@app.post("/api/card/flow/templates/axis")
-def card_flow_set_axis(body: CardAxisRequest):
-    """#347: bir ekseni butun rutbelere yazar ve (varsayilan) kilitler."""
-    return _flow_call(_card().set_axis, body.collection, body.axis, body.value,
-                      body.kind, body.lock, body.ranks)
-
-
-@app.post("/api/card/flow/templates/roll")
-def card_flow_roll(body: CardRollRequest):
-    """#347: kilitli OLMAYAN eksenleri yeniden karistirir."""
-    return _flow_call(_card().roll_templates, body.collection, body.kind,
-                      body.ranks, body.axes)
-
-
-@app.post("/api/card/flow/templates")
-def card_flow_set_template(body: CardTemplateRequest):
-    """#347: tek sablonu yazar (eksenler, kilitler, manuel metin)."""
-    return _flow_call(_card().set_template, body.collection, body.rank,
-                      body.template, body.kind)
-
-
-@app.post("/api/card/flow/settings")
-def card_flow_settings(body: CardSettingsRequest):
-    """#353: koleksiyonun uretim ayarlari - model (zimage|qwen) ve yuz rotusu.
-    #357: video_engine (ltx|wan)."""
-    return _flow_call(_card().set_settings, body.collection, body.kind,
-                      body.model, body.face_detail, body.video_engine)
-
-
-@app.post("/api/card/flow/theme")
-def card_flow_set_theme(body: CardThemeRequest):
-    """#346: koleksiyonun temasini degistirir (promptlara dokunmaz)."""
-    return _flow_call(_card().set_theme, body.collection, body.theme, body.kind)
-
-
-@app.post("/api/card/flow/rewrite-looks")
-def card_flow_rewrite_looks(body: CardRewriteRequest):
-    """#337: koleksiyonun rutbe promptlarini yerel LLM'e yeniden yazdirir
-    (dosyalara dokunmaz - sonra '1 Still' ile yeniden uretilir)."""
-    return _flow_call(_card().rewrite_looks, body.collection, body.kind, body.theme)
-
-
-@app.get("/api/prompt/smith")
-def prompt_smith_status():
-    """#337: yerel prompt yazari hazir mi + hangi model."""
-    try:
-        from core import prompt_smith as PS
-    except Exception as e:
-        return {"ready": False, "model": "", "error": str(e)[:200]}
-    try:
-        return {"ready": PS.ready(), "model": PS.model_adi(),
-                "ops": ["enrich", "normalize", "variants", "motion", "looks"],
-                "age_range": [PS.YAS_ALT, PS.YAS_UST]}
-    except Exception as e:
-        return {"ready": False, "model": "", "error": str(e)[:200]}
-
-
-@app.post("/api/prompt/smith")
-def prompt_smith_run(body: PromptSmithRequest):
-    """#337: enrich | normalize | variants | motion | looks - hepsi yerel LLM.
-
-    LLM kapaliysa GIRDI AYNEN doner (istemci bozulmaz), `changed: false` ile."""
-    try:
-        from core import prompt_smith as PS
-    except Exception as e:
-        raise HTTPException(503, "prompt_smith yuklenemedi: %s" % str(e)[:200])
-    op = (body.op or "").strip().lower()
-    try:
-        if op == "enrich":
-            y = PS.enrich(body.prompt, body.mode, body.hint)
-            return {"op": op, "prompt": y, "changed": y.strip() != (body.prompt or "").strip()}
-        if op == "normalize":
-            y = PS.normalize(body.prompt, body.mode)
-            return {"op": op, "prompt": y, "changed": y.strip() != (body.prompt or "").strip()}
-        if op == "variants":
-            v = PS.variants(body.prompt, body.n, body.mode)
-            return {"op": op, "variants": v, "changed": bool(v)}
-        if op == "motion":
-            y = PS.motion(body.hint or body.prompt, body.subject)
-            return {"op": op, "motion": y,
-                    "changed": y.strip() != (body.hint or body.prompt or "").strip()}
-        if op == "looks":
-            d = PS.looks(body.theme, body.ranks, body.kind)
-            return {"op": op, "ranks": d, "changed": bool(d)}
-    except Exception as e:
-        raise HTTPException(400, str(e)[:300])
-    raise HTTPException(400, "bilinmeyen op: %s" % op)
-
-
-@app.get("/api/card/flow/presets")
-def card_flow_presets():
-    """#339: hazir koleksiyon kartlari (kart + krupiye). Dosyadan canli okunur."""
-    return _flow_call(_card().presets)
-
-
-@app.get("/api/card/flow/anims")
-def card_flow_anims(collection: str, rank: str = "", kind: str = "card"):
-    """#338: rutbenin animasyonlari (idle once). Her oge {name, video, sheet, thumb, stage}."""
-    return {"anims": _flow_call(_card().anims_of, collection, rank or _card().MAIN, kind)}
-
-
-@app.delete("/api/card/flow/anim")
-def card_flow_anim_delete(collection: str, rank: str = "", anim: str = "", kind: str = "card"):
-    """#338: bir animasyonu siler. idle silinemez - kartin ana animasyonudur."""
-    return _flow_call(_card().anim_delete, collection, rank or _card().MAIN, anim, kind)
-
-
-@app.get("/api/card/flow/candidates")
-def card_flow_candidates(collection: str, rank: str, kind: str = "card"):
-    """#336: rutbenin aday still'leri (secilebilir/silinebilir dosya adlari).
-    #356: `revs` = ad -> mtime; istemci kucuk resim URL'sine `v=` ekler."""
-    return {"candidates": _flow_call(_card().candidates, collection, rank, kind),
-            "revs": _flow_call(_card().candidate_revs, collection, rank, kind)}
-
-
-@app.post("/api/card/flow/pick")
-def card_flow_pick(body: CardPickRequest):
-    """#336: bir adayi secili still yapar; onceki still aday olarak saklanir."""
-    return _flow_call(_card().pick, body.collection, body.rank, body.file, body.kind)
-
-
-@app.delete("/api/card/flow/candidate")
-def card_flow_candidate_delete(collection: str, rank: str, file: str, kind: str = "card"):
-    """#336: bir adayi siler (secili still'e dokunmaz)."""
-    return _flow_call(_card().delete_candidate, collection, rank, file, kind)
-
-
-@app.delete("/api/card/flow/rank")
-def card_flow_rank_clear(collection: str, rank: str, kind: str = "card"):
-    """#352: rutbeyi bosa dondurur - still/aday/video/sheet/animasyon silinir,
-    klasor kalir. Krupiyede rank=main."""
-    return _flow_call(_card().clear_rank, collection, rank, kind)
-
-
-@app.delete("/api/card/flow/collection")
-def card_flow_collection_delete(id: str, kind: str = "card"):
-    """#352: koleksiyonu / krupiyeyi klasoruyle siler. GERI ALINAMAZ (R2 kalir)."""
-    return _flow_call(_card().delete_collection, id, kind)
-
-
-@app.post("/api/card/flow/edit")
-def card_flow_edit(body: CardEditRequest):
-    """Duzenle: kabul edilmis still'i kisa bir cumleyle duzeltir (edit_qwen)."""
-    return {"op": _flow_call(_card().edit, body.collection, body.rank, body.prompt, body.kind,
-                             body.nsfw)}
-
-
-@app.post("/api/card/flow/animate")
-def card_flow_animate(body: CardAnimateRequest):
-    """Asama 2: still -> FLF2V video (jest/serbest prompt + kilitli kamera), guard.
-    #357: cikti havuza girer; pool_only degilse `anim` etiketine atanir."""
-    return {"op": _flow_call(_card().animate, body.collection, body.ranks,
-                             body.gesture, body.kind, body.anim, body.pool_only, body.engine)}
-
-
-@app.post("/api/card/flow/animate-set")
-def card_flow_animate_set(body: CardAnimateSetRequest):
-    """#362: her karta 2 animasyon (idle + victory) - toplu '2 Video' bunu cagirir."""
-    return {"op": _flow_call(_card().animate_set, body.collection, body.ranks, body.kind,
-                             body.engine)}
-
-
-@app.get("/api/card/flow/videos")
-def card_flow_videos(collection: str, rank: str = "", kind: str = "card"):
-    """#357: rutbenin video havuzu + animasyon etiketleri."""
-    r = rank or _card().MAIN
-    return {"videos": _flow_call(_card().videos_of, collection, r, kind),
-            "anims": _flow_call(_card().anims_of, collection, r, kind)}
-
-
-@app.post("/api/card/flow/video/assign")
-def card_flow_video_assign(body: CardVideoAssignRequest):
-    """#357: havuzdaki videoyu etikete ata (idle = kartin ana animasyonu)."""
-    return _flow_call(_card().assign_video, body.collection, body.rank, body.kind,
-                      body.video, body.tag)
-
-
-@app.delete("/api/card/flow/video")
-def card_flow_video_delete(collection: str, rank: str, video: str, kind: str = "card"):
-    """#357: havuzdan video sil (etiketlere atanmis kopyalar kalir)."""
-    return _flow_call(_card().delete_video, collection, rank, kind, video)
-
-
-@app.delete("/api/card/flow/asset")
-def card_flow_asset_delete(collection: str, rank: str, what: str, kind: str = "card",
-                           anim: str = ""):
-    """#357: secili varligi tek basina sil: what = still | video | sheet (webp)."""
-    return _flow_call(_card().delete_asset, collection, rank, kind, what, anim)
-
-
-@app.post("/api/card/flow/cut")
-def card_flow_cut(body: CardCutRequest):
-    """Asama 3: SAM3 kesim + 12x6 sheet + thumb + hi-res still (tek gpu_lane bileti)."""
-    return {"op": _flow_call(_card().cut, body.collection, body.ranks, body.mode,
-                             body.kind, body.dealers_v3, body.anim)}
-
-
-@app.post("/api/card/flow/reanimate")
-def card_flow_reanimate(body: CardReanimateRequest):
-    """Gece modu: goc + eksik still + (#325 gercekci/gri fon) + i2v + kesim tek op
-    zincirinde (all = hepsi)."""
-    return {"op": _flow_call(_card().reanimate, body.collection, body.gesture, body.kind,
-                             body.include_dealers, body.dealers_v3,
-                             body.restill_first, body.realify_first)}
-
-
-@app.post("/api/card/flow/restill")
-def card_flow_restill(body: CardRestillRequest):
-    """#325: her still'in YESIL fonunu duz acik gri studyo fonuna cevirir (kadin
-    aynen kalir). Ilk hal `still_green.png` olarak saklanir; zaten gri olanlar
-    atlanir; SAM'in bulamadigi rutbeye DOKUNULMAZ, op mesajinda listelenir."""
-    return {"op": _flow_call(_card().restill, body.collection, body.kind,
-                             body.include_dealers, body.force, body.ranks)}
-
-
-@app.post("/api/card/flow/realify")
-def card_flow_realify(body: CardRealifyRequest):
-    """#325: anime still'leri gercekci kadina cevirir (edit_qwen), eskisini
-    `still_anime.png` olarak saklar, bitince collection.json style -> realistic."""
-    return {"op": _flow_call(_card().realify, body.collection, body.kind, body.ranks)}
-
-
-@app.post("/api/card/flow/recut")
-def card_flow_recut(body: CardRecutRequest):
-    """Yedek yol: eski Grok videolarini hybrid (chroma + SAM) kiple yeniden keser."""
-    return {"op": _flow_call(_card().recut, body.collection, body.kind,
-                             body.include_dealers, body.dealers_v3)}
-
-
-@app.get("/api/card/flow/manifest")
-def card_flow_manifest_preview(kind: str = "", preview: int = 1, dealers_v3: bool = False,
-                               published_only: bool = False):
-    """#323: SALT OKUNUR onizleme - dosya yazmaz, yuklemez. Gercek yayin push icinde."""
-    res = _flow_call(_card().manifest, dealers_v3, "", published_only, True)
-    return {k: v for k, v in res.items() if k != "file"}
-
-
-@app.post("/api/card/flow/manifest")
-def card_flow_manifest(body: CardManifestRequest):
-    """Manifest onizlemesi (kuru calisma) - YUKLEMEZ. Gercek yayin push icindedir."""
-    res = _flow_call(_card().manifest, body.dealers_v3, body.out_dir, body.published_only)
-    return {k: v for k, v in res.items() if k != "manifest"}
-
-
-@app.post("/api/card/flow/push")
-def card_flow_push(body: CardPushRequest):
-    """Asama 4: once dosyalar sonra manifest, R2 cards. GERI ALINAMAZ."""
-    return {"op": _flow_call(_card().push, body.collection, body.kind, body.ranks,
-                             body.dealers_v3)}
-
-
-@app.post("/api/card/flow/migrate")
-def card_flow_migrate(body: CardMigrateRequest):
-    """Grok masterlarini card.root altina KOPYALAR (kaynak silinmez); dry_run plani verir."""
-    return _flow_call(_card().migrate, body.collection, body.include_dealers, body.dry_run)
-
-
-@app.get("/api/card/flow/thumb")
-def card_flow_thumb(collection: str = "", rank: str = "", kind: str = "still",
-                    view: str = "", type: str = "card", size: int = 360,
-                    rel: str = "", v: str = ""):
-    """Onizleme. Iki parametre kalibi da gecerlidir:
-
-      telefon (#323): ?collection=&rank=&kind=still|frame|thumb&type=card|dealer&size=&v=
-      studyo  (#324): ?collection=&rank=&view=still|video|cut|sheet|cover&type=
-      dogrudan       : ?rel=<card.root'a gore yol>
-
-    `cut`/`frame` ALFALI PNG doner (damali zemin uzerinde gosterilir), digerleri
-    onbellekli JPEG kucuk resimdir. `v` yalniz onbellek kiricidir.
-    """
-    # #363: studyo turu `kind=card|dealer` diye gonderir (view= ile birlikte);
-    # telefon `type=` kullanir. Krupiye kucuk resimleri bu yuzden 404 donuyordu.
-    if view and kind in ("card", "dealer") and type == "card":
-        type = kind
-    a = _flow_call(_card().asset, collection, rank, view or kind, type, rel)
-    if not a:
-        raise HTTPException(404, "Onizleme yok")
-    onbellek = {"Cache-Control": "public, max-age=604800"}
-    if rel:
-        # #356: ?rel= (aday still'leri) ad yeniden kullanilan dosyalardir -
-        # tarayici/LAN sayfasi 7 gun tutmasin, her seferinde dogrulasin.
-        onbellek = {"Cache-Control": "no-cache"}
-    if a.get("media") == "image/png" and (view or kind) in ("cut", "frame"):
-        return FileResponse(a["path"], media_type="image/png", headers=onbellek)
-    t = _flow_call(_card().thumb, a["rel"], max(64, min(1024, size)))
-    if not t:
-        raise HTTPException(404, "Onizleme yok")
-    return FileResponse(t, media_type="image/jpeg", headers=onbellek)
-
-
-@app.get("/api/card/flow/file")
-def card_flow_file(collection: str = "", rank: str = "", kind: str = "still",
-                   view: str = "", type: str = "card", rel: str = "", v: str = ""):
-    """Ham dosya: video.mp4 | sheet.webp | still.webp/png | thumb.webp (ya da ?rel=)."""
-    if view and kind in ("card", "dealer") and type == "card":     # #363 (bkz. thumb)
-        type = kind
-    a = _flow_call(_card().asset, collection, rank, view or kind, type, rel)
-    if not a:
-        raise HTTPException(404, "Dosya yok")
-    p = a["path"]
-    tip = a.get("media") or GENERATED_MEDIA_TYPES.get(
-        os.path.splitext(p)[1].lower(), "application/octet-stream")
-    return FileResponse(p, media_type=tip, filename=os.path.basename(p),
-                        content_disposition_type="inline")
-
-
-@app.get("/api/card/flow/ops")
-def card_flow_ops():
-    return {"ops": _flow().ops()}
-
-
-@app.get("/api/card/flow/op/{op_id}")
-def card_flow_op(op_id: str):
-    o = _flow().op_status(op_id)
-    if not o:
-        raise HTTPException(404, "islem yok")
-    return o
-
-
-# ------------------------------------------------- Karakter Modu (gorev #286)
-# Uretim hattinin 4. kipi. Jigsaw/CBN'in dort akisini KOPYALAMAZ; uc asamasi
-# var: 1 Karakter (aday -> kabul -> isim), 2 sekiz Yon (Qwen Edit), 3 Animasyon
-# (manken/Blender -> Wan Animate 2 ya da saf i2v -> kabul -> SAM3 sprite).
-# Uzun isler arka planda, jigsaw/cbn ile ayni op defterinden izlenir.
-def _char():
-    if character_flow is None:
-        raise HTTPException(503, "Karakter akis modulu yuklenemedi")
-    return character_flow
-
-
-async def _json_body(request: Request) -> dict:
-    """DELETE govdesi (varsa) - istemciler ya sorgu parametresi ya govde yollar."""
-    try:
-        raw = await request.body()
-        d = json.loads(raw) if raw else {}
-        return d if isinstance(d, dict) else {}
-    except Exception:
-        return {}
-
-
-class CharacterCreateRequest(BaseModel):
-    name: str
-    cls: str = Field("", alias="class")
-    job_id: str = ""
-    file: str = ""
-    prompt: str = ""              # #305: kimlik prompt'u (job_id/file yoksa zorunlu)
-    kind: str = ""                # #314: female (vars.) | male | animal | machine
-    model_config = {"populate_by_name": True}
-
-
-class CharacterStageRequest(BaseModel):
-    name: str
-    job_ids: list[str] = []
-    jobs: list[str] = []          # eski istemciler bu adi gonderiyor
-
-
-class CharacterPickRequest(BaseModel):
-    name: str
-    file: str
-    # #305: "look" KALDIRILDI -> base | portrait | dir:<yon> | skin:<slug>:<yon>
-    kind: str = "base"
-
-
-class CharacterDirsRequest(BaseModel):
-    name: str
-    dirs: list[str] = []
-    n: int = 2
-    skin: str = ""                # #305: bos = base yonleri, dolu = skin giydirme
-
-
-class CharacterPipelineRequest(BaseModel):
-    """#305: otomatik hattin secili adimlarini yeniden kosar."""
-    name: str
-    steps: list[str] = []         # bos = portrait + story + dirs
-
-
-class CharacterEditRequest(BaseModel):
-    """#305: ince ayar - kabul edilmis gorseli kisa bir cumleyle duzeltir."""
-    name: str
-    target: str                   # base | portrait | dir:<yon> | skin:<slug>:<yon>
-    prompt: str
-
-
-class CharacterSkinCreateRequest(BaseModel):
-    """#305: skin = kutuphanedeki KIYAFET + karakterin base'i (South + 7 yon).
-
-    #313: set YERINE ya da SETIN USTUNE parca kombinasyonu da verilebilir.
-    Eski `{name, outfit}` govdesi aynen calisir (pieces bos kalir).
-    """
-    name: str
-    outfit: str = ""              # set kiyafet slug'i (bos birakilabilir)
-    skin_name: str = ""           # gorunen ad / skin slug'i (bos = set adi)
-    pieces: list[str] = []        # #313: parca slug'lari (kategori sirasiyla uygulanir)
-
-
-class CharacterOutfitCreateRequest(BaseModel):
-    """#305: kiyafet kutuphanesi - hayalet manken urun fotografi."""
-    name: str
-    prompt: str
-    style: str = ""              # #312: '' | 'hot' (yalniz female/male giysisinde)
-    template: str = ""           # #312: sablon id'si (outfits/templates)
-    category: str = ""           # #313: set|top|bottom|shoes|socks|hat|headgear|accessory|weapon|other
-    kind: str = ""               # #314: female (vars.) | male | animal | machine
-
-
-class CharacterOutfitEditRequest(BaseModel):
-    slug: str
-    prompt: str
-
-
-class CharacterSkinEditRequest(BaseModel):
-    """#334: skinin South'unu daha da duzenle - metin (tek gorsel) ya da metin + kiyafet (iki gorsel)."""
-    name: str
-    skin: str
-    prompt: str
-    outfit: str = ""
-
-
-class CharacterOutfitExtractRequest(BaseModel):
-    """#329: baska bir gorselden kiyafet cikarma - kaynak comfy_gen isi (job_id)
-    YA DA Jigsaw akisi ogesi (rating/stage/item_id)."""
-    name: str
-    category: str = "set"
-    kind: str = "female"
-    job_id: str = ""
-    rating: str = ""
-    stage: str = ""
-    item_id: str = ""
-    note: str = ""
-
-
-class CharacterSkinDirsRequest(BaseModel):
-    name: str
-    skin: str
-    dirs: list[str] = []
-    n: int = 1
-
-
-class CharacterPortraitRequest(BaseModel):
-    name: str
-    n: int = 2
-
-
-class CharacterAnimsRequest(BaseModel):
-    name: str
-    anims: dict = {}
-
-
-class CharacterMankenRequest(BaseModel):
-    name: str
-    clips: list[str] = []
-    dirs: list[str] = []
-    skin: str = ""                # #305
-
-
-class CharacterAnimateRequest(BaseModel):
-    name: str
-    dir: str
-    mode: str = "mixamo"          # mixamo | i2v
-    clips: list[str] = []
-    clip: str = ""                # i2v: klip adi (bos = prompt'tan turetilir)
-    prompt: str = ""              # i2v: hareket metni
-    engine: str = ""              # i2v: comfy_gen gorev id'si (bos = varsayilan)
-    n: int = 1
-    padding: float | None = None  # 0 | 0.1 | 0.2 | 0.3 (bos = character.json)
-    skin: str = ""                # #305: bos = base skini
-
-
-class CharacterVersionRequest(BaseModel):
-    name: str = ""
-    dir: str = ""
-    clip: str = ""
-    version: str = ""
-    skin: str = ""                # #305
-
-
-class CharacterSpritesRequest(BaseModel):
-    name: str
-    dir: str
-    clips: list[str] = []
-    skin: str = ""                # #305
-
-
-class CharacterCardRequest(BaseModel):
-    name: str
-    card: str = ""
-    text: str = ""                # istemciler iki adi da gonderebiliyor
-
-
-class CharacterSettingsRequest(BaseModel):
-    name: str
-    padding: float | None = None
-    sprite_canvas: int | None = None
-
-
-class CharacterEnrichRequest(BaseModel):
-    """#299: kart zenginlestirme - n oneri uretilir, oneriler diske yazilir."""
-    name: str
-    n: int = 2
-
-
-class CharacterProposalRequest(BaseModel):
-    name: str
-    id: str
-
-
-@app.get("/api/character/profiles")
-def character_profiles():
-    """Dropdown profilleri + sinif presetleri + kutuphane koku + 8 yon."""
-    return _flow_call(_char().profiles)
-
-
-@app.get("/api/character/flow/dirs_list")
-def character_flow_dirs_list():
-    """8 yon, sabit sira: [{id, label, azimuth}]."""
-    return {"dirs": _flow_call(_char().dirs_list), "paddings": _flow_call(_char().paddings)}
-
-
-@app.get("/api/character/flow/kinds")
-def character_flow_kinds():
-    """#314: karakter turleri - [{id,label}] (female varsayilan)."""
-    return {"kinds": _flow_call(_char().kinds)}
-
-
-@app.get("/api/character/flow/list")
-def character_flow_list():
-    """#305 satirlari; #314: her satir `kind`, `subject` ve `anim_modes` tasir."""
-    return _flow_call(_char().list_characters)
-
-
-@app.post("/api/character/flow/create")
-def character_flow_create(body: CharacterCreateRequest):
-    """#305: klasor + OTOMATIK HAT. job_id/file verilirse o gorsel dogrudan base
-    olur, yoksa prompt (kimlik) ile n=1 base adayi uretilir; ardindan portre,
-    hikaye ve 7 yon otomatik kabul edilerek kosar. Donen "op" Sira'da izlenir.
-    #314: `kind` (female|male|animal|machine, bos = female) karaktere yazilir;
-    butun istemler (base/yon/portre/hikaye/giydirme) o turden uretilir."""
-    return _flow_call(_char().create, body.name, body.cls, body.job_id, body.file, body.prompt,
-                      body.kind)
-
-
-@app.post("/api/character/flow/stage")
-def character_flow_stage(body: CharacterStageRequest):
-    ids = body.job_ids or body.jobs
-    if not ids:
-        raise HTTPException(400, "is secilmedi")
-    return _flow_call(_char().stage, body.name, ids)
-
-
-@app.post("/api/character/flow/pick")
-def character_flow_pick(body: CharacterPickRequest):
-    """#305: kind base | portrait | dir:<yon> | skin:<slug>:<yon> ("look" -> 400).
-    base secimi 2-4. adimlari yeniden kosturur; donen sozlukte "op" bulunur."""
-    return _flow_call(_char().pick, body.name, body.file, body.kind)
-
-
-@app.post("/api/character/flow/pipeline/rebuild")
-def character_flow_pipeline_rebuild(body: CharacterPipelineRequest):
-    """#305: otomatik hattin adimlarini yeniden kosar (vars. portrait+story+dirs)."""
-    return {"op": _flow_call(_char().rebuild, body.name, body.steps)}
-
-
-@app.post("/api/character/flow/edit")
-def character_flow_edit(body: CharacterEditRequest):
-    """#305: Duzenle - kabul edilmis gorseli kullanicinin cumlesiyle duzeltir
-    (edit_qwen + KEEP kimlik/poz/fon kilidi), sonuc OTOMATIK kabul edilir, eski
-    gorsel aday olarak saklanir. Base duzenlenince 2-4. adimlar yeniden KOSMAZ."""
-    return {"op": _flow_call(_char().edit, body.name, body.target, body.prompt)}
-
-
-@app.get("/api/character/flow/skins")
-def character_flow_skins(name: str):
-    """#305: karakterin skinleri - ilk eleman her zaman `base`.
-    #314: satirlar `kind` + `anim_modes` tasir (animal/machine: yalniz i2v)."""
-    return _flow_call(_char().skins, name)
-
-
-@app.post("/api/character/flow/skins/create")
-def character_flow_skin_create(body: CharacterSkinCreateRequest):
-    """#305/#313: op kind char-skin (adim sayisi + 7): South = base; set varsa once
-    o giydirilir, sonra parcalar kategori sirasiyla (top -> bottom -> socks -> shoes
-    -> hat -> headgear -> accessory -> weapon) tek tek eklenir; en son 7 yon
-    giydirilmis South'tan uretilir. Skin slug = skin_name > set slug'i > parcalar."""
-    return _flow_call(_char().create_skin, body.name, skin_name=body.skin_name,
-                      outfit=body.outfit, pieces=body.pieces)
-
-
-# ------------------------------------------------- #305 kiyafet kutuphanesi
-# Karakterden BAGIMSIZ: <character.root>/_outfits/<slug>.png + <slug>.json.
-@app.get("/api/character/flow/outfits")
-def character_flow_outfits(category: str = "", kind: str = ""):
-    """#305: kutuphanedeki kiyafetler. #313: `category` bos = hepsi.
-    #314: `kind` bos = hepsi; dolu ise yalniz o turun kiyafetleri."""
-    return _flow_call(_char().outfits, category, kind)
-
-
-@app.get("/api/character/flow/outfits/templates")
-def character_flow_outfit_templates(kind: str = ""):
-    """#312/#313: kategoriler + hazir sablonlar (set/top/bottom/... ) + modifier'lar.
-    #314: `kind` sablonlari suzer; yanit ayrica `kinds` (tur listesi) tasir."""
-    return _flow_call(_char().outfit_templates, kind)
-
-
-@app.post("/api/character/flow/outfits/create")
-def character_flow_outfit_create(body: CharacterOutfitCreateRequest):
-    """#305: op kind char-outfit (1 is) - image_zimage, mode 'free', 832x1472.
-    #313: istem kategoriye gore kurulur; sablon secildiyse kategori sablondan gelir.
-    #314: istem ayrica TURE gore kurulur (male hayalet manken, animal hayvan
-    mankeni, machine mankensiz ek donanim); sablon secildiyse tur de sablondan."""
-    return _flow_call(_char().create_outfit, body.name, body.prompt, body.style, body.template,
-                      body.category, body.kind)
-
-
-@app.post("/api/character/flow/outfits/edit")
-def character_flow_outfit_edit(body: CharacterOutfitEditRequest):
-    """#305: kiyafeti kisa bir cumleyle duzeltir (edit_qwen, otomatik kabul)."""
-    return _flow_call(_char().edit_outfit, body.slug, body.prompt)
-
-
-@app.post("/api/character/flow/skins/edit")
-def character_flow_skin_edit(body: CharacterSkinEditRequest):
-    """#334: skin South'unu duzenle. outfit bos = edit_qwen metin duzeltmesi;
-    outfit dolu = iki gorselli giydirme (South + kiyafet) + metin. Op doner."""
-    return {"op": _flow_call(_char().edit_skin_south, body.name, body.skin, body.prompt, body.outfit)}
-
-
-@app.post("/api/character/flow/outfits/extract")
-def character_flow_outfit_extract(body: CharacterOutfitExtractRequest):
-    """#329: secili gorseldeki kiyafeti gardiroba cikarir (edit_qwen, tek gorsel,
-    kuyruk; op kind char-outfit). Kaynak: her kipten comfy_gen isi ya da Jigsaw
-    akisi incoming/staging/pushed ogesi -> {"slug", "op", "kind", "category"}."""
-    return _flow_call(_char().extract_outfit, body.name, body.category, body.kind,
-                      body.job_id, body.rating, body.stage, body.item_id, body.note)
-
-
-@app.delete("/api/character/flow/candidate")
-async def character_flow_candidate_delete(request: Request, name: str = "", file: str = ""):
-    """#310: bir base adayini (candidates/<dosya>) siler -> {"deleted": 1}."""
-    b = await _json_body(request)
-    return _flow_call(_char().delete_candidate, name or b.get("name", ""), file or b.get("file", ""))
-
-
-@app.delete("/api/character/flow/outfit")
-async def character_flow_outfit_delete(request: Request, slug: str = ""):
-    b = await _json_body(request)
-    return _flow_call(_char().delete_outfit, slug or b.get("slug", ""))
-
-
-@app.get("/api/character/flow/outfits/thumb")
-def character_flow_outfit_thumb(slug: str, size: int = 360):
-    t = _flow_call(_char().outfit_thumb, slug, max(64, min(1024, size)))
-    if not t:
-        raise HTTPException(404, "Onizleme yok")
-    return FileResponse(t, media_type="image/jpeg",
-                        headers={"Cache-Control": "public, max-age=604800"})
-
-
-@app.get("/api/character/flow/outfits/file")
-def character_flow_outfit_file(slug: str):
-    """#305: kiyafetin tam boy gorseli."""
-    p = _flow_call(_char().outfit_path, slug)
-    if not p or not os.path.isfile(p):
-        raise HTTPException(404, "Dosya yok")
-    return FileResponse(p, media_type="image/png", filename=os.path.basename(p),
-                        content_disposition_type="inline")
-
-
-@app.post("/api/character/flow/skins/dirs")
-def character_flow_skin_dirs(body: CharacterSkinDirsRequest):
-    """#305: secili yonleri yeniden giydirir (aday uretir)."""
-    return {"op": _flow_call(_char().generate_skin_dirs, body.name, body.skin, body.dirs, body.n)}
-
-
-@app.delete("/api/character/flow/skin")
-async def character_flow_delete_skin(request: Request, name: str = "", skin: str = ""):
-    """#305: skini komple siler (`base` silinemez)."""
-    b = await _json_body(request)
-    return _flow_call(_char().delete_skin, name or b.get("name", ""), skin or b.get("skin", ""))
-
-
-@app.post("/api/character/flow/dirs")
-def character_flow_dirs(body: CharacterDirsRequest):
-    """op: secili yonlerin adaylarini uretir (Qwen Edit, comfy_gen kuyrugu).
-    #305: skin dolu ise o skinin yonleri giydirilir (iki gorselli gorev)."""
-    return {"op": _flow_call(_char().generate_dirs, body.name, body.dirs, body.n, body.skin)}
-
-
-@app.delete("/api/character/flow/dir")
-async def character_flow_delete_dir(request: Request, name: str = "", dir: str = "", skin: str = ""):
-    b = await _json_body(request)
-    return _flow_call(_char().delete_dir, name or b.get("name", ""), dir or b.get("dir", ""),
-                      skin or b.get("skin", ""))
-
-
-@app.post("/api/character/flow/portrait")
-def character_flow_portrait(body: CharacterPortraitRequest):
-    """op: base'ten KARE vesikalik portre adaylari (Qwen Edit, comfy_gen kuyrugu)."""
-    return {"op": _flow_call(_char().generate_portrait, body.name, body.n)}
-
-
-@app.get("/api/character/flow/anims")
-def character_flow_anims(name: str):
-    return _flow_call(_char().anims, name)
-
-
-@app.put("/api/character/flow/anims")
-def character_flow_anims_put(body: CharacterAnimsRequest):
-    return _flow_call(_char().save_anims, body.name, body.anims)
-
-
-@app.get("/api/character/flow/mixamo")
-def character_flow_mixamo(q: str = "", limit: int = 100, offset: int = 0):
-    """Mixamo arsivinde klip arar: [{name, hash, filename}], sayfali."""
-    return _flow_call(_char().mixamo, q, limit, offset)
-
-
-@app.post("/api/character/flow/manken")
-def character_flow_manken(body: CharacterMankenRequest):
-    """op: Blender manken videolari (CPU - gpu seridi ALMAZ).
-    #314: animal/machine turunde 400 (manken insansi iskelet ister)."""
-    return {"op": _flow_call(_char().render_manken, body.name, body.clips, body.dirs, body.skin)}
-
-
-@app.post("/api/character/flow/animate")
-def character_flow_animate(body: CharacterAnimateRequest):
-    """op: her klip icin n YENI surum. mode=mixamo (Wan Animate 2, gpu seridi)
-    ya da mode=i2v (comfy_gen video hatti).
-    #314: animal/machine turunde mixamo/manken 400 doner - yalniz i2v."""
-    return {"op": _flow_call(_char().animate, body.name, body.dir, body.clips, body.n,
-                             body.mode, body.prompt, body.clip, body.engine, body.padding,
-                             body.skin)}
-
-
-@app.get("/api/character/flow/anims_of")
-def character_flow_anims_of(name: str, dir: str, skin: str = ""):
-    return _flow_call(_char().anims_of, name, dir, skin)
-
-
-@app.post("/api/character/flow/accept")
-def character_flow_accept(body: CharacterVersionRequest):
-    return _flow_call(_char().accept, body.name, body.dir, body.clip, body.version, body.skin)
-
-
-@app.delete("/api/character/flow/version")
-async def character_flow_delete_version(request: Request, name: str = "", dir: str = "",
-                                        clip: str = "", version: str = "", skin: str = ""):
-    b = await _json_body(request)
-    return _flow_call(_char().delete_version, name or b.get("name", ""), dir or b.get("dir", ""),
-                      clip or b.get("clip", ""), version or b.get("version", ""),
-                      skin or b.get("skin", ""))
-
-
-@app.delete("/api/character/flow/clip")
-async def character_flow_delete_clip(request: Request, name: str = "", dir: str = "", clip: str = "",
-                                    skin: str = ""):
-    b = await _json_body(request)
-    return _flow_call(_char().delete_clip, name or b.get("name", ""), dir or b.get("dir", ""),
-                      clip or b.get("clip", ""), skin or b.get("skin", ""))
-
-
-@app.post("/api/character/flow/sprites")
-def character_flow_sprites(body: CharacterSpritesRequest):
-    """op: kabul edilen surumlerden SAM3 kare kare kesim -> anim.webp + sheet.png."""
-    return {"op": _flow_call(_char().sprites, body.name, body.dir, body.clips, body.skin)}
-
-
-@app.get("/api/character/flow/thumb")
-def character_flow_thumb(name: str, rel: str, size: int = 360):
-    t = _flow_call(_char().thumb, name, rel, max(64, min(1024, size)))
-    if not t:
-        raise HTTPException(404, "Onizleme yok")
-    return FileResponse(t, media_type="image/jpeg",
-                        headers={"Cache-Control": "public, max-age=604800"})
-
-
-@app.get("/api/character/flow/file")
-def character_flow_file(name: str, rel: str):
-    """Karakter klasorundeki dosya - video da buradan akar (anim.webp, wan.mp4)."""
-    p = _flow_call(_char().file_path, name, rel)
-    if not p:
-        raise HTTPException(404, "Dosya yok")
-    tip = GENERATED_MEDIA_TYPES.get(os.path.splitext(p)[1].lower(), "application/octet-stream")
-    if p.endswith(".json"):
-        tip = "application/json"
-    elif p.endswith(".md"):
-        tip = "text/markdown; charset=utf-8"
-    return FileResponse(p, media_type=tip, filename=os.path.basename(p),
-                        content_disposition_type="inline")
-
-
-@app.get("/api/character/flow/card")
-def character_flow_card(name: str):
-    return _flow_call(_char().card, name)
-
-
-@app.put("/api/character/flow/card")
-def character_flow_card_put(body: CharacterCardRequest):
-    return _flow_call(_char().save_card, body.name, body.card or body.text)
-
-
-@app.put("/api/character/flow/settings")
-def character_flow_settings(body: CharacterSettingsRequest):
-    """Karakter basina varsayilanlar: padding (0/0.1/0.2/0.3), sprite_canvas."""
-    return _flow_call(_char().settings, body.name, body.padding, body.sprite_canvas)
-
-
-@app.post("/api/character/flow/card/enrich")
-def character_flow_card_enrich(body: CharacterEnrichRequest):
-    """#297/#299: op doner ({"op": id}) - Ollama arka planda n oneri yazar.
-    Oneriler ARTIK POP-UP ILE GELMIYOR: her biri card_proposals.json'a duser,
-    op sonucu {"proposals": [id]}. Istemci listeden secip accept eder."""
-    return {"op": _flow_call(_char().enrich_card, body.name, body.n)}
-
-
-@app.get("/api/character/flow/card/proposals")
-def character_flow_card_proposals(name: str):
-    """#299: {"name", "proposals": [{id, created, model, card, accepted}]} -
-    en yenisi basta."""
-    return _flow_call(_char().card_proposals, name)
-
-
-@app.post("/api/character/flow/card/proposals/accept")
-def character_flow_card_proposal_accept(body: CharacterProposalRequest):
-    """#299: oneriyi card.md'ye yazar -> {"name", "id", "card"}."""
-    return _flow_call(_char().accept_proposal, body.name, body.id)
-
-
-@app.delete("/api/character/flow/card/proposal")
-async def character_flow_card_proposal_delete(request: Request, name: str = "", id: str = ""):
-    """#299: oneriyi siler -> {"deleted": 0|1}."""
-    b = await _json_body(request)
-    return _flow_call(_char().delete_proposal, name or b.get("name", ""), id or b.get("id", ""))
-
-
-class CharacterExpandRequest(BaseModel):
-    name: str
-    dir: str = ""
-    text: str = ""
-    mode: str = "i2v"             # i2v | mixamo
-
-
-@app.post("/api/character/flow/prompt/expand")
-def character_flow_prompt_expand(body: CharacterExpandRequest):
-    """rev8: kisa istegi ("idle", "kick") yerel Ollama ile genisletir.
-    #297: op doner ({"op": id}); sonuc op kaydinin "result" alanindadir -
-    mode=i2v -> {prompt} (kadraj/fon sablonu KOD tarafindan eklenir),
-    mode=mixamo -> {clips:[{name,hash,filename,why}]}. Ollama yoksa 503."""
-    try:
-        return {"op": _char().expand_prompt(body.name, body.dir, body.text, body.mode)}
-    except ConnectionError as e:
-        raise HTTPException(503, str(e))
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@app.delete("/api/character/flow/character")
-async def character_flow_delete_character(request: Request, name: str = ""):
-    b = await _json_body(request)
-    return _flow_call(_char().remove, name or b.get("name", ""))
-
-
-@app.get("/api/character/flow/ops")
-def character_flow_ops():
-    return {"ops": _flow().ops()}
-
-
-@app.get("/api/character/flow/op/{op_id}")
-def character_flow_op(op_id: str):
-    o = _flow().op_status(op_id)
-    if not o:
-        raise HTTPException(404, "islem yok")
-    return o

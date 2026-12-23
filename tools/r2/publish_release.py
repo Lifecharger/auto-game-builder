@@ -13,7 +13,7 @@ manifest built in between can list them.
 The file gets the cache standard's mutable-JSON header and the same bytes go to the local bucket
 mirror (<r2.mirror_root>/gallery-hot/...). Credentials: the R2 token file named by
 r2.credentials_file (via r2_s3). Machine paths come from the environment first, then
-server/config/settings.json (git-ignored), as in tools/character/common.py:
+server/config/settings.json (git-ignored):
   r2.mirror_root        R2_MIRROR_ROOT        local bucket mirror root (mirror_buckets.py --root)
   r2.credentials_file   R2_CREDENTIALS_FILE   R2 S3 credentials json (kept outside the repo)
 To move a date, publish again; to release now, publish today's date (the manifest follows on

@@ -34,10 +34,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get agentNone => 'Tidak ada';
 
   @override
-  String get agentRunsOnServer =>
-      'Agen berjalan di server dengan akses ke proyek';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return '$agent dijalankan untuk \"$title\"';
   }
@@ -170,15 +166,6 @@ class AppLocalizationsId extends AppLocalizations {
   String artBibleTitle(Object app) {
     return 'Panduan seni - $app';
   }
-
-  @override
-  String get askAQuestionHint => 'Ajukan pertanyaan...';
-
-  @override
-  String get askAgent => 'Tanya agen';
-
-  @override
-  String get askAnythingAboutYourApps => 'Tanyakan apa saja tentang aplikasimu';
 
   @override
   String get assetAudit => 'Audit aset';
@@ -414,15 +401,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => 'Riwayat chat';
-
-  @override
   String get chatLogs => 'Laporan';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return '$count pesan • $date';
-  }
 
   @override
   String get checkBugsCrashes => 'Bug & crash';
@@ -468,14 +447,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get clearFilters => 'Hapus filter';
-
-  @override
-  String get clearMessages => 'Hapus pesan';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return 'Hapus semua $count pesan di chat ini?';
-  }
 
   @override
   String get close => 'Tutup';
@@ -647,12 +618,6 @@ class AppLocalizationsId extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return 'Hapus otomatisasi untuk $app?';
   }
-
-  @override
-  String get deleteChat => 'Hapus chat';
-
-  @override
-  String get deleteChatConfirm => 'Hapus percakapan ini?';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1171,9 +1136,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get newAutomation => 'Otomatisasi baru';
 
   @override
-  String get newChat => 'Chat baru';
-
-  @override
   String get newItem => 'Item baru';
 
   @override
@@ -1215,9 +1177,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get noBuildsYet => 'Belum ada build';
-
-  @override
-  String get noChatsYet => 'Belum ada chat';
 
   @override
   String get noClaudeMdYet =>
@@ -1343,9 +1302,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get pressBackAgainToExit => 'Tekan kembali sekali lagi untuk keluar';
-
-  @override
-  String get previousChat => 'Chat sebelumnya';
 
   @override
   String get priority => 'Prioritas';
@@ -1593,10 +1549,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get selectApp => 'Pilih aplikasi';
 
   @override
-  String get selectAppForContext =>
-      'Pilih aplikasi sebagai konteks, atau ajukan pertanyaan umum';
-
-  @override
   String get selectAppToViewItems => 'Pilih aplikasi untuk melihat item';
 
   @override
@@ -1641,10 +1593,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get sessionEndsIn => 'Sesi berakhir dalam';
-
-  @override
-  String get sessionRefreshed =>
-      'Sesi disegarkan: konteks terbaru dipertahankan';
 
   @override
   String get settings => 'Setelan';
@@ -1859,9 +1807,6 @@ class AppLocalizationsId extends AppLocalizations {
       'Ketuk + untuk membuat otomatisasi pertamamu';
 
   @override
-  String get tapPlusToStartConversation => 'Ketuk + untuk memulai percakapan';
-
-  @override
   String get tapToAddLongPressToEdit =>
       'Ketuk untuk menambah, tahan untuk mengedit';
 
@@ -1913,9 +1858,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get theme => 'Tema';
-
-  @override
-  String get thinking => 'Berpikir...';
 
   @override
   String timeDaysAgo(Object days) {

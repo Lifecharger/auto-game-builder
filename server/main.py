@@ -4,8 +4,10 @@
 import sys
 import os
 import shutil
+import signal
 import subprocess
 import atexit
+import time
 import threading
 import hmac
 import hashlib
@@ -16,8 +18,12 @@ import psutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config.settings_loader import get_settings, settings_exist
+from core import server_log
 
 _background_procs = []
+_stopping = threading.Event()  # set once we are asked to end: the watchdogs start nothing new
+_LOG_CHECK_SECONDS = 60
+_STOP_GRACE_SECONDS = 8  # launchd kills the job after 20 s
 
 
 def _kill_process_tree_by_pid(pid: int):
@@ -108,7 +114,7 @@ def start_background_services():
 
     # Start API server with auto-restart watchdog
     def _kill_port_holder(port):
-        """Kill any process holding the given port."""
+        """Kill the process that listens on the given port (an old server)."""
         try:
             if os.name == "nt":
                 result = subprocess.run(
@@ -127,7 +133,10 @@ def start_background_services():
                             )
             else:
                 result = subprocess.run(
-                    ["lsof", "-ti", f":{port}"], capture_output=True, text=True
+                    # Listeners only: a plain ":port" also names every client
+                    # of the server (the tunnel, a browser, a script).
+                    ["lsof", "-nP", "-t", f"-iTCP:{port}", "-sTCP:LISTEN"],
+                    capture_output=True, text=True,
                 )
                 for pid_str in result.stdout.strip().split():
                     if pid_str.isdigit():
@@ -141,32 +150,49 @@ def start_background_services():
         except Exception as e:
             print(f"[AutoGameBuilder] Port cleanup warning: {e}")
 
+    log_path = os.path.join(api_dir, "server_crash.log")
+
+    def _watch_log_size():
+        while not _stopping.wait(_LOG_CHECK_SECONDS):
+            try:
+                server_log.rotate(log_path)
+            except OSError as e:
+                print(f"[AutoGameBuilder] Log rotation failed: {e}")
+
+    threading.Thread(target=_watch_log_size, daemon=True).start()
+
     def _run_api_server():
-        import time
         api_port = int(settings.get("port", 8000))
         _kill_port_holder(api_port)
-        last_pid = None
-        while True:
-            log_file = open(os.path.join(api_dir, "server_crash.log"), "w", encoding="utf-8")
+        while not _stopping.is_set():
+            # Append: the lines before a crash are the ones worth reading.
+            log_file = open(log_path, "a", encoding="utf-8")
+            log_file.write(f"--- server start {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n")
+            log_file.flush()
             try:
                 host = settings.get("host", "0.0.0.0")
                 port = str(settings.get("port", 8000))
                 proc = subprocess.Popen(
-                    [sys.executable, "-m", "uvicorn", "server:app", "--host", host, "--port", port],
+                    [sys.executable, "-m", "uvicorn", "server:app", "--host", host, "--port", port,
+                     # An open event stream (the phone app) would otherwise hold a stop forever.
+                     "--timeout-graceful-shutdown", "5"],
                     cwd=api_dir,
                     stdout=log_file, stderr=log_file,
                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
                 )
                 _background_procs.append(proc)
-                last_pid = proc.pid
                 print(f"[AutoGameBuilder] API server started (pid={proc.pid})")
-                proc.wait()
+                exit_code = proc.wait()
                 if proc in _background_procs:
                     _background_procs.remove(proc)
             finally:
                 log_file.close()
-            print("[AutoGameBuilder] API server stopped. Restarting in 5s...")
-            time.sleep(5)
+            if _stopping.is_set():
+                return
+            print(f"[AutoGameBuilder] {time.strftime('%Y-%m-%d %H:%M:%S')} API server stopped "
+                  f"(exit {exit_code}). Restarting in 5s...")
+            if _stopping.wait(5):
+                return
             # Clear the port before restarting
             _kill_port_holder(api_port)
 
@@ -174,7 +200,6 @@ def start_background_services():
 
     # Start Cloudflare tunnel with auto-restart watchdog
     def _run_tunnel():
-        import time
         import re
 
         time.sleep(3)
@@ -257,7 +282,7 @@ def start_background_services():
         max_delay = 60     # max backoff delay
         consecutive_failures = 0
 
-        while True:
+        while not _stopping.is_set():
             tunnel_port = settings.get("port", 8000)
             tunnel_proc = subprocess.Popen(
                 [cloudflared, "tunnel", "--url", f"http://localhost:{tunnel_port}"],
@@ -303,6 +328,8 @@ def start_background_services():
             # Process has exited — clean up and prepare to restart
             if tunnel_proc in _background_procs:
                 _background_procs.remove(tunnel_proc)
+            if _stopping.is_set():
+                return
             exit_code = tunnel_proc.returncode
             if tunnel_url:
                 # Tunnel was working but crashed — count as a failure now
@@ -315,8 +342,30 @@ def start_background_services():
 
 
 def cleanup():
-    for proc in _background_procs:
-        _kill_process_tree_by_pid(proc.pid)
+    """Stop the API server and the tunnel, with everything they started."""
+    _stopping.set()
+    procs = list(_background_procs)
+    tree = []
+    for proc in procs:
+        try:
+            parent = psutil.Process(proc.pid)
+            tree += [parent, *parent.children(recursive=True)]
+            proc.terminate()  # lets the API server finish its own shutdown
+        except (psutil.NoSuchProcess, psutil.AccessDenied, ProcessLookupError):
+            pass
+    _, alive = psutil.wait_procs(tree, timeout=_STOP_GRACE_SECONDS)
+    for p in alive:
+        try:
+            p.kill()
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            pass
+
+
+def _on_stop_signal(signum, _frame):
+    """launchd, a reboot and `kill` end us with SIGTERM. Python's exit hooks do
+    not run then, and the API server and the tunnel would live on without us."""
+    print(f"[AutoGameBuilder] {time.strftime('%Y-%m-%d %H:%M:%S')} Stopping (signal {signum})...")
+    raise SystemExit(128 + signum)
 
 
 def archive_old_logs():
@@ -408,8 +457,11 @@ def main():
 
     _ensure_security_keys()
     archive_old_logs()
-    start_background_services()
     atexit.register(cleanup)
+    signal.signal(signal.SIGTERM, _on_stop_signal)
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, _on_stop_signal)
+    start_background_services()
 
     settings = get_settings()
     port = settings.get("port", 8000)
@@ -419,7 +471,6 @@ def main():
     # Keep the process alive (API server runs in background thread)
     try:
         while True:
-            import time
             time.sleep(1)
     except KeyboardInterrupt:
         print("\n[AutoGameBuilder] Shutting down...")

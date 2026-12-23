@@ -26,7 +26,6 @@ PRZEJRZYSTOŚĆ
 AI I MCP
 • Przełączaj się między Claude, Gemini, Codex i modelami lokalnymi dla każdego silnika
 • Włączaj serwery MCP w projektach: PixelLab do pixel artu, ElevenLabs do dźwięku, Meshy do 3D, narzędzia testowe
-• Czat z kontekstem, który wczytuje właściwą wiedzę dla typu projektu
 
 DLA KOGO
 Dla twórców niezależnych, solo i w małych zespołach, którzy prowadzą kilka gier naraz i chcą działać także z dala od biurka.

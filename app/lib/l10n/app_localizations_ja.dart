@@ -34,9 +34,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get agentNone => 'なし';
 
   @override
-  String get agentRunsOnServer => 'エージェントはプロジェクトレベルのアクセス権でサーバー上で実行されます';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return '$agent AI を \"$title\" に対してトリガーしました';
   }
@@ -164,15 +161,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String artBibleTitle(Object app) {
     return 'アートバイブル - $app';
   }
-
-  @override
-  String get askAQuestionHint => '質問を入力...';
-
-  @override
-  String get askAgent => 'エージェントに質問';
-
-  @override
-  String get askAnythingAboutYourApps => 'アプリについて何でも質問してください';
 
   @override
   String get assetAudit => 'アセット監査';
@@ -403,15 +391,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => 'チャット履歴';
-
-  @override
   String get chatLogs => 'レポート';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return '$count 件のメッセージ • $date';
-  }
 
   @override
   String get checkBugsCrashes => 'バグ＆クラッシュ';
@@ -456,14 +436,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get clearFilters => 'フィルターをクリア';
-
-  @override
-  String get clearMessages => 'メッセージをクリア';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return 'このチャットの$count件のメッセージをすべて削除しますか?';
-  }
 
   @override
   String get close => '閉じる';
@@ -634,12 +606,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return '$app の自動化を削除しますか?';
   }
-
-  @override
-  String get deleteChat => 'チャットを削除';
-
-  @override
-  String get deleteChatConfirm => 'この会話を削除しますか?';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1146,9 +1112,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get newAutomation => '新規自動化';
 
   @override
-  String get newChat => '新規チャット';
-
-  @override
   String get newItem => '新規項目';
 
   @override
@@ -1188,9 +1151,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get noBuildsYet => 'ビルドはまだありません';
-
-  @override
-  String get noChatsYet => 'チャットはまだありません';
 
   @override
   String get noClaudeMdYet =>
@@ -1313,9 +1273,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get pressBackAgainToExit => 'もう一度戻るを押すと終了します';
-
-  @override
-  String get previousChat => '前のチャット';
 
   @override
   String get priority => '優先度';
@@ -1559,9 +1516,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get selectApp => 'アプリを選択';
 
   @override
-  String get selectAppForContext => 'コンテキスト用にアプリを選択するか、一般的な質問をしてください';
-
-  @override
   String get selectAppToViewItems => '項目を表示するアプリを選択してください';
 
   @override
@@ -1604,9 +1558,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sessionEndsIn => 'セッション終了まで';
-
-  @override
-  String get sessionRefreshed => 'セッションを更新しました — 最近のコンテキストは保持されます';
 
   @override
   String get settings => '設定';
@@ -1816,9 +1767,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tapPlusToCreateAutomation => '+をタップして最初の自動化を作成してください';
 
   @override
-  String get tapPlusToStartConversation => '+をタップして会話を開始してください';
-
-  @override
   String get tapToAddLongPressToEdit => 'タップして追加、長押しして編集';
 
   @override
@@ -1867,9 +1815,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get theme => 'テーマ';
-
-  @override
-  String get thinking => '考え中...';
 
   @override
   String timeDaysAgo(Object days) {

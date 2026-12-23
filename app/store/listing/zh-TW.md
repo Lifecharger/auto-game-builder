@@ -26,7 +26,6 @@ Auto Game Builder 是 Auto Game Builder 協作平台的隨身 App，讓手機變
 AI 與 MCP
 • 依引擎切換 Claude、Gemini、Codex 或本機模型
 • 為各專案開啟 MCP 伺服器：像素美術用 PixelLab、音訊用 ElevenLabs、3D 用 Meshy，以及測試工具
-• 懂得上下文的聊天，依專案類型載入合適的知識
 
 適合誰
 同時進行多個遊戲專案、離開座位也想繼續工作的獨立開發者與小型團隊。

@@ -1,207 +1,95 @@
-# Art Bible — Auto Game Builder Dashboard
+# Art bible: Auto Game Builder app
 
-Source of truth for the AGB control-room mobile app's visual identity. Scope is the dashboard itself (screens, widgets, theme) — *not* the games it manages. Each managed game has its own art-bible.md under its own project.
+The look of AGB's own app. The games it manages have their own art bible in their own folders. Values live in `app/lib/theme/palette.dart` (themes) and `app/lib/theme.dart` (state colours, shapes). If this file and the code differ, the code is right: correct this file.
 
-All values live in `app/lib/theme.dart`. If you change a color or radius in one place, change it here too.
+## 1. The look in words
 
----
+A quiet control room at night: deep navy surfaces, one coral accent, and a clear colour for every state. The app is a tool, not a game. It is calm and dense, and easy to read at a glance. Colour means something; it is never decoration.
 
-## 1. Identity in One Line
+## 2. Themes
 
-A late-night control room: deep navy panels, cards lit by a single coral accent, every status earning its own vivid pill. Calm field, loud signal.
+The user picks one of five in Settings; the choice applies to the whole app at once. `navy` is the default and the brand.
 
-The dashboard is a *tool*, not a game. It should feel reliable and unhurried. Color is reserved for state — never decoration.
+| Colour | navy (dark) | light | neon (dark) | steampunk (dark) | pink (light) |
+|---|---|---|---|---|---|
+| `bgDark`, screen | `#1A1A2E` | `#F5F5F7` | `#050008` | `#2B1B0E` | `#FFE4EC` |
+| `bgSidebar`, top and bottom bar | `#16213E` | `#FFFFFF` | `#0E0220` | `#3D2A18` | `#FFC9DD` |
+| `bgCard`, cards and chips | `#0F3460` | `#FFFFFF` | `#1A0533` | `#4E3622` | `#FFF0F5` |
+| `accent` | `#E94560` | `#3F51B5` | `#FF00FF` | `#B87333` | `#E91E63` |
+| `success` | `#2ECC71` | `#2E7D32` | `#39FF14` | `#8FA055` | `#E57FBE` |
+| `warning` | `#F39C12` | `#EF6C00` | `#FFD300` | `#D4A24C` | `#FF8FAB` |
+| `error` | `#E74C3C` | `#C62828` | `#FF003C` | `#A0522D` | `#D81B60` |
+| `info` | `#3498DB` | `#1565C0` | `#00F0FF` | `#8B7355` | `#AD1457` |
 
----
+- Take colours from `AppColors` or `Theme.of(context)`, never as a number in a widget. A fixed white text is unreadable in the light themes.
+- The name `bgDark` means "screen background", also in light themes.
+- The accent marks the one main action of a screen, the selected tab and the focused field.
+- A new theme is a new `AppPalette` with all eight colours; check text contrast on all three surfaces.
 
-## 2. Palette (current — dark-only)
+## 3. State colours
 
-### Surfaces
-| Token | Hex | Use |
+Every state has one colour everywhere, so the user need not read the word.
+
+| Project (`statusColor`) | Task (`taskStatusColor`) | Task type (`taskTypeColor`) | Agent (`agentColor`) |
+|---|---|---|---|
+| idle: grey | pending: warning | issue: warning | claude: accent |
+| queued: amber `#F1C40F` | in_progress: info | bug: error | gemini: info |
+| building, deploying: info | completed: success | fix: info | codex: success |
+| uploading: purple `#9B59B6` | **built: purple `#9B59B6`** | feature: success | local: warning |
+| working: teal `#1ABC9C` | failed: error | idea: lilac `#AB47BC` | |
+| fixing: warning | divided: blue `#3498DB` | | |
+| error: error | | | |
+| published: success | | | |
+
+- Purple `built` is AGB's signature: the task is inside a real build. Use it for nothing else on a task.
+- Store tracks: `storeTrackColor` in `app/lib/widgets/store_status_view.dart` (production and live `success`; beta, alpha and in review `warning`; internal and TestFlight `info`; else grey).
+- An unknown state is grey, never a crash and never hidden.
+
+## 4. Type
+
+- The system font of the device, so all 20 languages, Arabic, Hindi, Thai and Asian scripts included, have their letters. No other text font is added.
+- `BigShouldersDisplay` belongs to the start intro only.
+- Sizes in use: 16 to 20 titles, 13 and 14 text, 11 and 12 details and chips, 10 the smallest. Bold for names and numbers, not for sentences.
+- Translations are up to twice as long as English. Texts wrap or shorten with an ellipsis; a row of chips uses `Wrap`; a badge beside a title uses `Flexible`.
+
+## 5. Shapes and parts
+
+| Part | Values | Example |
 |---|---|---|
-| `bgDark` | `#1A1A2E` | Scaffold background, screen body |
-| `bgSidebar` | `#16213E` | App bar, bottom nav, drawer |
-| `bgCard` | `#0F3460` | Cards, chips, snackbars |
+| Card | radius 12, elevation 2, `bgCard` | `app/lib/widgets/app_build_card.dart` |
+| Input, chip, small box | radius 8 | `inputDecorationTheme` in `theme.dart` |
+| State chip | radius 4 to 8, the state colour as text and as a light tint behind it, 11 or 12 text | `_chip` in `store_status_view.dart` |
+| Floating button | accent, white icon, one per screen | dashboard |
+| Bottom bar | `bgSidebar`, accent when selected, grey otherwise | `app/lib/main.dart` |
+| Sheets and dialogs | new things in a bottom sheet, questions in a dialog | `app/lib/widgets/create_task_sheet.dart` |
+| Message | `AppToast`: near the top under the status bar, 2 to 4 seconds, blocks no tap | `app/lib/widgets/app_toast.dart` |
 
-Three navies stacked, each one step lighter than the last. Reads as elevation without needing shadows.
+- Material 3. No own shadows, no gradients.
+- Nothing to read or tap under the status or navigation bar. Touch targets are at least 48 dp. Everything works at 360 dp width in portrait.
+- Every list has four states: loading, empty (with a hint what to do), error (with Retry), content. Old content stays visible while it refreshes.
+- Deleting, production and "send to review" always ask first; the dangerous button uses `error`.
+- Arabic mirrors the layout. Pictures, logos, version numbers, paths and code are not mirrored.
 
-### Brand
-| Token | Hex | Use |
-|---|---|---|
-| `accent` | `#E94560` | Primary action, FAB, focused inputs, selected chips |
+## 6. Icons and pictures
 
-The coral is the only warm color in the palette. Use it sparingly — one accent per screen is the rule. If two things are coral, neither one feels primary.
+- Material Icons only. Project types: `AppColors.appTypeIcon`. A project shows its own icon when it has one (`app/lib/widgets/cached_app_icon.dart`).
+- No emoji in the app's texts.
+- App icon: master `app/store_icon_1024.png`; Android sizes in `app/android/app/src/main/res/mipmap-*`, iPhone sizes in `app/ios/Runner/Assets.xcassets`, Windows in `app/windows/runner/resources`. Change all of them together, from the master.
+- README pictures: `docs/screenshots/`, made in demo mode so no real project is visible. Store pictures follow the same rule.
 
-### Semantic
-| Token | Hex | Meaning |
-|---|---|---|
-| `success` | `#2ECC71` | Done, published, completed |
-| `warning` | `#F39C12` | Pending, fixing, attention-needed |
-| `error` | `#E74C3C` | Failed, crashed, blocked |
-| `info` | `#3498DB` | Building, in-progress, neutral status |
+## 7. Motion and sound
 
----
+- Short and useful: tab changes fade in 200 ms, messages in 180 ms. Nothing loops except a progress sign for real work.
+- A light vibration confirms a tap that starts something; a stronger one is for leaving the app.
+- The start intro (`app/lib/services/lifecharger_intro.dart`) charges with the real start-up progress: long once a day, short otherwise, a tap skips it. It is the only sound in the app.
 
-## 3. Status Colors (the "pill" system)
+## 8. Words
 
-Every state gets a unique color. The phone is glanceable — a user shouldn't have to read text to know if a build is running, queued, or failed.
+Short, plain and technical. Say what happened and what to do next: "Build failed: signing key missing", not "Oops!". Verbs for states ("Building", "Uploading"). Hardly ever an exclamation mark, no advertising. An error keeps the server's or the store's own message.
 
-### App lifecycle (`AppColors.statusColor`)
-| Status | Color | Hex |
-|---|---|---|
-| idle | grey | — |
-| queued | amber | `#F1C40F` |
-| building | info blue | `#3498DB` |
-| uploading | purple | `#9B59B6` |
-| working | teal | `#1ABC9C` |
-| fixing | warning orange | `#F39C12` |
-| deploying | info blue | `#3498DB` |
-| error | red | `#E74C3C` |
-| published | green | `#2ECC71` |
+## 9. Do and don't
 
-### Task status (`AppColors.taskStatusColor`)
-| Status | Color | Hex |
-|---|---|---|
-| pending | orange | `#F39C12` |
-| in_progress | blue | `#3498DB` |
-| completed | green | `#2ECC71` |
-| **built** | **purple** | **`#9B59B6`** |
-| failed | red | `#E74C3C` |
-| divided | blue | `#3498DB` |
-
-The purple **built** badge is signature — it marks tasks that shipped in a real build, distinct from "completed but not yet bundled." Don't reassign that purple to anything else.
-
-### Task type (`AppColors.taskTypeColor`)
-| Type | Color | Hex |
-|---|---|---|
-| issue | orange | `#F39C12` |
-| bug | red | `#E74C3C` |
-| fix | blue | `#3498DB` |
-| feature | green | `#2ECC71` |
-| idea | lilac | `#AB47BC` |
-
-### Agent (`AppColors.agentColor`)
-| Agent | Color |
-|---|---|
-| claude | coral (`accent`) |
-| gemini | blue (`info`) |
-| codex | green (`success`) |
-| local | orange (`warning`) |
-
-### Priority (`AppColors.priorityColor` / `priorityLabel`)
-1 Critical → red · 2 High → orange · 3 Medium → yellow · 4 Low → blue · 5 Wishlist → grey
-
----
-
-## 4. Shape & Spacing
-
-| Element | Radius | Notes |
-|---|---|---|
-| Cards | 12 px | `RoundedRectangleBorder` |
-| Inputs | 8 px | `OutlineInputBorder` |
-| Chips | 8 px | |
-| Snackbar | 8 px | Floating behavior |
-| Card elevation | 2 | M3 elevation; no custom shadows |
-
-Material 3 is on (`useMaterial3: true`). Don't add custom shadows or gradients — let M3 elevation do the work.
-
----
-
-## 5. Typography
-
-System default — Roboto on Android, SF on iOS. No custom font shipped, no Google Fonts dependency.
-
-If a custom font is ever added, it goes here first (this doc), then `pubspec.yaml`, then `theme.dart`.
-
-Hierarchy:
-- **App bar / screen titles**: M3 `titleLarge`
-- **Card headers**: M3 `titleMedium`, white
-- **Body**: M3 `bodyMedium`, white87 on dark bgs
-- **Status labels in pills**: `bodySmall`, white, semibold
-
----
-
-## 6. Iconography
-
-Material Icons only — no custom icon set. App-type icons are mapped in `AppColors.appTypeIcon`:
-
-| Type | Icon |
-|---|---|
-| flutter | `phone_android` |
-| godot | `games` |
-| python | `terminal` |
-| web | `web` |
-| phaser | `sports_esports` |
-
-App launcher icon: `app_icon.ico` (Windows) + Flutter-generated mobile variants. Style: flat, single-color, dashboard motif. When updating, regenerate all densities — never ship a single-density icon.
-
----
-
-## 7. Brand & Voice
-
-- Parent brand: **Life Charger** (all apps use `com.lifecharger.*` package).
-- Dashboard tone: terse, technical, no marketing fluff. Status text is verbs ("Building," "Fixing," "Uploading"), never adjectives ("Awesome!").
-- No emoji in UI strings. No exclamation points except in legitimate error toasts.
-
----
-
-## 8. Dark / Light Mode (planned)
-
-Currently the theme is hardcoded `Brightness.dark` with literal hex constants. To support light mode without breaking the existing screens, the migration goes in this order:
-
-1. **Tokenize first.** Every widget that calls `AppColors.bgDark`, `bgSidebar`, `bgCard` directly must be replaced with `Theme.of(context).colorScheme.surface` / `surfaceContainer` / `surfaceContainerHigh`. This is mechanical but unavoidable — literal references can't respond to a theme switch.
-2. **Define both schemes.** Add `buildDarkTheme()` and `buildLightTheme()` in `theme.dart`, both using the same `accent` (`#E94560`) but different surfaces. Light surfaces: `#FFFFFF` / `#F5F5F7` / `#E8EAF0` — three steps of elevation, just inverted.
-3. **Audit semantic colors.** Status pills need a contrast pass for light mode. Orange `#F39C12` and yellow `#F1C40F` will read poorly on white — bump saturation or darken ~10%. Run them through WCAG AA.
-4. **`ThemeMode` toggle in settings.** Three options: System / Dark / Light. Persist to Hive (`syncMeta` box, key `theme_mode`). Default to System.
-5. **Test the screen with the most colored chrome first** — `app_detail_screen.dart` and the dashboard cards. If those look right in both modes, the rest will follow.
-
-Rules that must hold across both modes:
-- Coral `#E94560` stays the only accent in either mode.
-- Status colors keep their *meaning* — green = success, red = error, purple = built. Hue may shift slightly for contrast; meaning never does.
-- The "one coral per screen" rule applies in light mode too.
-
-Anti-patterns to avoid:
-- A "midnight" or "AMOLED black" mode. Stay with `#1A1A2E` — the navy is the brand.
-- Per-screen theme overrides. The whole app switches together; no exceptions.
-- Sepia / solarized / "fun" modes until dark+light ships cleanly.
-
----
-
-## 9. Components
-
-### Card
-- Background: `colorScheme.surfaceContainer` (current: `bgCard`)
-- Radius: 12 px
-- Padding: 16 px
-- Elevation: 2
-
-### Pill / status badge
-- Pill = colored background + white text
-- Padding: 8 px horizontal, 4 px vertical
-- Radius: 12 px (full pill)
-- Color = the relevant status / task / agent color from §3
-
-### FAB
-- Background: `accent`, foreground white
-- Single FAB per screen. If you need two actions, use a bottom sheet.
-
-### Snackbar
-- Floating behavior, 8 px radius
-- Background: `bgCard`
-- White text — no colored snackbars
-
-### Bottom nav
-- Background: `bgSidebar`
-- Selected: `accent`
-- Unselected: grey
-
----
-
-## 10. Update Discipline
-
-When `theme.dart` changes:
-1. Update §2 / §3 tables in this file.
-2. If a status / task type is added, update §3 *and* the relevant `switch` in `theme.dart`.
-3. If light mode lands, replace §8 with the as-built spec.
-
-This document is canon. If a screen disagrees with this file, the screen is wrong.
+- Do look at `app_build_card.dart`, `store_status_view.dart` and `create_task_sheet.dart` before making a new screen, and copy their spacing and chips.
+- Do check a new screen in `navy` and `light`, in German (long words) and in Arabic.
+- Don't add a second accent, a colour for decoration, a new font, a SnackBar or a theme for one screen.
+- Don't show an empty box, "coming soon" or an invented number while data is missing.

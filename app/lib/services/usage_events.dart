@@ -42,7 +42,6 @@ class Usage {
     'first_task_created',
     'first_task_run',
     'first_build_queued',
-    'first_generation_queued',
     'first_automation_started',
     'first_project_created',
     'first_report_handled',

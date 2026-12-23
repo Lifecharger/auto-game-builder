@@ -33,10 +33,10 @@ auto-game-builder/
       settings_loader.py    # Loads settings.json, auto-detects tools
       mcp_servers.json      # MCP server configs — you create/edit this (gitignored)
       app_mcp.json          # Per-app MCP server assignments
-      constants.py          # Tech stacks, build targets, statuses (don't edit)
+      constants.py          # Tech stacks and how they are detected (don't edit)
       path_utils.py         # Cross-platform path utils
       automation_claude.md  # Automation prompt template
-      studio/studio/        # Game Studio specialist knowledge base
+      studio/               # Game Studio specialist knowledge base
         brainstorm.md         # Game concept generation framework
         gdd_template.md       # GDD structure template
         gameplay_ux.md        # Gameplay and UX review guidance
@@ -47,7 +47,7 @@ auto-game-builder/
     core/                   # Engine modules
       ai_tools.py             # AI agent invokers (Claude, Gemini, Codex, Aider)
       autofix_engine.py       # Auto-fix issue queue + execution
-      build_engine.py         # Build orchestration (Flutter, Godot, Phaser, React Native, Python)
+      agent_docs.py           # Tells every AI run which project documents to read first
       deploy_engine.py        # Deploy: version bump, build, upload (aab / apk / ios / dual = AAB + IPA)
       apple_manager.py        # iOS: Xcode archive + export, signing, App Store Connect upload
       store_status.py         # Play tracks + App Store versions/builds, promote, submit for review
@@ -56,24 +56,18 @@ auto-game-builder/
       local_agent.py          # Local AI (Aider + Ollama) process management
       internet_monitor.py     # Connection status tracking
       phaser_scaffold.py      # Phaser project scaffolding
-      version_manager.py      # Semantic version bumping
-      anr_parser.py           # Google Play ANR report parsing
-      log_manager.py          # Log management + archiving
+      server_log.py           # Server log: format, privacy, size limit
     database/               # SQLite DB (auto-created on first run, WAL mode)
       db_manager.py           # Thread-safe CRUD manager
       models.py               # Dataclass models (App, Issue, Build, etc.)
       migrations.py           # Schema migrations (auto-applied)
-    prompts/                # Fix prompt templates per engine
-      flutter_fix.txt
-      godot_fix.txt
-      anr_fix.txt
     automations/            # Generated automation scripts (auto-managed)
   app/                      # Flutter companion app: Android, iPhone, Windows (don't touch during setup)
   worker/                   # Cloudflare Worker proxy
     index.js                  # Worker code (HMAC verification + API key validation)
     wrangler.toml             # Worker deployment config (gitignored)
     wrangler.toml.example     # Template
-  tools/                    # Asset generation + store toolkit, organized by vendor
+  tools/                    # Optional helper scripts, organized by vendor
     apple/                    # App Store Connect capabilities, Game Center, profiles, entitlements
     pixellab/                 # PixelLab SDK wrappers (pixel art, backgrounds, UI)
     meshy/                    # Meshy AI 3D generation (text/image → 3D, rig, animate)
@@ -178,7 +172,7 @@ This is the main config file. Create it from `settings.example.json` or edit the
 | `wrangler_path` | Run: `which wrangler` or `where wrangler` | `/usr/local/bin/wrangler` |
 | `projects_root` | Ask the user where they keep game projects | `~/Projects` or `%USERPROFILE%\Projects` |
 | `keys_dir` | Ask the user where signing keystores are stored | `~/keys` or `%USERPROFILE%\keys` |
-| `tools_dir` | Override path to asset generation scripts. Leave unset to use the repo's own `tools/` folder (recommended). | `~/Projects/auto-game-builder/tools` |
+| `tools_dir` | Override path to the helper scripts. Leave unset to use the repo's own `tools/` folder (recommended). | `~/Projects/auto-game-builder/tools` |
 | `service_account_key` | Path to Google Play API service account JSON (optional) | `~/keys/play-api.json` |
 | `apple.key_id` / `apple.issuer_id` | App Store Connect → Users and Access → Integrations → App Store Connect API (ask the user; macOS host only) | `ABC123DEFG` / a UUID |
 | `apple.key_file` | Path to the downloaded `AuthKey_<key_id>.p8` — keep it outside the repo | `~/keys/AuthKey_ABC123DEFG.p8` |
@@ -401,7 +395,7 @@ echo "THE_HMAC_SECRET" | npx wrangler secret put HMAC_SECRET
 
 **Protected endpoints:**
 - All `/api/*` routes require `X-API-Key` header (except `/api/health` and `/api/pair`)
-- `/api/pair` returns the pairing QR data (accessible from localhost for desktop app)
+- `/api/pair` returns the pairing data only for the one-time code that the server prints on its console (`?code=`, valid 10 minutes)
 
 **If the user doesn't need remote access**, security is optional — set `tunnel_enabled: false` and leave security keys empty. The server allows all requests when no API key is configured (local-only mode).
 
@@ -486,9 +480,7 @@ The server auto-detects project types based on marker files:
 | **Godot 4.x** | `project.godot` | `godot --headless --export-release "Android" build/{slug}.apk` | None |
 | **Unity 6** | `ProjectSettings/ProjectVersion.txt` | Static C# method in `Assets/Editor/BuildPlayer.cs` (see README → Unity Support) | None |
 | **Phaser** | `capacitor.config.ts` | `npm install && npm run build && npx cap sync android && cd android && gradlew bundleRelease` | Custom (via `phaser_scaffold.py`) |
-| **React Native** | `package.json` (with RN deps) | `npx react-native build-android --mode=release` | `npx react-native init {name}` |
-| **Python** | `pyproject.toml` | `python -m build` | None |
-| **Custom** | None (manual) | User-defined | None |
+| **React Native**, **Python**, **Custom** | `package.json` (with RN deps), `pyproject.toml`, manual | none: tasks, documents and AI runs only | None |
 
 
 

@@ -174,12 +174,6 @@ abstract class AppLocalizations {
   /// **'None'**
   String get agentNone;
 
-  /// No description provided for @agentRunsOnServer.
-  ///
-  /// In en, this message translates to:
-  /// **'Agent runs on the server with project-level access'**
-  String get agentRunsOnServer;
-
   /// No description provided for @agentTriggeredFor.
   ///
   /// In en, this message translates to:
@@ -425,24 +419,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Art Bible - {app}'**
   String artBibleTitle(Object app);
-
-  /// No description provided for @askAQuestionHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Ask a question...'**
-  String get askAQuestionHint;
-
-  /// No description provided for @askAgent.
-  ///
-  /// In en, this message translates to:
-  /// **'Ask Agent'**
-  String get askAgent;
-
-  /// No description provided for @askAnythingAboutYourApps.
-  ///
-  /// In en, this message translates to:
-  /// **'Ask anything about your apps'**
-  String get askAnythingAboutYourApps;
 
   /// No description provided for @assetAudit.
   ///
@@ -834,23 +810,11 @@ abstract class AppLocalizations {
   /// **'{count} characters'**
   String charactersCount(Object count);
 
-  /// No description provided for @chatHistory.
-  ///
-  /// In en, this message translates to:
-  /// **'Chat History'**
-  String get chatHistory;
-
   /// Reports & Logs tab label in the bottom navigation.
   ///
   /// In en, this message translates to:
   /// **'Reports'**
   String get chatLogs;
-
-  /// No description provided for @chatSessionSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} messages • {date}'**
-  String chatSessionSubtitle(Object count, Object date);
 
   /// No description provided for @checkBugsCrashes.
   ///
@@ -935,18 +899,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear filters'**
   String get clearFilters;
-
-  /// No description provided for @clearMessages.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear Messages'**
-  String get clearMessages;
-
-  /// No description provided for @clearMessagesConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete all {count} messages in this chat?'**
-  String clearMessagesConfirm(Object count);
 
   /// No description provided for @close.
   ///
@@ -1259,18 +1211,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove automation for {app}?'**
   String deleteAutomationConfirm(Object app);
-
-  /// No description provided for @deleteChat.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete Chat'**
-  String get deleteChat;
-
-  /// No description provided for @deleteChatConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete this conversation?'**
-  String get deleteChatConfirm;
 
   /// No description provided for @deleteConfirmTitled.
   ///
@@ -2142,12 +2082,6 @@ abstract class AppLocalizations {
   /// **'New Automation'**
   String get newAutomation;
 
-  /// No description provided for @newChat.
-  ///
-  /// In en, this message translates to:
-  /// **'New Chat'**
-  String get newChat;
-
   /// No description provided for @newItem.
   ///
   /// In en, this message translates to:
@@ -2219,12 +2153,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No builds yet'**
   String get noBuildsYet;
-
-  /// No description provided for @noChatsYet.
-  ///
-  /// In en, this message translates to:
-  /// **'No chats yet'**
-  String get noChatsYet;
 
   /// No description provided for @noClaudeMdYet.
   ///
@@ -2453,12 +2381,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Press back again to exit'**
   String get pressBackAgainToExit;
-
-  /// No description provided for @previousChat.
-  ///
-  /// In en, this message translates to:
-  /// **'Previous Chat'**
-  String get previousChat;
 
   /// No description provided for @priority.
   ///
@@ -2910,12 +2832,6 @@ abstract class AppLocalizations {
   /// **'Select app'**
   String get selectApp;
 
-  /// No description provided for @selectAppForContext.
-  ///
-  /// In en, this message translates to:
-  /// **'Select an app for context, or ask general questions'**
-  String get selectAppForContext;
-
   /// No description provided for @selectAppToViewItems.
   ///
   /// In en, this message translates to:
@@ -2999,12 +2915,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Session ends in'**
   String get sessionEndsIn;
-
-  /// No description provided for @sessionRefreshed.
-  ///
-  /// In en, this message translates to:
-  /// **'Session refreshed — recent context preserved'**
-  String get sessionRefreshed;
 
   /// Settings tab / screen label.
   ///
@@ -3402,12 +3312,6 @@ abstract class AppLocalizations {
   /// **'Tap + to create your first automation'**
   String get tapPlusToCreateAutomation;
 
-  /// No description provided for @tapPlusToStartConversation.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap + to start a conversation'**
-  String get tapPlusToStartConversation;
-
   /// No description provided for @tapToAddLongPressToEdit.
   ///
   /// In en, this message translates to:
@@ -3503,12 +3407,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Theme'**
   String get theme;
-
-  /// No description provided for @thinking.
-  ///
-  /// In en, this message translates to:
-  /// **'Thinking...'**
-  String get thinking;
 
   /// No description provided for @timeDaysAgo.
   ///

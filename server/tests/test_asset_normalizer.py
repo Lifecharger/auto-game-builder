@@ -1,7 +1,6 @@
 """#385 normalizer: sema uyumu, atlama mantigi, indeks sekli, engel anlamlari.
 
-Sunucu ice ALINMAZ (asset_normalizer `jigsaw_flow`'u cekiyor, o da comfy/GPU
-tarafini): yalniz gereken tanimlar ast ile yuklenir - test_review_regressions
+Sunucu ice ALINMAZ (ag ve GPU seridi baglantisi olmasin): yalniz gereken tanimlar ast ile yuklenir - test_review_regressions
 ile ayni yontem. Ag, GPU ve kova bu testlerde hic yoktur.
 """
 from __future__ import annotations

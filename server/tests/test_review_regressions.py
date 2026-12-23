@@ -1,4 +1,4 @@
-"""Regression tests without importing the live server or generation dispatcher.
+"""Regression tests without importing the live server.
 
 Only selected function definitions are loaded; filesystem fixtures, lane state,
 network and subprocesses are private to the tests. Run with unittest discovery.
@@ -9,7 +9,6 @@ import ast
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import importlib.util
-import json
 import os
 from pathlib import Path
 import shutil
@@ -24,6 +23,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "core"
+sys.path.insert(0, str(ROOT))
+
+from core import agent_docs  # noqa: E402
 
 
 def extract(path, names, env, class_name=None):
@@ -54,24 +56,6 @@ class Regressions(unittest.TestCase):
         self.pkg.gpu_lane = self.lane
         self.addCleanup(lambda: [sys.modules.pop(k, None) for k in list(sys.modules) if k.startswith("regression_core")])
 
-    def test_reorder_preserves_dispatcher_ticket_and_other_kinds(self):
-        lane = self.lane
-        with lane.hold("block", "test"):
-            a = lane.reserve("A", "comfy", job_id="A")
-            other = lane.reserve("build", "build")
-            b = lane.reserve("B", "comfy", job_id="B")
-            c = lane.reserve("C", "comfy", job_id="C")
-            env = {"__package__": self.pkg.__name__, "_cv": threading.Condition(),
-                   "_queue": ["B", "C"], "_tickets": {"B": b, "C": c}}
-            extract(CORE / "comfy_gen.py", {"move_job"}, env)
-            self.assertTrue(env["move_job"]("C", -1))
-            self.assertEqual([w["id"] for w in lane.status()["waiting"]],
-                             [a["id"], other["id"], c["id"], b["id"]])
-        with lane.hold_reserved(a):
-            self.assertEqual(lane.status()["running"]["job_id"], "A")
-        for ticket in (other, b, c):
-            lane.drop(ticket)
-
     def test_dropped_waiter_exits_with_lane_cancelled(self):
         lane = self.lane
         errors = []
@@ -85,7 +69,7 @@ class Regressions(unittest.TestCase):
                     errors.append(type(e))
             thread = threading.Thread(target=wait, daemon=True)
             thread.start()
-            lane.drop(ticket)
+            lane.cancel_ticket(ticket_id=ticket["id"])
             thread.join(2)
         self.assertFalse(thread.is_alive())
         self.assertEqual(errors, [lane.LaneCancelled])
@@ -153,7 +137,7 @@ class Regressions(unittest.TestCase):
         env = {"os": os, "to_unix_path": lambda p: str(p).replace("\\", "/"),
                "_get_tool_paths": lambda: {k + "_bin": k for k in ("claude", "gemini", "codex", "aider")},
                "_load_studio_knowledge": lambda _: "", "_load_automation_instructions": lambda: "",
-               "get_settings": lambda: {}, "_resolve_mcp_config": lambda *a: "", "AUTOMATIONS_DIR": str(folder)}
+               "get_settings": lambda: {}, "_resolve_mcp_config": lambda *a: "", "AUTOMATIONS_DIR": str(folder), "agent_docs": agent_docs}
         extract(ROOT / "api/server.py", {"_build_ai_command", "_generate_task_script"}, env)
         app = types.SimpleNamespace(project_path=str(folder), name="Fixture", app_type="flutter", slug="fixture")
         title = 'Keep literal $(echo SHOULD_NOT_EXECUTE) and `backticks`'
@@ -173,79 +157,6 @@ class Regressions(unittest.TestCase):
                 capture_output=True, text=True, encoding="utf-8", timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout, prompt.rstrip("\n"))
-
-    def generation(self):
-        (self.path / "music.json").write_text("{}", encoding="utf-8")
-        (self.path / "fixture.mp3").write_bytes(b"audio fixture")
-        env = {"__package__": self.pkg.__name__, "os": os, "json": json, "shutil": shutil,
-               "threading": threading, "datetime": datetime,
-               "time": types.SimpleNamespace(time=lambda: 0.0, sleep=lambda _: None),
-               "_task": lambda _: {"workflow": "music.json", "is_video": False},
-               "_jobs": {}, "_lock": threading.Lock(), "comfy_up": lambda: True,
-               "_wf2api": lambda: types.SimpleNamespace(convert=lambda *a: {}, validate_graph=lambda _: []),
-               "WFDIR": str(self.path), "workflow_inputs": lambda _: [], "_apply_slot_files": lambda *a: None,
-               "_watch_progress": lambda *a: None, "_post": lambda *a: {"prompt_id": "pid"},
-               "_get": lambda _: {"pid": {"status": {"status_str": "success"}, "outputs": {"1": {"audio": [{"filename": "fixture.mp3"}]}}}},
-               "COMFY_OUT": str(self.path), "OUT_DIR": str(self.path / "generated"),
-               "_persist": lambda: None, "_persist_locked": lambda: None, "thumb": lambda *a: None,
-               "_KIND_EXT": {"audio": (".mp3",)}, "_queue": [], "_tickets": {}, "_current": None}
-        env["_cv"] = threading.Condition(env["_lock"])
-        extract(CORE / "comfy_gen.py", {"_run_job", "_stop_prompt", "cancel_job", "clear_queue", "_drop_ticket_locked"}, env)
-        return env
-
-    def run_generation(self, env, jid):
-        env["_jobs"][jid] = {"id": jid, "mode": "free", "status": "queued"}
-        env["_run_job"](jid, "music", {"seed": 1, "width": 0, "height": 0, "prompt": "music", "negative": "", "turbo": True})
-        return env["_jobs"][jid]
-
-    def test_audio_history_is_saved_as_completed_media(self):
-        job = self.run_generation(self.generation(), "audio")
-        self.assertEqual(job["status"], "done")
-        self.assertTrue(job["is_audio"])
-        self.assertEqual(Path(job["file"]).read_bytes(), b"audio fixture")
-
-    def test_cancel_during_prompt_response_holds_lane_until_stopped(self):
-        env = self.generation()
-        calls = []
-        state = {"running": True, "failed_read": False, "cancels": 0}
-        def post(path, payload):
-            calls.append((path, payload))
-            self.assertEqual(self.lane.status()["running"]["kind"], "comfy")
-            if path == "/prompt":
-                self.assertTrue(env["cancel_job"]("race"))
-                return {"prompt_id": "late-pid"}
-            if path == "/api/jobs/late-pid/cancel":
-                self.assertEqual(payload, {})
-                state["cancels"] += 1
-                if state["cancels"] >= 3:
-                    state["running"] = False
-            return {}
-        def get(path):
-            self.assertEqual(path, "/queue")
-            if not state["failed_read"]:
-                state["failed_read"] = True
-                raise OSError("transient connection failure")
-            return {"queue_running": [[1, "late-pid"]] if state["running"] else [[2, "someone-else"]],
-                    "queue_pending": []}
-        env.update(_post=post, _get=get)
-        with self.lane.hold("fixture", "comfy"):
-            job = self.run_generation(env, "race")
-        self.assertEqual(job["status"], "cancelled")
-        self.assertFalse(state["running"])
-        self.assertIn(("/api/jobs/late-pid/cancel", {}), calls)
-        self.assertIsNone(self.lane.status()["running"])
-
-    def test_clear_includes_selected_waiter_but_preserves_running_job(self):
-        env = self.generation()
-        env["_jobs"] = {j: {"id": j, "status": "queued"} for j in ("selected", "pending", "running")}
-        env["_current"] = "running"
-        env["_queue"] = ["pending"]
-        selected = self.lane.reserve("selected", "comfy", job_id="selected")
-        env["_tickets"]["pending"] = self.lane.reserve("pending", "comfy", job_id="pending")
-        self.assertEqual(env["clear_queue"](), 2)
-        self.assertTrue(selected["cancelled"])
-        self.assertNotIn("cancel", env["_jobs"]["running"])
-        self.lane.drop(selected)
 
     def test_snapshot_cursor_does_not_ack_unseen_event(self):
         log = types.SimpleNamespace(current_seq=10)
@@ -277,48 +188,6 @@ class Regressions(unittest.TestCase):
         extract(path, {"get_apps_since"}, env, "DBManager")
         db = types.SimpleNamespace(_get_conn=lambda: conn, _row_to_app=dict)
         self.assertEqual(env["get_apps_since"](db, "2026-09-11T10:00:01.900Z")[0]["id"], 1)
-
-    def test_unified_queue_reports_movable_pending_tickets(self):
-        self.pkg.comfy_gen = types.SimpleNamespace(queue_state=lambda: {"pending": [{"id": "B"}, {"id": "C"}]})
-        for jid in "ABC":
-            self.lane.reserve(jid, "comfy", job_id=jid)
-        env = {"__package__": self.pkg.__name__, "_bilet": lambda t: dict(t)}
-        extract(CORE / "queue_view.py", {"snapshot"}, env)
-        result = env["snapshot"]()
-        self.assertEqual(result["comfy_pending"], [])
-        self.assertEqual([(t["can_move_up"], t["can_move_down"]) for t in result["waiting"]],
-                         [(False, False), (False, True), (True, False)])
-
-    def test_concurrent_card_settings_and_state_keep_both_updates(self):
-        env = {"os": os, "json": json, "tempfile": tempfile, "threading": threading,
-               "_json_locks": {}, "_json_locks_guard": threading.Lock(), "kind_id": lambda k: k,
-               "col_dir": lambda *a, **kw: str(self.path), "rank_dir": lambda *a, **kw: str(self.path),
-               "MODELLER": {"zimage": 1, "qwen": 2}, "VIDEO_ENGINES": {"ltx": 1},
-               "collection_model": lambda m: m["model"], "face_detail_on": lambda m: m["face_detail"],
-               "collection_engine": lambda m: m["video_engine"], "video_engines": lambda: []}
-        extract(CORE / "card_flow.py", {"_json_lock", "_read_json", "_write_json", "collection_meta",
-                "_save_collection", "_update_collection", "set_settings", "_set_state"}, env)
-        env["_save_collection"]("fixture", "", {"model": "zimage", "face_detail": False, "video_engine": "ltx"})
-        # Slow reads force overlap if the read-modify-write lock is removed.
-        read = env["_read_json"]
-        def slow_read(*args):
-            snapshot = read(*args)
-            time.sleep(.02)
-            return snapshot
-        env["_read_json"] = slow_read
-        gate = threading.Barrier(2)
-        def change(kw):
-            gate.wait(2)
-            return env["set_settings"]("fixture", **kw)
-        with ThreadPoolExecutor(2) as pool:
-            list(pool.map(change, [{"model": "qwen"}, {"face_detail": True}]))
-        env["_update_collection"]("fixture", "", jokers=2)
-        saved = env["collection_meta"]("fixture")
-        self.assertEqual((saved["model"], saved["face_detail"], saved["jokers"]), ("qwen", True, 2))
-        with ThreadPoolExecutor(2) as pool:
-            list(pool.map(lambda kw: env["_set_state"]("fixture", "A", "", **kw), [{"video": "v"}, {"still": "s"}]))
-        self.assertEqual(read(str(self.path / "state.json")), {"video": "v", "still": "s", "rank": "A"})
-        self.assertEqual(list(self.path.glob("*.tmp")), [])
 
     def test_git_push_event_carries_failure_tail(self):
         import re

@@ -34,10 +34,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get agentNone => 'Aucun';
 
   @override
-  String get agentRunsOnServer =>
-      'L’agent s’exécute sur le serveur avec un accès au niveau du projet';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return 'IA $agent déclenchée pour « $title »';
   }
@@ -174,16 +170,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String artBibleTitle(Object app) {
     return 'Bible artistique - $app';
   }
-
-  @override
-  String get askAQuestionHint => 'Posez une question...';
-
-  @override
-  String get askAgent => 'Demander à l’agent';
-
-  @override
-  String get askAnythingAboutYourApps =>
-      'Posez n’importe quelle question sur vos apps';
 
   @override
   String get assetAudit => 'Audit des assets';
@@ -422,15 +408,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => 'Historique des discussions';
-
-  @override
   String get chatLogs => 'Rapports';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return '$count messages • $date';
-  }
 
   @override
   String get checkBugsCrashes => 'Bugs et crashs';
@@ -477,14 +455,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get clearFilters => 'Effacer les filtres';
-
-  @override
-  String get clearMessages => 'Effacer les messages';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return 'Supprimer les $count messages de cette discussion ?';
-  }
 
   @override
   String get close => 'Fermer';
@@ -659,12 +629,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return 'Supprimer l’automatisation pour $app ?';
   }
-
-  @override
-  String get deleteChat => 'Supprimer la discussion';
-
-  @override
-  String get deleteChatConfirm => 'Supprimer cette conversation ?';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1187,9 +1151,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get newAutomation => 'Nouvelle automatisation';
 
   @override
-  String get newChat => 'Nouvelle discussion';
-
-  @override
   String get newItem => 'Nouvel élément';
 
   @override
@@ -1231,9 +1192,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get noBuildsYet => 'Aucun build pour le moment';
-
-  @override
-  String get noChatsYet => 'Aucune discussion pour le moment';
 
   @override
   String get noClaudeMdYet =>
@@ -1361,9 +1319,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get pressBackAgainToExit =>
       'Appuyez à nouveau sur retour pour quitter';
-
-  @override
-  String get previousChat => 'Discussion précédente';
 
   @override
   String get priority => 'Priorité';
@@ -1614,10 +1569,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get selectApp => 'Sélectionner une app';
 
   @override
-  String get selectAppForContext =>
-      'Sélectionnez une app pour le contexte, ou posez des questions générales';
-
-  @override
   String get selectAppToViewItems =>
       'Sélectionnez une app pour voir les éléments';
 
@@ -1663,10 +1614,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sessionEndsIn => 'La session se termine dans';
-
-  @override
-  String get sessionRefreshed =>
-      'Session actualisée — contexte récent conservé';
 
   @override
   String get settings => 'Paramètres';
@@ -1882,10 +1829,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Appuyez sur + pour créer votre première automatisation';
 
   @override
-  String get tapPlusToStartConversation =>
-      'Appuyez sur + pour démarrer une conversation';
-
-  @override
   String get tapToAddLongPressToEdit =>
       'Appuyez pour ajouter, appui long pour modifier';
 
@@ -1938,9 +1881,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get theme => 'Thème';
-
-  @override
-  String get thinking => 'Réflexion en cours...';
 
   @override
   String timeDaysAgo(Object days) {

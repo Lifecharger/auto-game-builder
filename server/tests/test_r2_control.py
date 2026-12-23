@@ -516,12 +516,7 @@ class LocalDiffTests(unittest.TestCase):
             "collections/Generic/thumbs/1-grayscale.jpg": {"size": 7},
         }})
         self.r2._s3_cache = self.fake
-        sahte = types.ModuleType("r2_control_test.jigsaw_flow")
-        sahte.paths = lambda rating: {"pushed": str(self.pushed.parent),
-                                      "bucket": "yeni-galeri"}
-        sys.modules["r2_control_test.jigsaw_flow"] = sahte
-        sys.modules["r2_control_test"].jigsaw_flow = sahte
-        self.addCleanup(lambda: sys.modules.pop("r2_control_test.jigsaw_flow", None))
+        self.r2._pushed_folder = lambda rating: (str(self.pushed.parent), "yeni-galeri")
 
     def test_local_sidecars_never_count_as_missing_in_the_bucket(self):
         d = self.r2.diff("hot", "Generic")

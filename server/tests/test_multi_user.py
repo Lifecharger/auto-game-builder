@@ -32,38 +32,27 @@ from database.migrations import MIGRATIONS  # noqa: E402
 
 LIVE_DB = SERVER / "app_manager.db"
 ADMIN_KEY = "admin-test-key-not-real"
-_OPTIONAL = ("core.comfy_gen", "core.jigsaw_flow", "core.yan_servisler")
-
-
 _API_MODULE = "agb_api_server"
 
 
 def _import_server():
-    """Import api/server.py with the generation side modules blocked (they
-    load and rewrite their job stores at import).
+    """Import api/server.py once.
 
     Loaded from its file under its own module name: under `unittest discover`
     another test may already have imported the `server` *package* (the
     server/ directory), and a plain `import server` would return that."""
     if _API_MODULE in sys.modules:
         return sys.modules[_API_MODULE]
-    placed = [m for m in _OPTIONAL if m not in sys.modules]
-    for m in placed:
-        sys.modules[m] = None
-    try:
-        sys.path.insert(0, str(SERVER / "api"))
-        spec = importlib.util.spec_from_file_location(_API_MODULE, SERVER / "api" / "server.py")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[_API_MODULE] = module
-        with contextlib.redirect_stdout(io.StringIO()):
-            try:
-                spec.loader.exec_module(module)
-            except BaseException:
-                sys.modules.pop(_API_MODULE, None)
-                raise
-    finally:
-        for m in placed:
-            sys.modules.pop(m, None)
+    sys.path.insert(0, str(SERVER / "api"))
+    spec = importlib.util.spec_from_file_location(_API_MODULE, SERVER / "api" / "server.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[_API_MODULE] = module
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            sys.modules.pop(_API_MODULE, None)
+            raise
     return module
 
 

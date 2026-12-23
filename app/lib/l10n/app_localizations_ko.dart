@@ -34,9 +34,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get agentNone => '없음';
 
   @override
-  String get agentRunsOnServer => '에이전트는 프로젝트 접근 권한으로 서버에서 실행됩니다';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return '\"$title\"에 $agent 실행됨';
   }
@@ -164,15 +161,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String artBibleTitle(Object app) {
     return '아트 바이블 - $app';
   }
-
-  @override
-  String get askAQuestionHint => '질문하기...';
-
-  @override
-  String get askAgent => '에이전트에게 묻기';
-
-  @override
-  String get askAnythingAboutYourApps => '앱에 대해 무엇이든 물어보세요';
 
   @override
   String get assetAudit => '에셋 점검';
@@ -404,15 +392,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => '채팅 기록';
-
-  @override
   String get chatLogs => '신고';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return '메시지 $count개 • $date';
-  }
 
   @override
   String get checkBugsCrashes => '버그 및 충돌';
@@ -457,14 +437,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get clearFilters => '필터 지우기';
-
-  @override
-  String get clearMessages => '메시지 지우기';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return '이 채팅의 메시지 $count개를 모두 삭제할까요?';
-  }
 
   @override
   String get close => '닫기';
@@ -635,12 +607,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return '$app의 자동화를 삭제할까요?';
   }
-
-  @override
-  String get deleteChat => '채팅 삭제';
-
-  @override
-  String get deleteChatConfirm => '이 대화를 삭제할까요?';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1147,9 +1113,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get newAutomation => '새 자동화';
 
   @override
-  String get newChat => '새 채팅';
-
-  @override
   String get newItem => '새 항목';
 
   @override
@@ -1188,9 +1151,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get noBuildsYet => '아직 빌드가 없습니다';
-
-  @override
-  String get noChatsYet => '아직 채팅이 없습니다';
 
   @override
   String get noClaudeMdYet => '아직 CLAUDE.md가 없습니다. 추가를 눌러 AI용 프로젝트 지침을 작성하세요.';
@@ -1312,9 +1272,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get pressBackAgainToExit => '종료하려면 뒤로를 한 번 더 누르세요';
-
-  @override
-  String get previousChat => '이전 채팅';
 
   @override
   String get priority => '우선순위';
@@ -1559,9 +1516,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get selectApp => '앱 선택';
 
   @override
-  String get selectAppForContext => '앱을 선택해 맥락을 주거나 일반 질문을 하세요';
-
-  @override
   String get selectAppToViewItems => '항목을 보려면 앱을 선택하세요';
 
   @override
@@ -1604,9 +1558,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get sessionEndsIn => '세션 종료까지';
-
-  @override
-  String get sessionRefreshed => '세션을 새로 시작했습니다. 최근 맥락은 유지됩니다';
 
   @override
   String get settings => '설정';
@@ -1816,9 +1767,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tapPlusToCreateAutomation => '+를 눌러 첫 자동화를 만드세요';
 
   @override
-  String get tapPlusToStartConversation => '+를 눌러 대화를 시작하세요';
-
-  @override
   String get tapToAddLongPressToEdit => '눌러서 추가, 길게 눌러 수정';
 
   @override
@@ -1867,9 +1815,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get theme => '테마';
-
-  @override
-  String get thinking => '생각 중...';
 
   @override
   String timeDaysAgo(Object days) {

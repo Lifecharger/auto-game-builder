@@ -1,250 +1,166 @@
-# Auto Game Builder — System Design Document
+# Auto Game Builder: product document
 
-## Overview
+What the product is today. How to work on it: `CLAUDE.md`. How it looks: `design/art-bible.md`. Endpoints: `docs/api.md`. Installing: `README.md` and `AGENT_SETUP_GUIDE.md`.
 
-Auto Game Builder is a portable, open-source developer automation platform designed to manage the full lifecycle of multiple software applications from a single interface. It combines a FastAPI REST backend with a Flutter mobile app and exposes its API remotely via a Cloudflare Tunnel, enabling control from a mobile device anywhere.
+## 1. In short
 
-The system targets solo or small-team developers who maintain several apps simultaneously (Flutter, Godot, Python, Web) and want to automate repetitive tasks — building, fixing bugs, deploying, and iterating — using AI agents.
+Auto Game Builder (AGB) runs a small game studio from one computer: it knows every project in a folder, lets AI agents work through each project's task list, builds the games and ships them to Google Play and the App Store. A phone app is the remote control.
 
----
+| | |
+|---|---|
+| Status | live on Google Play; the iPhone app is built by the same tool; open source, GPL v3 |
+| Server | Python, FastAPI, SQLite, port 8000; macOS, Windows, Linux |
+| App | Flutter: Android, iPhone, Windows; package `com.lifecharger.appmanager` (old internal name "App Manager", it must stay) |
+| Folder of the app | `app/` (`pubspec.yaml` is there) |
+| Audience | solo developers and small teams who keep several games alive; general, not for children |
+| Money | free; one optional donation in Settings (`donate_support`), it unlocks nothing; no ads |
 
-## Architecture
+Other people run their own copy. A change must work for a stranger with a different computer, engine, agent and older settings file.
+
+## 2. How the parts talk
 
 ```
-Mobile App  ──►  Cloudflare Worker Proxy
-                        │
-                        ▼
-              Cloudflare Tunnel
-                        │
-                        ▼
-        ┌───────────────────────────────┐
-        │    FastAPI REST API (Python)  │
-        │    server/api/server.py       │
-        │                               │
-        │  ┌──────────────────────┐    │
-        │  │  AutoFix Engine      │    │
-        │  │  Deploy Engine       │    │
-        │  │  Pipeline Engine     │    │
-        │  │  Internet Monitor    │    │
-        │  └──────────────────────┘    │
-        │              │               │
-        │    SQLite Database           │
-        └───────────────────────────────┘
+Phone app --X-API-Key--> Cloudflare Worker --> Cloudflare Tunnel --> server (FastAPI)
+                         fixed address          address changes        |-- SQLite
+                         checks key + signature                        |-- project folders
+                                                                       |-- AI agents, engines, stores
 ```
 
-### Components
+- The tunnel address changes at every start. The server signs it (HMAC) and stores it in Cloudflare KV; the worker checks the signature. The phone keeps one address.
+- On the same network the app can also use the server address directly.
+- Data goes down (server to app), actions go up. The app keeps a cache so it opens at once, but the server is always right.
+- Live updates: the server writes every change to an operation log and streams it (`/api/events`); the app asks for everything after its last number when it reconnects. `/api/sync` gives a full or partial snapshot.
 
-| Component | Description |
+## 3. The main loop
+
+1. The server finds or creates a project under `projects_root` and detects its engine.
+2. The user, a review or an AI run writes tasks into the project's `tasklist.json`.
+3. An AI agent works through the tasks: once, for one task, or in a loop.
+4. The user presses Build: AGB raises the version, builds, uploads and makes the release commit. Finished tasks become `built`.
+5. The user tests on a phone, then promotes the same build or sends it to review.
+6. Player reports and store states come back into the app. Go to 2.
+
+## 4. The app
+
+Bottom bar in **Code** mode:
+
+| Tab | What it does |
 |---|---|
-| `server/api/server.py` | FastAPI REST API. Core orchestration layer. |
-| `server/core/autofix_engine.py` | Queues and processes issues automatically via AI agents. |
-| `server/core/deploy_engine.py` | Builds and uploads artifacts to Google Play or other targets. |
-| `server/core/pipeline_engine.py` | Asset pipeline for processing game/app resources. |
-| `server/core/internet_monitor.py` | Polls connectivity; gates AI actions behind internet availability. |
-| `server/database/db_manager.py` | SQLite abstraction layer. |
-| `server/database/models.py` | ORM models: App, Build, Task, etc. |
-| `server/automations/` | Per-app automation shell scripts and config (`configs.json`). |
-| `server/config/` | MCP server definitions, per-app MCP assignments, settings. |
-| `app/` | Flutter mobile companion app. |
+| Dashboard | one card per project: engine, version, build state, task counts, every active Play track and the App Store state; scan, create, brainstorm |
+| Issues | tasks of a project with filters and attachments; run one task or all pending ones; studio reviews; idea generation |
+| Reports & Logs | three parts: player reports, notes from automations, run and build logs |
+| Control | automation loops: agent, interval, session length, MCP servers, start, stop; reset server |
+| Settings | connection and pairing, account, language, theme, users, donation |
 
----
+**Delivery** mode (switch in the app, admin only) has the tabs Delivery, Buckets and Settings; see section 11.
 
-## Supported App Types
+A project's detail page holds build and store actions, links, MCP servers and the documents: design document, `CLAUDE.md`, `AGENTS.md` and art bible, each readable, editable and improvable by an AI.
 
-| Type | Build Targets | Notes |
+First start: intro, sign-in choice, connection. Three ways in:
+- **Without an account:** everything works, the server list stays on the device.
+- **Google or Apple sign-in:** the server list is kept in the user's own Drive or account, so a new phone finds it. Apple accounts can be deleted in the app.
+- **Try demo:** the whole app on sample data, no server and no network. Actions are simulated and forgotten on leaving. Every new feature must also work here (`app/lib/services/demo/`).
+
+An Android app installed from Google Play asks for an update when a newer version exists; when the store cannot be asked, it opens normally.
+
+## 5. Projects
+
+- Engines: Flutter, Godot 4, Unity 6, Phaser with Capacitor, React Native, Python, custom. Marker files and their order: `server/config/constants.py`.
+- A new project gets a folder, a task list and a first `CLAUDE.md`.
+- AGB owns some files in a project: `tasklist.json`, `task_archives/`, `task_attachments/`, `auto_build_logs/`, `mcp_config.json`.
+- After a crash, projects left in `building` or `fixing` return to `idle` and builds left `running` become `failed` at the next start.
+
+## 6. Tasks and issues
+
+- **Task:** lives in the project's `tasklist.json`. Type: issue, bug, fix, feature, idea. Priority: normal or urgent. It can wait for other tasks (`depends_on`) and hold pictures and PDFs (limits in `docs/api.md`).
+- Statuses: `pending`, `in_progress`, `partial`, then `completed`, `built`, `divided` (split into smaller ones) or `failed`; old ones are `archived`.
+- `built` means: finished **and** inside a real build. It has its own purple mark.
+- The last 100 finished tasks stay in the list, older ones move to `task_archives/`. Nothing is deleted.
+- Writes are atomic with a backup copy and a lock per file. The server sets all times; clients never use their own clock.
+- **Issue:** a record in the database that goes to the AutoFix queue: an agent fixes it at once and the result is stored. A session lasts 20 minutes at most by default and waits for the internet.
+- **Studio reviews** (11 kinds, e.g. design, code, balance, assets, performance) create a rich task from the knowledge files in `server/config/studio/`.
+
+## 7. AI agents
+
+Agents: Claude Code, Gemini CLI, Codex CLI, and a local model through Aider and Ollama. The user chooses per project and per run. No agent is required for building and shipping.
+
+| Run | Started by | Ends |
 |---|---|---|
-| `flutter` | APK, AAB, EXE, Web, iOS | Reads version from `pubspec.yaml`. |
-| `godot` | APK, AAB, Windows, Web, Linux | Reads version from `export_presets.cfg`. |
-| `python` | — | Managed for automation/task tracking. |
-| `web` | Web | Static or server-rendered. |
+| Automation loop | Control tab, start | repeats after a pause until stopped; each session has a time limit |
+| One run | "run once" | after one session |
+| One task | Run on a task | when the task is done or failed |
+| Issue fix | a new issue | after the fix |
+| Build fix | a failed or hung build | then the build is tried again |
 
----
+**What a run knows.** A run starts without memory. Every prompt therefore begins with the order to read the project's documents in full: `CLAUDE.md` (Claude) or `AGENTS.md` (all others), then `gdd.md`, then `design/art-bible.md`, whichever exist. Only the names are in the prompt, never the content; the local agent gets the files as read-only files. This also holds for a prompt the user wrote. Code: `server/core/agent_docs.py`.
 
-## Core Features
+The scripts in `server/automations/` are written anew at each start. A run never raises a version, commits or uploads; it asks AGB for a build.
 
-### 1. App Management
+**MCP servers:** a list in `server/config/mcp_servers.json`, chosen per project. Presets exist for pixel art, sound, 3D models, device tests, Unity, Godot and Cloudflare. `server/config/app_mcp.json` keeps the choice.
 
-- Create apps with auto-generated `slug`, project folder, initial `tasklist.json`, and a pre-populated `CLAUDE.md` with type-specific conventions.
-- Track metadata: `status`, `publish_status`, `current_version`, `package_name`, `project_path`, `github_url`, `play_store_url`, `website_url`, `console_url`.
-- App statuses: `idle`, `building`, `fixing`.
-- Publish statuses: `development`, `internal`, `alpha`, `beta`, `production`.
-- On server startup, any app stuck in `building` or `fixing` (from a crash) is automatically reset to `idle`.
+## 8. Building and shipping
 
-### 2. Build & Deploy System
+- Targets per engine: `BUILD_TARGETS` in `server/core/deploy_engine.py`. `dual` builds the Android bundle, then the iPhone archive, with one version number. iPhone builds need macOS with Xcode.
+- An upload for a project that lives on both stores builds both, so versions never drift. Switches: `single_store` per build, `deploy.sync_both_stores` for the server.
+- Phases: queued, version, build, sign, upload, commit and push. A failed build is retried up to two times, with an AI fix in between; an upload is tried three times. "Retry upload" sends the last bundle without a new build.
+- One heavy job at a time: builds, Unity reviews and local picture tagging share one lane (`gpu_lane`). The queue is visible and waiting items can be cancelled.
+- A cancel ends the build's own process tree. The project stays reserved until the worker has really stopped.
+- Tracks: `internal`, `alpha`, `beta`, `production`, on Apple mapped to TestFlight and the App Store.
+- **Promote:** the same build moves to a higher track without a new build, with an optional staged rollout. On Apple, promote attaches a TestFlight build to the version; sending to review is a separate step that needs an explicit confirmation.
+- **Lower tracks follow** a higher one, so no tester stays on an older version (`play_levelling.py`; switch `deploy.level_lower_tracks`).
+- **Release gate:** before production the exact bundle is checked: no test ad ids, and the project's own `release_gate.sh` when it has one. The last 3 bundles per project are kept (`release_archive/`).
+- **Store status:** read after an upload, every 6 hours and on pull-to-refresh, then remembered. If a store does not answer, the last state stays with the error beside it.
+- Either store can be switched off for the whole server (`platforms`).
+- Symbols of Flutter builds are kept per version, so crash reports stay readable.
+- **Unity editor review:** runs one static editor method headless with a time limit. No version, no build, no commit.
 
-- Trigger builds per app with a chosen target (APK, AAB, EXE, etc.) and deploy track (`internal`, `alpha`, `beta`, `production`).
-- Optionally upload the resulting AAB directly to Google Play after build.
-- Cancel active builds, which kills the entire subprocess tree via `psutil`.
-- Retry upload of the last built AAB without rebuilding.
-- Build records are stored in the database with duration, output path, status, and timestamps.
-- Stale `running` build records from previous crashes are automatically marked `failed` on startup.
+## 9. Users
 
-### 3. Issue Tracker
+- The key in `settings.json` is the admin. The admin can add members; a member's key is shown once and stored as a hash.
+- A member sees and changes only their own projects; others answer 404. Server-wide things answer 403.
+- A member's projects stay inside their own `projects_root`.
+- Pairing: the app scans a QR code. The server gives the key only for a one-time code that is valid for 10 minutes; five wrong codes block it.
 
-- Create issues with: `title`, `description`, `category` (bug/feature/etc.), `priority` (1–5), `source`, and optional `assigned_ai`.
-- Issues are automatically enqueued in the AutoFix Engine on creation.
-- The AutoFix Engine processes the queue using the configured AI agent (Claude, Gemini, or Codex), applying an AI-generated fix and storing the result.
+## 10. Data
 
-### 4. Task System (Per-App Tasklist)
-
-- Each app has a `tasklist.json` file in its project folder.
-- Tasks have types: `issue`, `idea`, `feature`, `fix`.
-- Tasks have statuses: `pending`, `in_progress`, `partial`, `completed`, `built`, `divided`, `failed`, `archived`.
-- Tasks support image and PDF attachments (base64-encoded, saved to `task_attachments/`; the type is detected from the file's magic bytes).
-- Completed tasks are auto-archived (kept to the last 100 done tasks; excess moved to `task_archives/`).
-- File writes are atomic (temp file + `os.replace`) with `.bak` backup to prevent corruption.
-- Per-file locks prevent concurrent read-modify-write race conditions.
-- The Ideas feed is a filtered view of tasks with `type=idea` that have an AI response.
-
-### 5. AI Automation Engine
-
-- Each app can have an automation configuration: `ai_agent` (claude/gemini/codex), `interval_minutes`, `max_session_minutes`, `prompt`, and `mcp_servers`.
-- A shell script (`{slug}_auto.sh`) is auto-generated from the config and lives in `server/automations/`.
-- The script runs the chosen AI agent on the app's task list in a loop, with configurable session timeouts and intervals.
-- Three process categories are tracked: recurring automation loops, one-shot runs, and per-task runs.
-- Processes are tracked in-memory with full tree kill support on cancel.
-- Session records (in the database) track: `ai_tool`, `status`, `exit_code`, `duration_seconds`, `files_changed`, and timestamps.
-
-### 6. MCP Server Integration
-
-- A registry of available MCP servers is maintained in `server/config/mcp_servers.json`.
-- Each app can have a custom set of MCP servers assigned (`server/config/app_mcp.json`).
-- When MCP servers are assigned, an `mcp_config.json` is generated in the app's project folder and passed to the AI agent.
-- Resolution priority: per-app assignment → automation config → app's existing `mcp_config_path`.
-- Known integrations: PixelLab (pixel art generation), ElevenLabs (audio/sound effects), mobile testing MCP.
-- Auto-setup of MCP presets occurs on first server startup if the registry is empty.
-
-### 7. Design Document Management
-
-- Each app can have a `gdd.md` (Game/App Design Document) — editable via API and mobile app.
-- Each app has a `CLAUDE.md` — the AI instruction file, pre-populated with type-specific rules and editable via API.
-- An AI-powered "Enhance" feature runs Claude in the background to rewrite and improve either document, saving the result directly to disk.
-
-### 8. Connectivity & Monitoring
-
-- `InternetMonitor` periodically polls a configurable URL (default: `api.anthropic.com`) to verify connectivity.
-- AI automation is gated behind internet availability.
-- The check interval is configurable via settings (`internet_check_interval`).
-
-### 9. Logging
-
-- Per-app build logs are written to `auto_build_logs/completions.log` within each project folder.
-- Logs are parsed into structured entries with `app_name`, `app_id`, `level` (info/success/warning/error), `source` (agent name), `message`, and `timestamp`.
-- A unified `/api/logs` endpoint aggregates logs across all apps.
-
-### 10. Dashboard
-
-- A single `/api/dashboard` endpoint returns a summary of all apps: status, publish status, version, and open issue count.
-
----
-
-## Data Models
-
-| Model | Key Fields |
+| What | Where |
 |---|---|
-| `App` | `id`, `name`, `slug`, `app_type`, `status`, `publish_status`, `current_version`, `package_name`, `project_path`, `fix_strategy`, `mcp_config_path`, `automation_script_path`, `github_url`, `play_store_url`, `website_url`, `console_url`, `group_name`, `icon_path` |
-| `Issue` | `id`, `app_id`, `title`, `description`, `category`, `priority`, `status`, `source`, `assigned_ai`, `fix_prompt`, `fix_result` |
-| `Build` | `id`, `app_id`, `build_type`, `version`, `status`, `output_path`, `duration_seconds`, `started_at`, `completed_at` |
-| `Session` | `id`, `app_id`, `issue_id`, `ai_tool`, `status`, `exit_code`, `duration_seconds`, `error_message`, `files_changed`, `started_at`, `completed_at` |
-| `Settings` | Key-value store for global configuration (loaded from `server/config/settings.json`). |
+| Projects, issues, builds, sessions, users, store status, notes, reports | `server/app_manager.db` (SQLite, WAL) |
+| Settings and keys | `server/config/settings.json`, `mcp_servers.json` (git-ignored) |
+| Operation log and other running state | `server/data/` |
+| Server log | `server/api/server_crash.log`, split at 10 MB, 5 old parts kept; private values in addresses are hidden |
 
----
+Must stay loadable: every older database (migrations only add steps), every older `settings.json` (unknown sections are ignored), every `tasklist.json`, and requests from older app versions.
 
-## API Reference (Key Endpoints)
+The database still has unused tables of removed features (`pipeline_*`, `asset_catalog`). They stay: dropping them would delete a user's data.
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/apps` | List all apps |
-| POST | `/api/apps` | Create app (generates folder, CLAUDE.md, tasklist.json, DB entry) |
-| PATCH | `/api/apps/{id}` | Update app metadata |
-| GET/PUT | `/api/apps/{id}/mcp` | Get/set per-app MCP servers |
-| POST | `/api/apps/{id}/deploy` | Trigger build + optional Play Store upload |
-| POST | `/api/apps/{id}/deploy/cancel` | Cancel active build |
-| POST | `/api/apps/{id}/deploy/retry-upload` | Re-upload last AAB |
-| GET | `/api/apps/{id}/tasks` | List per-app tasks |
-| POST | `/api/apps/{id}/tasks` | Add task (with optional image attachments) |
-| PATCH | `/api/apps/{id}/tasks/{task_id}` | Update task |
-| DELETE | `/api/apps/{id}/tasks/{task_id}` | Delete task |
-| GET/PUT | `/api/apps/{id}/gdd` | Read/write GDD document |
-| GET/PUT | `/api/apps/{id}/claude-md` | Read/write CLAUDE.md |
-| POST | `/api/apps/{id}/enhance` | AI-enhance GDD or CLAUDE.md (async) |
-| GET | `/api/apps/{id}/enhance/status` | Poll enhance job status |
-| GET/POST | `/api/issues` | List/create issues (auto-queues autofix) |
-| GET | `/api/sessions` | List AI fix sessions |
-| GET | `/api/builds` | List build records |
-| GET | `/api/logs` | Unified log feed across all apps |
-| GET | `/api/ideas` | All tasks of type `idea` with AI responses |
-| GET | `/api/dashboard` | Global summary |
-| GET | `/api/health` | Health check |
+## 11. Optional parts for games with their own Cloudflare storage
 
----
+- **Buckets:** browse R2 buckets, check cache headers, copy, compare, and delete with a typed confirmation. Never by prefix. Every deletion is logged.
+- **Delivery:** switches which tagged pictures an app may show, and a block list, live without an app update. Pictures are tagged by a local Ollama model.
+- **Player reports:** `workers/game-reports` collects reports from games; the server pulls them, keeps them and removes them from the worker.
+- **Purchase check:** `workers/iap-verifier` verifies store receipts for games.
 
-## Key Paths & Conventions
+They are off until `settings.json` names an address; `settings.example.json` shows the shape. Notes: `design/delivery_normalizer.md`, `design/r2_kontrol.md`.
 
-| Item | Location |
-|---|---|
-| Database | `server/app_manager.db` |
-| Settings | `server/config/settings.json` |
-| App projects | Configurable via `projects_root` in settings |
-| Task list | `{project_path}/tasklist.json` |
-| Design document | `{project_path}/gdd.md` |
-| AI instructions | `{project_path}/CLAUDE.md` |
-| Task archives | `{project_path}/task_archives/` |
-| Task attachments | `{project_path}/task_attachments/{task_id}/` |
-| Build artifacts | `{project_path}/build/` (engine-managed) |
-| Build logs | `{project_path}/auto_build_logs/completions.log` |
-| MCP config (per app) | `{project_path}/mcp_config.json` |
-| Automation scripts | `server/automations/{slug}_auto.sh` |
-| Automation configs | `server/automations/configs.json` |
-| MCP server registry | `server/config/mcp_servers.json` |
-| Per-app MCP assignments | `server/config/app_mcp.json` |
-| Signing keys | Configurable via `keys_dir` in settings |
+## 12. Privacy
 
----
+The app sends anonymous usage events: a random install number, screen names, action names, error types. Never project names, texts, addresses or keys. It can be switched off. Purchases are only ever the donation.
 
-## External Integrations
+## 13. Languages
 
-| Integration | Purpose |
-|---|---|
-| Cloudflare Tunnel | Exposes local API to mobile app over HTTPS without port forwarding |
-| Cloudflare Worker | Proxy layer that routes mobile requests to the tunnel |
-| Google Play Console | Build upload and track management |
-| Claude (Anthropic) | Primary AI agent for autofix, automation, and document enhancement |
-| Gemini (Google) | Secondary AI agent option for automation |
-| Codex (OpenAI) | Tertiary AI agent option for automation |
-| PixelLab | Pixel art generation for games (MCP + Python SDK) |
-| ElevenLabs | Sound effects and music generation (MCP) |
-| GitHub | Source control link per app (URL stored, not managed directly) |
+20: en, es, es-419, pt-BR, pt-PT, fr, de, it, ja, ko, ru, tr, ar, hi, id, zh-TW, pl, nl, vi, th. Store texts for all of them: `app/store/listing/`. Server messages and logs are English.
 
-## Queue and media correctness (task #365, 2026-09-11)
+## 14. Removed, must not come back
 
-- GPU reservations retain FIFO slots across work kinds. Reordering pending Comfy jobs changes only their own tickets; the ticket already selected by the single dispatcher stays in place.
-- A build owns its app until the worker finishes, including cancellation cleanup. A retry during that interval is rejected without clearing cancellation. Build tickets carry `job_id: build:<app_id>` so the unified queue can cancel them through the build engine.
-- Cancelling a submitted Comfy job uses its prompt ID with ComfyUI's atomic `/api/jobs/{id}/cancel` endpoint. The worker holds the lane until `/queue` confirms that prompt is neither running nor pending. Connection failures leave a visible pending confirmation message and keep the lane reserved.
-- Clearing generation jobs includes the dispatcher-selected waiter but preserves the running job. `/api/queue` reports `can_move_up` / `can_move_down` on waiting tickets; clients show controls from these capabilities. Bulk clear applies to waiting generation jobs.
-- `/api/sync` captures its timestamp and event sequence before reading records. Delta queries overlap the timestamp's second (`>=`), so concurrent changes remain eligible for replay. Clients upsert repeated records.
-- Comfy `audio` outputs are retained as completed media and recovered after restart. The phone shows audio separately from images; the phone downloads authenticated audio on demand and opens the device player. Image edit, outfit and source-selection actions exclude audio.
-- Collection metadata and rank state use per-file read-modify-write locks and unique atomic temporary files. Long generators update their owned fields instead of replacing stale metadata snapshots.
-- Work on This includes the task title in the prompt file and quotes the file path for each agent. Build verification always goes through AGB; a timeout or artifact timestamp alone does not prove success.
+- **Asset generation:** creating pictures, characters, cards, colouring pages, music and videos inside AGB, with its screens, endpoints, queue and settings. Games make their art elsewhere; AGB manages, builds and ships. The helper scripts in `tools/` and the MCP presets stay, agents may use them.
+- The chat screen of the app. The endpoint `/api/chat` still exists for other clients.
+- A second, older build engine. `deploy_engine.py` is the only one.
 
-Regression checks: `python -m unittest discover -s server/tests -v` and `flutter test --no-pub --concurrency=1` from `app/`. The optional external studio test uses `AGB_STUDIO_PATH` (the local installation is the default). Live generation, a device player launch, and server restarts are not performed by these tests.
+## 15. Known limits
 
-
-### Project instruction documents (task #366)
-
-The mobile project detail screen shows AGENTS.md alongside CLAUDE.md. Both support cached previews, creating/editing the project-root file, retrying failed reads and explicit AI enhancement. Each file is saved independently; edits retain the draft when a save fails. AGENTS.md uses authenticated GET/PUT agents-md endpoints and atomic UTF-8 writes. Enhancement accepts agents-md and rejects another document while an enhancement for that project is running. Android delivery defaults to AAB on the internal channel with upload enabled through the AGB pipeline.
-
-Validation for #366 covers create, edit, failed-save retry, Unicode round trips, independent CLAUDE.md content and atomic-save failures. Instruction sheet controllers live until the closing route is removed. Project metadata chips and the upload label wrap at narrow phone widths.
-
-
-### Unity editor review lane (task #367)
-
-A registered Unity project can run a bounded static editor review via POST /api/apps/{app_id}/unity-review. The shared GPU lane owns the Unity process until exit or timeout cleanup. The endpoint returns an operation id; GET /api/unity-reviews/{op_id} reports status and a project-local review log. The method must exit Unity explicitly after its asynchronous assertions/captures. This workflow does not increase versions, create a mobile build, commit/push, or upload. Keep the server alive while an editor review is active. Backend worker tests cover command validation, existing-editor rejection, nonzero exit, timeout and lane release. Two initial live reviews completed successfully; separate game visual review found additional game issues, illustrating that process success alone is insufficient.
-
-## Card animation and delivery update (2026-09-12)
-Card animation defaults to LTX-2.5 with one controlled gesture. Idle is 6 seconds;
-victory is 2 seconds, packed into 24 frames at 12 fps. Pool records keep the exact
-submitted prompt. Card delivery is a separate pool in the phone and desktop clients.
-Push tags the current still through the GPU lane using the shared r2manager schema;
-state and manifest carry the tags. Scanner administration and the actual asset worker
-share the same rules, and consumers request application-specific manifests.
+- One build at a time per server.
+- React Native, Python and custom projects have tasks, documents and AI runs, but AGB does not build them.
+- Unity uploads to Google Play only.
+- The server must run on a computer that is awake and signed in.
+- A Unity review and a running build are lost when the server restarts; the build is then marked failed.

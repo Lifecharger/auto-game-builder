@@ -112,17 +112,3 @@ def lock_state(project_path: str) -> str:
         # Erisim disinda bir sebep (silinmis, yol hatasi): acik saymayalim,
         # asil kilit kontrolunu Unity'nin kendisi zaten yapiyor.
         return "stale"
-
-
-def clear_stale_lock(project_path: str) -> bool:
-    """Removes a lock file no process holds. Returns True if one was removed.
-
-    Never touches a lock a live editor holds - that one is a real signal.
-    """
-    if lock_state(project_path) != "stale":
-        return False
-    try:
-        os.remove(os.path.join(project_path, LOCKFILE_REL))
-        return True
-    except OSError:
-        return False

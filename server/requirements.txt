@@ -4,3 +4,8 @@ uvicorn>=0.23.0
 google-auth
 google-auth-oauthlib
 google-api-python-client
+# App Store Connect (server/core/apple_manager.py)
+PyJWT[crypto]
+requests
+# show_pairing_qr.py
+qrcode

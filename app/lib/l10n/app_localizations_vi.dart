@@ -34,10 +34,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get agentNone => 'Không có';
 
   @override
-  String get agentRunsOnServer =>
-      'Tác nhân chạy trên máy chủ và có quyền truy cập dự án';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return 'Đã chạy $agent cho \"$title\"';
   }
@@ -169,16 +165,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String artBibleTitle(Object app) {
     return 'Sổ tay mỹ thuật - $app';
   }
-
-  @override
-  String get askAQuestionHint => 'Đặt câu hỏi...';
-
-  @override
-  String get askAgent => 'Hỏi tác nhân';
-
-  @override
-  String get askAnythingAboutYourApps =>
-      'Hỏi bất cứ điều gì về ứng dụng của bạn';
 
   @override
   String get assetAudit => 'Kiểm tra tài nguyên';
@@ -412,15 +398,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => 'Lịch sử trò chuyện';
-
-  @override
   String get chatLogs => 'Báo cáo';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return '$count tin nhắn • $date';
-  }
 
   @override
   String get checkBugsCrashes => 'Lỗi & sự cố';
@@ -466,14 +444,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get clearFilters => 'Xóa bộ lọc';
-
-  @override
-  String get clearMessages => 'Xóa tin nhắn';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return 'Xóa tất cả $count tin nhắn trong cuộc trò chuyện này?';
-  }
 
   @override
   String get close => 'Đóng';
@@ -646,12 +616,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return 'Gỡ tự động hóa của $app?';
   }
-
-  @override
-  String get deleteChat => 'Xóa cuộc trò chuyện';
-
-  @override
-  String get deleteChatConfirm => 'Xóa cuộc trò chuyện này?';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1168,9 +1132,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get newAutomation => 'Tự động hóa mới';
 
   @override
-  String get newChat => 'Trò chuyện mới';
-
-  @override
   String get newItem => 'Mục mới';
 
   @override
@@ -1211,9 +1172,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get noBuildsYet => 'Chưa có bản build';
-
-  @override
-  String get noChatsYet => 'Chưa có cuộc trò chuyện';
 
   @override
   String get noClaudeMdYet =>
@@ -1339,9 +1297,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pressBackAgainToExit => 'Nhấn quay lại lần nữa để thoát';
-
-  @override
-  String get previousChat => 'Cuộc trò chuyện trước';
 
   @override
   String get priority => 'Độ ưu tiên';
@@ -1588,10 +1543,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get selectApp => 'Chọn ứng dụng';
 
   @override
-  String get selectAppForContext =>
-      'Chọn ứng dụng làm ngữ cảnh hoặc hỏi câu hỏi chung';
-
-  @override
   String get selectAppToViewItems => 'Chọn ứng dụng để xem các mục';
 
   @override
@@ -1635,10 +1586,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get sessionEndsIn => 'Phiên kết thúc sau';
-
-  @override
-  String get sessionRefreshed =>
-      'Đã làm mới phiên: ngữ cảnh gần đây được giữ lại';
 
   @override
   String get settings => 'Cài đặt';
@@ -1852,9 +1799,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tapPlusToCreateAutomation => 'Nhấn + để tạo tự động hóa đầu tiên';
 
   @override
-  String get tapPlusToStartConversation => 'Nhấn + để bắt đầu trò chuyện';
-
-  @override
   String get tapToAddLongPressToEdit => 'Nhấn để thêm, nhấn giữ để sửa';
 
   @override
@@ -1903,9 +1847,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get theme => 'Giao diện';
-
-  @override
-  String get thinking => 'Đang suy nghĩ...';
 
   @override
   String timeDaysAgo(Object days) {

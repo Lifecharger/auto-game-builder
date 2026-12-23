@@ -13,7 +13,6 @@ class ThemeService extends ChangeNotifier {
 
   String _currentKey = defaultKey;
   String get currentKey => _currentKey;
-  AppPalette get currentPalette => AppPalette.byKey(_currentKey);
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();

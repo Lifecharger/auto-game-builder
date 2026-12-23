@@ -42,7 +42,6 @@ from core.proc_run import run_tree
 
 logger = logging.getLogger(__name__)
 
-TEST_PUBLISHER = b"3940256099942544"          # Google's public sample/test AdMob publisher
 TEST_APP_ID = b"ca-app-pub-3940256099942544~"
 TEST_UNIT = b"ca-app-pub-3940256099942544/"
 SCRIPT_NAME = "release_gate.sh"

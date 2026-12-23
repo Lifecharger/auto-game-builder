@@ -98,13 +98,6 @@ class DriveService {
     await _writeServers(servers);
   }
 
-  /// Remove a server by URL.
-  Future<void> removeServer(String url) async {
-    final servers = await loadServers();
-    servers.removeWhere((s) => s.url == url);
-    await _writeServers(servers);
-  }
-
   // ---------------------------------------------------------------------------
   // Private helpers
   // ---------------------------------------------------------------------------

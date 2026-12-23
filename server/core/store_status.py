@@ -26,7 +26,6 @@ from __future__ import annotations
 import logging
 import re
 import threading
-import time
 from datetime import datetime, timezone
 from typing import Callable, Optional
 
@@ -188,6 +187,15 @@ def parse_play_tracks(tracks_resp: dict) -> list[dict]:
     return entries
 
 
+def _log_edit_cleanup(package: str, error: Exception) -> None:
+    """Play throws an edit away itself after a refused commit; only a cleanup
+    that failed for another reason is worth a warning."""
+    text = str(error).lower()
+    gone = "edit" in text and any(w in text for w in ("deleted", "expired", "no longer"))
+    logger.log(logging.DEBUG if gone else logging.WARNING,
+               "store_status: Play edit cleanup failed for %s: %s", package, error)
+
+
 def fetch_play_status(service, package: str) -> dict:
     """Read-only: open an edit, list the tracks, throw the edit away."""
     edits = service.edits()
@@ -198,7 +206,7 @@ def fetch_play_status(service, package: str) -> dict:
         try:
             edits.delete(packageName=package, editId=edit_id).execute()
         except Exception as e:  # an unused edit expires by itself; say so and go on
-            logger.warning("store_status: Play edit cleanup failed for %s: %s", package, e)
+            _log_edit_cleanup(package, e)
     # Owner 2026-12-12: the dashboard shows only Production, Alpha and Internal. Beta (open testing) and custom
     # closed tracks are paused leftovers that Play cannot delete; they only confused the version view.
     entries = [e for e in parse_play_tracks(resp) if e["track"] in DASHBOARD_PLAY_TRACKS]
@@ -274,7 +282,7 @@ def promote_play(service, package: str, from_track: str, to_track: str,
             try:
                 edits.delete(packageName=package, editId=edit_id).execute()
             except Exception as e:
-                logger.warning("store_status: Play edit cleanup failed for %s: %s", package, e)
+                _log_edit_cleanup(package, e)
     codes_int = [int(c) for c in codes]
     return {
         "version": version_from_release_name(rel.get("name", "")) or str(max(codes_int)),

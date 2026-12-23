@@ -6,7 +6,7 @@ import sqlite3
 import threading
 from typing import Optional
 from database.models import (
-    App, Issue, AutofixSession, Build, VersionHistory, AppTemplate, AppGroup,
+    App, Issue, AutofixSession, Build,
 )
 from database.migrations import MIGRATIONS, get_migration_count
 from core.users import User
@@ -211,22 +211,6 @@ class DBManager:
         """Bump updated_at so delta sync picks up out-of-band changes (tasklist.json, etc.)."""
         conn = self._get_conn()
         conn.execute("UPDATE apps SET updated_at=datetime('now') WHERE id=?", (app_id,))
-        conn.commit()
-
-    def delete_app(self, app_id: int):
-        conn = self._get_conn()
-        for row in conn.execute("SELECT id FROM issues WHERE app_id=?", (app_id,)).fetchall():
-            self._log_deletion("issues", row["id"], app_id)
-        for row in conn.execute("SELECT id FROM autofix_sessions WHERE app_id=?", (app_id,)).fetchall():
-            self._log_deletion("autofix_sessions", row["id"], app_id)
-        for row in conn.execute("SELECT id FROM builds WHERE app_id=?", (app_id,)).fetchall():
-            self._log_deletion("builds", row["id"], app_id)
-        conn.execute("DELETE FROM issues WHERE app_id=?", (app_id,))
-        conn.execute("DELETE FROM autofix_sessions WHERE app_id=?", (app_id,))
-        conn.execute("DELETE FROM builds WHERE app_id=?", (app_id,))
-        conn.execute("DELETE FROM version_history WHERE app_id=?", (app_id,))
-        self._log_deletion("apps", app_id, app_id)
-        conn.execute("DELETE FROM apps WHERE id=?", (app_id,))
         conn.commit()
 
     def _row_to_app(self, row) -> App:
@@ -589,13 +573,6 @@ class DBManager:
         conn.commit()
         return cur.lastrowid
 
-    def get_session(self, session_id: int) -> Optional[AutofixSession]:
-        conn = self._get_conn()
-        row = conn.execute(
-            "SELECT * FROM autofix_sessions WHERE id=?", (session_id,)
-        ).fetchone()
-        return self._row_to_session(row) if row else None
-
     def get_sessions(
         self,
         app_id: Optional[int] = None,
@@ -768,176 +745,8 @@ class DBManager:
         ).fetchall()
         return [dict(r) for r in rows]
 
-    def create_version_entry(self, **kwargs) -> int:
-        conn = self._get_conn()
-        cols = list(kwargs.keys())
-        _validate_columns(cols)
-        cur = conn.execute(
-            f"INSERT INTO version_history ({','.join(cols)}) VALUES ({','.join('?' for _ in cols)})",
-            list(kwargs.values()),
-        )
-        conn.commit()
-        return cur.lastrowid
-
-    def get_version_history(self, app_id: int, limit: int = 20) -> list[VersionHistory]:
-        conn = self._get_conn()
-        rows = conn.execute(
-            "SELECT * FROM version_history WHERE app_id=? ORDER BY created_at DESC LIMIT ?",
-            (app_id, limit),
-        ).fetchall()
-        return [
-            VersionHistory(
-                id=r["id"],
-                app_id=r["app_id"],
-                old_version=r["old_version"],
-                new_version=r["new_version"],
-                bump_type=r["bump_type"] or "",
-                changed_by=r["changed_by"] or "manual",
-                created_at=r["created_at"] or "",
-            )
-            for r in rows
-        ]
-
     # ── App Templates ────────────────────────────────────────
-
-    def create_template(self, **kwargs) -> int:
-        conn = self._get_conn()
-        cols = list(kwargs.keys())
-        _validate_columns(cols)
-        cur = conn.execute(
-            f"INSERT INTO app_templates ({','.join(cols)}) VALUES ({','.join('?' for _ in cols)})",
-            list(kwargs.values()),
-        )
-        conn.commit()
-        return cur.lastrowid
-
-    def get_templates(self) -> list[AppTemplate]:
-        conn = self._get_conn()
-        rows = conn.execute(
-            "SELECT * FROM app_templates ORDER BY name"
-        ).fetchall()
-        return [
-            AppTemplate(
-                id=r["id"],
-                name=r["name"],
-                app_type=r["app_type"] or "flutter",
-                description=r["description"] or "",
-                default_build_command=r["default_build_command"] or "",
-                default_build_output=r["default_build_output"] or "",
-                default_prompt_template=r["default_prompt_template"] or "",
-                tech_stack=r["tech_stack"] or "{}",
-                created_at=r["created_at"] or "",
-            )
-            for r in rows
-        ]
-
-    def delete_template(self, template_id: int):
-        conn = self._get_conn()
-        self._log_deletion("app_templates", template_id, None)
-        conn.execute("DELETE FROM app_templates WHERE id=?", (template_id,))
-        conn.commit()
 
     # ── Settings ─────────────────────────────────────────────
 
-    def get_setting(self, key: str, default: str = "") -> str:
-        conn = self._get_conn()
-        row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
-        return row["value"] if row else default
-
-    def set_setting(self, key: str, value: str):
-        conn = self._get_conn()
-        conn.execute(
-            "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now')) "
-            "ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=datetime('now')",
-            (key, value),
-        )
-        conn.commit()
-
-    def get_all_settings(self) -> dict[str, str]:
-        conn = self._get_conn()
-        rows = conn.execute("SELECT key, value FROM settings").fetchall()
-        return {r["key"]: r["value"] for r in rows}
-
     # ── App Groups ────────────────────────────────────────────
-
-    def create_group(self, name: str, description: str = "", color: str = "#3498db") -> int:
-        conn = self._get_conn()
-        cur = conn.execute(
-            "INSERT INTO app_groups (name, description, color) VALUES (?, ?, ?)",
-            (name, description, color),
-        )
-        conn.commit()
-        return cur.lastrowid
-
-    def get_groups(self) -> list[AppGroup]:
-        conn = self._get_conn()
-        rows = conn.execute("SELECT * FROM app_groups ORDER BY name").fetchall()
-        return [
-            AppGroup(
-                id=r["id"], name=r["name"],
-                description=r["description"] or "",
-                color=r["color"] or "#3498db",
-                created_at=r["created_at"] or "",
-            )
-            for r in rows
-        ]
-
-    def get_group(self, group_id: int) -> Optional[AppGroup]:
-        conn = self._get_conn()
-        row = conn.execute("SELECT * FROM app_groups WHERE id=?", (group_id,)).fetchone()
-        if not row:
-            return None
-        return AppGroup(
-            id=row["id"], name=row["name"],
-            description=row["description"] or "",
-            color=row["color"] or "#3498db",
-            created_at=row["created_at"] or "",
-        )
-
-    def get_group_by_name(self, name: str) -> Optional[AppGroup]:
-        conn = self._get_conn()
-        row = conn.execute("SELECT * FROM app_groups WHERE name=?", (name,)).fetchone()
-        if not row:
-            return None
-        return AppGroup(
-            id=row["id"], name=row["name"],
-            description=row["description"] or "",
-            color=row["color"] or "#3498db",
-            created_at=row["created_at"] or "",
-        )
-
-    def update_group(self, group_id: int, **kwargs):
-        conn = self._get_conn()
-        _validate_columns(list(kwargs.keys()))
-        sets = [f"{k}=?" for k in kwargs]
-        vals = list(kwargs.values())
-        vals.append(group_id)
-        conn.execute(f"UPDATE app_groups SET {','.join(sets)} WHERE id=?", vals)
-        conn.commit()
-
-    def delete_group(self, group_id: int):
-        conn = self._get_conn()
-        group = self.get_group(group_id)
-        if group:
-            conn.execute(
-                "UPDATE apps SET group_name='' WHERE group_name=?", (group.name,)
-            )
-        self._log_deletion("app_groups", group_id, None)
-        conn.execute("DELETE FROM app_groups WHERE id=?", (group_id,))
-        conn.commit()
-
-    def get_apps_by_group(self, group_name: str) -> list[App]:
-        conn = self._get_conn()
-        rows = conn.execute(
-            "SELECT * FROM apps WHERE group_name=? AND is_archived=0 ORDER BY name",
-            (group_name,),
-        ).fetchall()
-        return [self._row_to_app(r) for r in rows]
-
-    def get_ungrouped_apps(self) -> list[App]:
-        conn = self._get_conn()
-        rows = conn.execute(
-            "SELECT * FROM apps WHERE (group_name='' OR group_name IS NULL) AND is_archived=0 ORDER BY name"
-        ).fetchall()
-        return [self._row_to_app(r) for r in rows]
-

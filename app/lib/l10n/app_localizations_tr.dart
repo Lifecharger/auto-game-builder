@@ -34,10 +34,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get agentNone => 'Yok';
 
   @override
-  String get agentRunsOnServer =>
-      'Ajan, proje düzeyinde erişimle sunucuda çalışır';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return '\"$title\" için $agent yapay zekâsı başlatıldı';
   }
@@ -172,16 +168,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String artBibleTitle(Object app) {
     return 'Sanat Kılavuzu - $app';
   }
-
-  @override
-  String get askAQuestionHint => 'Bir soru sorun...';
-
-  @override
-  String get askAgent => 'Ajana Sor';
-
-  @override
-  String get askAnythingAboutYourApps =>
-      'Uygulamalarınız hakkında her şeyi sorun';
 
   @override
   String get assetAudit => 'Varlık Denetimi';
@@ -414,15 +400,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => 'Sohbet Geçmişi';
-
-  @override
   String get chatLogs => 'Raporlar';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return '$count mesaj • $date';
-  }
 
   @override
   String get checkBugsCrashes => 'Hatalar ve çökmeler';
@@ -469,14 +447,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get clearFilters => 'Filtreleri temizle';
-
-  @override
-  String get clearMessages => 'Mesajları Temizle';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return 'Bu sohbetteki $count mesajın tamamı silinsin mi?';
-  }
 
   @override
   String get close => 'Kapat';
@@ -649,12 +619,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return '$app otomasyonu kaldırılsın mı?';
   }
-
-  @override
-  String get deleteChat => 'Sohbeti Sil';
-
-  @override
-  String get deleteChatConfirm => 'Bu konuşma silinsin mi?';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1174,9 +1138,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get newAutomation => 'Yeni Otomasyon';
 
   @override
-  String get newChat => 'Yeni Sohbet';
-
-  @override
   String get newItem => 'Yeni Madde';
 
   @override
@@ -1217,9 +1178,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get noBuildsYet => 'Henüz yapım yok';
-
-  @override
-  String get noChatsYet => 'Henüz sohbet yok';
 
   @override
   String get noClaudeMdYet =>
@@ -1345,9 +1303,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get pressBackAgainToExit => 'Çıkmak için geri tuşuna tekrar basın';
-
-  @override
-  String get previousChat => 'Önceki Sohbet';
 
   @override
   String get priority => 'Öncelik';
@@ -1595,10 +1550,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get selectApp => 'Uygulama seç';
 
   @override
-  String get selectAppForContext =>
-      'Bağlam için bir uygulama seçin veya genel sorular sorun';
-
-  @override
   String get selectAppToViewItems => 'Maddeleri görmek için bir uygulama seçin';
 
   @override
@@ -1643,9 +1594,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get sessionEndsIn => 'Oturumun bitmesine';
-
-  @override
-  String get sessionRefreshed => 'Oturum yenilendi — son bağlam korundu';
 
   @override
   String get settings => 'Ayarlar';
@@ -1861,10 +1809,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'İlk otomasyonunuzu oluşturmak için + düğmesine dokunun';
 
   @override
-  String get tapPlusToStartConversation =>
-      'Konuşma başlatmak için + düğmesine dokunun';
-
-  @override
   String get tapToAddLongPressToEdit =>
       'Eklemek için dokunun, düzenlemek için basılı tutun';
 
@@ -1916,9 +1860,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get theme => 'Tema';
-
-  @override
-  String get thinking => 'Düşünüyor...';
 
   @override
   String timeDaysAgo(Object days) {

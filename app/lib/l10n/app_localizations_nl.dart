@@ -34,10 +34,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get agentNone => 'Geen';
 
   @override
-  String get agentRunsOnServer =>
-      'De agent draait op de server en heeft toegang tot het project';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return '$agent gestart voor \"$title\"';
   }
@@ -171,15 +167,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String artBibleTitle(Object app) {
     return 'Art bible - $app';
   }
-
-  @override
-  String get askAQuestionHint => 'Stel een vraag...';
-
-  @override
-  String get askAgent => 'Vraag de agent';
-
-  @override
-  String get askAnythingAboutYourApps => 'Vraag alles over je apps';
 
   @override
   String get assetAudit => 'Controle van middelen';
@@ -415,15 +402,7 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => 'Chatgeschiedenis';
-
-  @override
   String get chatLogs => 'Meldingen';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return '$count berichten • $date';
-  }
 
   @override
   String get checkBugsCrashes => 'Bugs en crashes';
@@ -469,14 +448,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get clearFilters => 'Filters wissen';
-
-  @override
-  String get clearMessages => 'Berichten wissen';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return 'Alle $count berichten in deze chat verwijderen?';
-  }
 
   @override
   String get close => 'Sluiten';
@@ -650,12 +621,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return 'Automatisering voor $app verwijderen?';
   }
-
-  @override
-  String get deleteChat => 'Chat verwijderen';
-
-  @override
-  String get deleteChatConfirm => 'Dit gesprek verwijderen?';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1175,9 +1140,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get newAutomation => 'Nieuwe automatisering';
 
   @override
-  String get newChat => 'Nieuwe chat';
-
-  @override
   String get newItem => 'Nieuw item';
 
   @override
@@ -1219,9 +1181,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get noBuildsYet => 'Nog geen builds';
-
-  @override
-  String get noChatsYet => 'Nog geen chats';
 
   @override
   String get noClaudeMdYet =>
@@ -1346,9 +1305,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get pressBackAgainToExit => 'Druk nog eens op terug om af te sluiten';
-
-  @override
-  String get previousChat => 'Vorige chat';
 
   @override
   String get priority => 'Prioriteit';
@@ -1595,10 +1551,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get selectApp => 'App kiezen';
 
   @override
-  String get selectAppForContext =>
-      'Kies een app als context of stel algemene vragen';
-
-  @override
   String get selectAppToViewItems => 'Kies een app om items te bekijken';
 
   @override
@@ -1643,9 +1595,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get sessionEndsIn => 'Sessie eindigt over';
-
-  @override
-  String get sessionRefreshed => 'Sessie vernieuwd: recente context is bewaard';
 
   @override
   String get settings => 'Instellingen';
@@ -1861,10 +1810,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Tik op + om je eerste automatisering te maken';
 
   @override
-  String get tapPlusToStartConversation =>
-      'Tik op + om een gesprek te beginnen';
-
-  @override
   String get tapToAddLongPressToEdit =>
       'Tik om toe te voegen, houd vast om te bewerken';
 
@@ -1916,9 +1861,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get theme => 'Thema';
-
-  @override
-  String get thinking => 'Aan het nadenken...';
 
   @override
   String timeDaysAgo(Object days) {

@@ -26,7 +26,6 @@ DỄ THEO DÕI
 AI & MCP
 • Chọn Claude, Gemini, Codex hoặc mô hình cục bộ cho từng engine
 • Bật máy chủ MCP cho từng dự án: PixelLab cho pixel art, ElevenLabs cho âm thanh, Meshy cho 3D, công cụ kiểm thử
-• Trò chuyện hiểu ngữ cảnh, tự nạp kiến thức phù hợp với loại dự án
 
 DÀNH CHO AI
 Nhà phát triển game độc lập, một mình hoặc nhóm nhỏ, làm nhiều game cùng lúc và muốn tiếp tục công việc khi rời bàn làm việc.

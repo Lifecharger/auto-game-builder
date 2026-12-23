@@ -3,8 +3,8 @@
 import os
 import re
 import subprocess
-import glob
-from typing import Optional
+
+from core.agent_docs import aider_read_arguments
 
 
 # Max tokens budget (leave room for model response)
@@ -50,6 +50,9 @@ def run_local_task(
         size = os.path.getsize(context_file)
         if size < 2000:  # ~500 tokens max for context
             cmd.extend(["--read", context_file])
+
+    # The project documents, in full (the prompt tells the agent to follow them)
+    cmd.extend(aider_read_arguments(project_path))
 
     # Add relevant files (limit to 3 files to stay within context)
     for f in relevant_files[:3]:
@@ -180,17 +183,6 @@ def _build_context(project_path: str, output_path: str):
         folders = [d for d in os.listdir(lib_path) if os.path.isdir(os.path.join(lib_path, d))]
         if folders:
             lines.append(f"Structure: lib/{', lib/'.join(sorted(folders))}")
-
-    # Read CLAUDE.md if tiny
-    claude_md = os.path.join(project_path, "CLAUDE.md")
-    if os.path.isfile(claude_md):
-        try:
-            with open(claude_md, 'r', encoding='utf-8') as f:
-                content = f.read(500)  # first 500 chars only
-            if content.strip():
-                lines.append(f"Notes: {content.strip()[:300]}")
-        except Exception:
-            pass
 
     # Write context
     try:

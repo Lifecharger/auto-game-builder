@@ -26,7 +26,6 @@ Auto Game Builder는 Auto Game Builder 오케스트레이터의 짝이 되는 �
 AI와 MCP
 • 엔진별로 Claude, Gemini, Codex 또는 로컬 모델 선택
 • 프로젝트별 MCP 서버 켜기: 픽셀 아트용 PixelLab, 오디오용 ElevenLabs, 3D용 Meshy, 테스트 도구
-• 프로젝트 유형에 맞는 지식을 불러오는 맥락 인식 채팅
 
 이런 분께
 여러 게임을 동시에 만들며 책상을 떠나서도 작업을 이어 가고 싶은 1인 및 소규모 인디 개발자.

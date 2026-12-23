@@ -79,17 +79,6 @@ class AppToast {
   );
 }
 
-/// Shorthand for `AppToast.of(context).show(message)`.
-void showAppToast(
-  BuildContext context,
-  String message, {
-  IconData? icon,
-  Color? iconColor,
-  bool error = false,
-}) => AppToast.of(
-  context,
-).show(message, icon: icon, iconColor: iconColor, error: error);
-
 class _AppToastView extends StatefulWidget {
   const _AppToastView({
     required this.message,

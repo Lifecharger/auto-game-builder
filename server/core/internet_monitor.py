@@ -27,9 +27,6 @@ class InternetMonitor:
     def stop(self):
         self._stop.set()
 
-    def on_status_change(self, callback: Callable[[bool], None]):
-        self._callbacks.append(callback)
-
     def wait_for_connection(self, timeout: int = 300) -> bool:
         """Block until online or timeout. Returns True if connected."""
         start = time.time()

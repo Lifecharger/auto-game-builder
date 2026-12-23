@@ -1045,7 +1045,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 // Pairing status badge
-                Container(
+                Flexible(child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 4,
@@ -1069,7 +1069,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 : AppColors.warning,
                       ),
                       const SizedBox(width: 4),
-                      Text(
+                      Flexible(child: Text(
                         AppConfig.isPaired ? l10n.paired : l10n.notPaired,
                         style: TextStyle(
                           fontSize: 11,
@@ -1079,10 +1079,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ? AppColors.success
                                   : AppColors.warning,
                         ),
-                      ),
+                      )),
                     ],
                   ),
-                ),
+                )),
               ],
             ),
             const SizedBox(height: 12),

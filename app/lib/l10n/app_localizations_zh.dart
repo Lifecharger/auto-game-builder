@@ -34,9 +34,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get agentNone => '無';
 
   @override
-  String get agentRunsOnServer => '代理在伺服器上執行，可存取專案';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return '已對「$title」啟動 $agent';
   }
@@ -163,15 +160,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String artBibleTitle(Object app) {
     return '美術聖經 - $app';
   }
-
-  @override
-  String get askAQuestionHint => '提出問題...';
-
-  @override
-  String get askAgent => '詢問代理';
-
-  @override
-  String get askAnythingAboutYourApps => '詢問任何關於應用程式的事';
 
   @override
   String get assetAudit => '素材稽核';
@@ -401,15 +389,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => '聊天紀錄';
-
-  @override
   String get chatLogs => '回報';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return '$count 則訊息 • $date';
-  }
 
   @override
   String get checkBugsCrashes => '錯誤與當機';
@@ -454,14 +434,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clearFilters => '清除篩選';
-
-  @override
-  String get clearMessages => '清除訊息';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return '要刪除此聊天中的全部 $count 則訊息嗎？';
-  }
 
   @override
   String get close => '關閉';
@@ -632,12 +604,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return '要移除 $app 的自動化嗎？';
   }
-
-  @override
-  String get deleteChat => '刪除聊天';
-
-  @override
-  String get deleteChatConfirm => '要刪除這段對話嗎？';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1144,9 +1110,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newAutomation => '新自動化';
 
   @override
-  String get newChat => '新聊天';
-
-  @override
   String get newItem => '新項目';
 
   @override
@@ -1185,9 +1148,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get noBuildsYet => '還沒有建置';
-
-  @override
-  String get noChatsYet => '還沒有聊天';
 
   @override
   String get noClaudeMdYet => '還沒有 CLAUDE.md。點按「新增」為 AI 撰寫專案指示。';
@@ -1309,9 +1269,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pressBackAgainToExit => '再按一次返回即可離開';
-
-  @override
-  String get previousChat => '先前的聊天';
 
   @override
   String get priority => '優先順序';
@@ -1553,9 +1510,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get selectApp => '選擇應用程式';
 
   @override
-  String get selectAppForContext => '選擇應用程式作為背景，或詢問一般問題';
-
-  @override
   String get selectAppToViewItems => '選擇應用程式以檢視項目';
 
   @override
@@ -1598,9 +1552,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sessionEndsIn => '工作階段結束倒數';
-
-  @override
-  String get sessionRefreshed => '已更新工作階段，保留最近的內容';
 
   @override
   String get settings => '設定';
@@ -1809,9 +1760,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tapPlusToCreateAutomation => '點按 + 建立第一個自動化';
 
   @override
-  String get tapPlusToStartConversation => '點按 + 開始對話';
-
-  @override
   String get tapToAddLongPressToEdit => '點按以新增，長按以編輯';
 
   @override
@@ -1860,9 +1808,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get theme => '主題';
-
-  @override
-  String get thinking => '思考中...';
 
   @override
   String timeDaysAgo(Object days) {

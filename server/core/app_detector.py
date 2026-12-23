@@ -3,13 +3,9 @@
 import logging
 import os
 import re
-import shutil
 from config.constants import DETECTION_ORDER, TECH_STACKS
 
 logger = logging.getLogger(__name__)
-
-ICONS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "icons")
-
 
 class AppDetector:
     def detect(self, project_path: str) -> dict:
@@ -145,54 +141,6 @@ class AppDetector:
                     return match.group(1)
             except Exception as e:
                 logger.debug("Failed to read capacitor.config.ts: %s", e)
-        return ""
-
-    def extract_icon(self, project_path: str, slug: str, app_type: str = "flutter") -> str:
-        """Find and copy app icon to icons/. Returns icon path or empty."""
-        os.makedirs(ICONS_DIR, exist_ok=True)
-
-        # Candidate icon paths by app type
-        candidates = []
-        if app_type == "flutter":
-            candidates = [
-                os.path.join(project_path, "android", "app", "src", "main", "res", "mipmap-xxxhdpi", "ic_launcher.png"),
-                os.path.join(project_path, "android", "app", "src", "main", "res", "mipmap-xxhdpi", "ic_launcher.png"),
-                os.path.join(project_path, "android", "app", "src", "main", "res", "mipmap-xhdpi", "ic_launcher.png"),
-                os.path.join(project_path, "android", "app", "src", "main", "res", "mipmap-hdpi", "ic_launcher.png"),
-                os.path.join(project_path, "android", "app", "src", "main", "res", "mipmap-mdpi", "ic_launcher.png"),
-                os.path.join(project_path, "web", "favicon.png"),
-            ]
-        elif app_type == "godot":
-            candidates = [
-                os.path.join(project_path, "icon.png"),
-                os.path.join(project_path, "icon.svg"),
-            ]
-        elif app_type == "unity":
-            # Unity keeps the launcher icon reference in ProjectSettings.asset
-            # (a GUID, not a path), so probe the conventional art locations.
-            candidates = [
-                os.path.join(project_path, "Assets", "icon.png"),
-                os.path.join(project_path, "Assets", "app_icon.png"),
-                os.path.join(project_path, "Assets", "Art", "icon.png"),
-                os.path.join(project_path, "Assets", "Art", "UI", "app_icon.png"),
-                os.path.join(project_path, "Assets", "Resources", "icon.png"),
-                os.path.join(project_path, "Assets", "Textures", "icon.png"),
-            ]
-        elif app_type == "react_native":
-            candidates = [
-                os.path.join(project_path, "android", "app", "src", "main", "res", "mipmap-xxxhdpi", "ic_launcher.png"),
-                os.path.join(project_path, "android", "app", "src", "main", "res", "mipmap-hdpi", "ic_launcher.png"),
-            ]
-
-        for candidate in candidates:
-            if os.path.isfile(candidate):
-                ext = os.path.splitext(candidate)[1]
-                dest = os.path.join(ICONS_DIR, f"{slug}{ext}")
-                try:
-                    shutil.copy2(candidate, dest)
-                    return dest
-                except Exception as e:
-                    logger.debug("Failed to copy icon %s: %s", candidate, e)
         return ""
 
     def generate_slug(self, name: str) -> str:

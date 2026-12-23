@@ -26,7 +26,6 @@ OVERZICHT
 AI EN MCP
 • Wissel per engine tussen Claude, Gemini, Codex of lokale modellen
 • Zet MCP-servers per project aan: PixelLab voor pixelart, ElevenLabs voor audio, Meshy voor 3D, testtools
-• Chat met context die de juiste kennis laadt per projecttype
 
 VOOR WIE
 Indie-ontwikkelaars, alleen of in kleine teams, die meerdere games tegelijk maken en ook weg van hun bureau verder willen.

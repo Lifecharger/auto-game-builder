@@ -20,7 +20,6 @@
   },
   "agentLocal": "Local",
   "agentNone": "None",
-  "agentRunsOnServer": "Agent runs on the server with project-level access",
   "agentTriggeredFor": "{agent} AI triggered for \"{title}\"",
   "@agentTriggeredFor": {
     "placeholders": {
@@ -79,9 +78,6 @@
       "app": {}
     }
   },
-  "askAQuestionHint": "Ask a question...",
-  "askAgent": "Ask Agent",
-  "askAnythingAboutYourApps": "Ask anything about your apps",
   "assetAudit": "Asset Audit",
   "assetAuditSubtitle": "Broken refs, orphans, placeholders",
   "assetAuditTaskCreated": "Asset audit task created",
@@ -222,17 +218,9 @@
       "count": {}
     }
   },
-  "chatHistory": "Chat History",
   "chatLogs": "Reports",
   "@chatLogs": {
     "description": "Reports & Logs tab label in the bottom navigation."
-  },
-  "chatSessionSubtitle": "{count} messages • {date}",
-  "@chatSessionSubtitle": {
-    "placeholders": {
-      "count": {},
-      "date": {}
-    }
   },
   "checkBugsCrashes": "Bugs & crashes",
   "checkCodeStyle": "Code style",
@@ -253,13 +241,6 @@
   },
   "clear": "Clear",
   "clearFilters": "Clear filters",
-  "clearMessages": "Clear Messages",
-  "clearMessagesConfirm": "Delete all {count} messages in this chat?",
-  "@clearMessagesConfirm": {
-    "placeholders": {
-      "count": {}
-    }
-  },
   "close": "Close",
   "codeCheck": "Code Check",
   "codeCheckBody": "This will create a task for the AI agent to review your code and report findings as issues.",
@@ -353,8 +334,6 @@
       "app": {}
     }
   },
-  "deleteChat": "Delete Chat",
-  "deleteChatConfirm": "Delete this conversation?",
   "deleteConfirmTitled": "Delete \"{title}\"?\nThis cannot be undone.",
   "@deleteConfirmTitled": {
     "placeholders": {
@@ -670,7 +649,6 @@
   "needHelpSettingUp": "Need help setting up?",
   "newApp": "New App",
   "newAutomation": "New Automation",
-  "newChat": "New Chat",
   "newItem": "New Item",
   "newPrompt": "New prompt",
   "newReportsCount": "{count} new report(s)",
@@ -693,7 +671,6 @@
     }
   },
   "noBuildsYet": "No builds yet",
-  "noChatsYet": "No chats yet",
   "noClaudeMdYet": "No CLAUDE.md yet. Tap Add to set project instructions for AI.",
   "noDesignDocYet": "No design document yet. Tap Add to describe your app vision.",
   "noDirectivesYet": "No directives sent yet.",
@@ -747,7 +724,6 @@
     }
   },
   "pressBackAgainToExit": "Press back again to exit",
-  "previousChat": "Previous Chat",
   "priority": "Priority",
   "processingTasks": "Processing {done} of {total} tasks...",
   "@processingTasks": {
@@ -867,7 +843,6 @@
   "selectAnApp": "Select an app",
   "selectAnAppFirst": "Select an app first",
   "selectApp": "Select app",
-  "selectAppForContext": "Select an app for context, or ask general questions",
   "selectAppToViewItems": "Select an app to view items",
   "selectCategoriesOrPrompt": "Select categories or type your own prompt.",
   "sendReport": "Send report",
@@ -887,7 +862,6 @@
   "serverUnreachable": "Server unreachable",
   "serverUrl": "Server URL",
   "sessionEndsIn": "Session ends in",
-  "sessionRefreshed": "Session refreshed — recent context preserved",
   "settings": "Settings",
   "@settings": {
     "description": "Settings tab / screen label."
@@ -977,7 +951,6 @@
     }
   },
   "tapPlusToCreateAutomation": "Tap + to create your first automation",
-  "tapPlusToStartConversation": "Tap + to start a conversation",
   "tapToAddLongPressToEdit": "Tap to add, long-press to edit",
   "tapToOpenLongPressToEdit": "Tap to open, long-press to edit",
   "tapToRedetectEngine": "Tap to re-detect the engine from disk",
@@ -1002,7 +975,6 @@
   "testTaskCreated": "Test task created",
   "testing": "Testing...",
   "theme": "Theme",
-  "thinking": "Thinking...",
   "timeDaysAgo": "{days}d ago",
   "@timeDaysAgo": {
     "placeholders": {

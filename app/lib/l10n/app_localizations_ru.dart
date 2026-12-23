@@ -34,10 +34,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get agentNone => 'Нет';
 
   @override
-  String get agentRunsOnServer =>
-      'Агент работает на сервере и имеет доступ к проекту';
-
-  @override
   String agentTriggeredFor(Object agent, Object title) {
     return '$agent: запуск для \"$title\"';
   }
@@ -173,16 +169,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String artBibleTitle(Object app) {
     return 'Арт-библия - $app';
   }
-
-  @override
-  String get askAQuestionHint => 'Задайте вопрос...';
-
-  @override
-  String get askAgent => 'Спросить агента';
-
-  @override
-  String get askAnythingAboutYourApps =>
-      'Спросите что угодно о своих приложениях';
 
   @override
   String get assetAudit => 'Проверка ресурсов';
@@ -418,15 +404,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get chatHistory => 'История чатов';
-
-  @override
   String get chatLogs => 'Сообщения';
-
-  @override
-  String chatSessionSubtitle(Object count, Object date) {
-    return 'Сообщений: $count • $date';
-  }
 
   @override
   String get checkBugsCrashes => 'Ошибки и сбои';
@@ -472,14 +450,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get clearFilters => 'Сбросить фильтры';
-
-  @override
-  String get clearMessages => 'Очистить сообщения';
-
-  @override
-  String clearMessagesConfirm(Object count) {
-    return 'Удалить все сообщения этого чата ($count)?';
-  }
 
   @override
   String get close => 'Закрыть';
@@ -652,12 +622,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String deleteAutomationConfirm(Object app) {
     return 'Удалить автоматизацию для $app?';
   }
-
-  @override
-  String get deleteChat => 'Удалить чат';
-
-  @override
-  String get deleteChatConfirm => 'Удалить этот разговор?';
 
   @override
   String deleteConfirmTitled(Object title) {
@@ -1178,9 +1142,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get newAutomation => 'Новая автоматизация';
 
   @override
-  String get newChat => 'Новый чат';
-
-  @override
   String get newItem => 'Новый элемент';
 
   @override
@@ -1221,9 +1182,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get noBuildsYet => 'Сборок пока нет';
-
-  @override
-  String get noChatsYet => 'Чатов пока нет';
 
   @override
   String get noClaudeMdYet =>
@@ -1350,9 +1308,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pressBackAgainToExit => 'Нажмите \"Назад\" ещё раз, чтобы выйти';
-
-  @override
-  String get previousChat => 'Предыдущий чат';
 
   @override
   String get priority => 'Приоритет';
@@ -1599,10 +1554,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get selectApp => 'Выбрать приложение';
 
   @override
-  String get selectAppForContext =>
-      'Выберите приложение для контекста или задавайте общие вопросы';
-
-  @override
   String get selectAppToViewItems =>
       'Выберите приложение, чтобы увидеть элементы';
 
@@ -1648,9 +1599,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get sessionEndsIn => 'Сеанс закончится через';
-
-  @override
-  String get sessionRefreshed => 'Сеанс обновлён: недавний контекст сохранён';
 
   @override
   String get settings => 'Настройки';
@@ -1865,9 +1813,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Нажмите +, чтобы создать первую автоматизацию';
 
   @override
-  String get tapPlusToStartConversation => 'Нажмите +, чтобы начать разговор';
-
-  @override
   String get tapToAddLongPressToEdit =>
       'Нажмите, чтобы добавить; удерживайте, чтобы изменить';
 
@@ -1919,9 +1864,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get theme => 'Тема';
-
-  @override
-  String get thinking => 'Думаю...';
 
   @override
   String timeDaysAgo(Object days) {

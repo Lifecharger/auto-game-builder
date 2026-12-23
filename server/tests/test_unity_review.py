@@ -1,4 +1,4 @@
-"""Review worker tests with private lane, process and Comfy stubs."""
+"""Review worker tests with private lane and process stubs."""
 from contextlib import contextmanager
 import logging
 from pathlib import Path
@@ -7,7 +7,7 @@ import tempfile
 import threading
 import types
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from test_review_regressions import CORE, extract
 
@@ -41,11 +41,6 @@ class UnityReviewTests(unittest.TestCase):
             gpu_lane=types.SimpleNamespace(hold_reserved=hold),
             get_settings=lambda: {"unity_path": str(self.exe)})
         extract(CORE / "unity_review.py", ["command", "_run"], self.env)
-        core = types.ModuleType("core")
-        core.comfy_gen = types.SimpleNamespace(free_memory=lambda _: self.events.append("free"))
-        self.stub = patch.dict("sys.modules", {"core": core})
-        self.stub.start()
-        self.addCleanup(self.stub.stop)
 
     def run_worker(self):
         self.env["_run"]("test", {}, self.project, ["unity", str(self.project / "review.log")], 60)
@@ -62,7 +57,7 @@ class UnityReviewTests(unittest.TestCase):
 
     def test_success_holds_lane_through_process_exit(self):
         self.assertEqual(self.run_worker()["status"], "completed")
-        self.assertEqual(self.events, ["acquire", "free", "release"])
+        self.assertEqual(self.events, ["acquire", "release"])
 
     def test_nonzero_exit_fails_and_releases_lane(self):
         self.proc.wait.return_value = 1

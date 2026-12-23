@@ -162,6 +162,27 @@ class EventLog:
         event_bus.publish(op_type, entry)
         return entry["seq"]
 
+    @staticmethod
+    def _last_seq_in_file(path: Path) -> int | None:
+        """Seq of the last entry of a segment, read from its end. One entry can
+        be longer than a disk block (app.updated carries the whole app), so step
+        back until the line is whole. None = empty or unreadable."""
+        with open(path, "rb") as f:
+            end = f.seek(0, os.SEEK_END)
+            start, tail = end, b""
+            while start > 0:
+                step = min(65536, start)
+                start -= step
+                f.seek(start)
+                tail = f.read(step) + tail
+                if b"\n" in tail.rstrip(b"\n"):
+                    break
+        try:
+            seq = json.loads(tail.rstrip(b"\n").rsplit(b"\n", 1)[-1]).get("seq")
+        except (ValueError, AttributeError):
+            return None
+        return seq if isinstance(seq, int) else None
+
     def replay_since(self, since_seq: int) -> Iterator[dict[str, Any]]:
         """Yield every logged event with seq > since_seq, in order.
 
@@ -170,7 +191,15 @@ class EventLog:
         can stream without loading everything into memory.
         """
         archive_files = sorted(DATA_DIR.glob(ARCHIVE_GLOB))
+        if since_seq >= self._seq:
+            return
         for path in archive_files:
+            try:
+                last = self._last_seq_in_file(path)
+            except OSError:
+                continue
+            if last is not None and last <= since_seq:
+                continue
             yield from self._replay_file(path, since_seq)
         if ACTIVE_LOG_PATH.exists():
             yield from self._replay_file(ACTIVE_LOG_PATH, since_seq)
@@ -221,25 +250,11 @@ class EventLog:
         removed = 0
         for path in sorted(DATA_DIR.glob(ARCHIVE_GLOB)):
             try:
-                # Read just the last line to learn the highest seq in this archive.
-                with open(path, "rb") as f:
-                    f.seek(0, os.SEEK_END)
-                    size = f.tell()
-                    if size == 0:
-                        path.unlink(missing_ok=True)
-                        removed += 1
-                        continue
-                    # Walk back to find the last newline.
-                    chunk = min(4096, size)
-                    f.seek(size - chunk)
-                    tail = f.read().decode("utf-8", errors="ignore").rstrip("\n")
-                last_line = tail.rsplit("\n", 1)[-1]
-                try:
-                    entry = json.loads(last_line)
-                except json.JSONDecodeError:
+                last_seq = self._last_seq_in_file(path)
+                if last_seq is None and path.stat().st_size > 0:
+                    logger.warning("event_log: no seq at the end of %s, kept", path.name)
                     continue
-                last_seq = entry.get("seq", 0)
-                if last_seq <= min_active_seq:
+                if last_seq is None or last_seq <= min_active_seq:
                     path.unlink(missing_ok=True)
                     removed += 1
             except Exception as e:

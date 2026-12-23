@@ -1,0 +1,8 @@
+# Extra packages the server tests need (the image and asset tools use them):
+#   .venv/bin/pip install -r server/requirements-dev.txt
+#   .venv/bin/python -m unittest discover -s server/tests
+-r requirements.txt
+numpy
+opencv-python-headless
+piexif
+pillow

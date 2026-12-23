@@ -2,7 +2,7 @@
 
 Admins may call everything. Members are DEFAULT-DENY: a route is open to them
 only when it matches ``MEMBER_ROUTES`` below; every other /api route (settings,
-users, GPU/ComfyUI queue, workers/R2, Cloudflare, delivery, asset flows, MCP,
+users, build queue, workers/R2, Cloudflare, delivery, MCP,
 chat, reports pull, server reset, ...) answers 403. New server-wide routes are
 therefore admin-only until someone adds them here on purpose.
 
