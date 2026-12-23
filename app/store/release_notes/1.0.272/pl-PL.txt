@@ -1,0 +1,6 @@
+• Aplikacja mówi teraz w 20 językach. Używa języka telefonu albo wybranego w Ustawieniach.
+• Postęp buildu nie znika już i nie pokazuje fałszywego błędu po utracie połączenia.
+• Aplikacja szybciej łączy się ponownie, gdy do niej wracasz.
+• Lista projektów zostaje na ekranie, nawet gdy serwer jest niedostępny.
+• Długie teksty i duża czcionka mieszczą się na każdym ekranie.
+• Poprawione logowanie, ponowne wysyłanie i wiele drobiazgów.

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_android/shared_preferences_android.dart';
@@ -38,6 +39,16 @@ class AppConfig {
   /// connection indicator and offline banner.
   static const int healthCheckIntervalSeconds = 60;
 
+  /// The same check while the server cannot be reached.
+  static const int healthRetryIntervalSeconds = 10;
+
+  /// The server sends a heartbeat every 15 s on the event stream; a stream
+  /// silent for longer than this is dead even if the phone has not noticed.
+  static const int eventIdleTimeoutSeconds = 45;
+
+  /// How long opening the event stream may take.
+  static const int eventConnectTimeoutSeconds = 20;
+
   /// Number of consecutive failed health checks before the offline
   /// banner is shown to the user.
   static const int offlineBannerFailureThreshold = 2;
@@ -73,6 +84,11 @@ class AppConfig {
   static String get baseUrl => _demoBaseUrl ?? _baseUrl;
   static String get workerUrl => _workerUrl;
   static String get apiKey => _apiKey;
+  /// Names the server and key in use, so data of one is never shown for
+  /// another. A hash: the key itself is not written to the cache.
+  static String get serverIdentity =>
+      sha256.convert(utf8.encode('$baseUrl\n$apiKey')).toString();
+
   static bool get isPaired => _apiKey.isNotEmpty;
   static bool get showAppIcons => _showAppIcons;
 

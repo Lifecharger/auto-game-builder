@@ -21,6 +21,7 @@ import time
 from typing import Callable, Optional
 
 from config.settings_loader import platform_block
+from core.proc_run import run_tree
 
 logger = logging.getLogger(__name__)
 
@@ -748,18 +749,18 @@ storyboard/use_launch_screen_storyboard=true
         shutil.rmtree(ios_dir, ignore_errors=True)
         os.makedirs(ios_dir, exist_ok=True)
         _log(f"Exporting Godot iOS project ({scheme})...")
-        res = subprocess.run([godot_bin, "--headless", "--path", project_path, "--export-release", "iOS", export_path],
-                             cwd=project_path, capture_output=True, text=True, timeout=900)
+        res = run_tree([godot_bin, "--headless", "--path", project_path, "--export-release", "iOS", export_path],
+                             cwd=project_path, timeout=900)
         xcodeproj = os.path.join(ios_dir, f"{scheme}.xcodeproj")
         if not os.path.isdir(xcodeproj):
             return False, "", "\n".join(logs) + "\nGodot iOS export failed:\n" + (res.stdout + res.stderr)[-3000:]
         archive = os.path.join(ios_dir, f"{scheme}.xcarchive")
         _log("Archiving iOS release...")
-        a = subprocess.run(["xcodebuild", "archive", "-project", xcodeproj, "-scheme", scheme,
+        a = run_tree(["xcodebuild", "archive", "-project", xcodeproj, "-scheme", scheme,
                             "-configuration", "Release", "-destination", "generic/platform=iOS",
                             "-archivePath", archive, f"DEVELOPMENT_TEAM={self.team_id}",
                             "CODE_SIGNING_ALLOWED=NO", "-quiet"],
-                           cwd=project_path, capture_output=True, text=True, timeout=1800)
+                           cwd=project_path, timeout=1800)
         if a.returncode != 0:
             return False, "", "\n".join(logs) + "\nxcodebuild archive failed:\n" + (a.stdout + a.stderr)[-3000:]
         # Capabilities: the archive is unsigned, so the entitlements Godot wrote (Game Center via the
@@ -777,11 +778,11 @@ storyboard/use_launch_screen_storyboard=true
         self.unlock_keychain()
         out_dir = os.path.join(ios_dir, "ipa")
         _clear_old_ipas(out_dir)
-        e = subprocess.run(["xcodebuild", "-exportArchive", "-archivePath", archive, "-exportPath", out_dir,
+        e = run_tree(["xcodebuild", "-exportArchive", "-archivePath", archive, "-exportPath", out_dir,
                             "-exportOptionsPlist", opts, "-allowProvisioningUpdates",
                             "-authenticationKeyPath", self.key_file, "-authenticationKeyID", self.key_id,
                             "-authenticationKeyIssuerID", self.issuer_id],
-                           cwd=project_path, capture_output=True, text=True, timeout=900)
+                           cwd=project_path, timeout=900)
         ipa = _newest_ipa(out_dir)
         if e.returncode != 0 or not ipa:
             return False, "", "\n".join(logs) + "\nexportArchive failed:\n" + (e.stdout + e.stderr)[-3000:]
@@ -895,8 +896,8 @@ storyboard/use_launch_screen_storyboard=true
         if os.path.isfile(pubspec):
             _log("Syncing Flutter iOS configuration (flutter build ios --config-only)...")
             flutter_bin = self.settings.get("engines", {}).get("flutter_path") or self.settings.get("flutter_path") or "flutter"
-            res_flutter = subprocess.run([flutter_bin, "build", "ios", "--config-only"],
-                                         cwd=project_path, capture_output=True, text=True, timeout=300)
+            res_flutter = run_tree([flutter_bin, "build", "ios", "--config-only"],
+                                         cwd=project_path, timeout=300)
             if res_flutter.returncode != 0:
                 _log(f"Flutter config warning: {res_flutter.stderr[:200]}")
 
@@ -904,8 +905,8 @@ storyboard/use_launch_screen_storyboard=true
         podfile = os.path.join(project_path, "ios", "Podfile")
         if os.path.isfile(podfile):
             _log("Running pod install...")
-            res = subprocess.run(["pod", "install"], cwd=os.path.join(project_path, "ios"),
-                                 capture_output=True, text=True, timeout=300)
+            res = run_tree(["pod", "install"], cwd=os.path.join(project_path, "ios"),
+                                 timeout=300)
             if res.returncode != 0:
                 # CocoaPods reports its errors on stdout; archiving without a completed
                 # install only fails later with an opaque "Check Pods Manifest.lock" error.
@@ -927,7 +928,7 @@ storyboard/use_launch_screen_storyboard=true
             "-archivePath", archive_path,
             "CODE_SIGNING_ALLOWED=NO",
         ]
-        proc = subprocess.run(archive_cmd, cwd=project_path, capture_output=True, text=True, timeout=900)
+        proc = run_tree(archive_cmd, cwd=project_path, timeout=900)
         if proc.returncode != 0:
             err = proc.stderr or proc.stdout
             _log(f"xcodebuild archive failed: {err[-500:]}")
@@ -950,7 +951,7 @@ storyboard/use_launch_screen_storyboard=true
             "-exportPath", export_path,
             "-exportOptionsPlist", export_plist,
         ]
-        proc_export = subprocess.run(export_cmd, cwd=project_path, capture_output=True, text=True, timeout=600)
+        proc_export = run_tree(export_cmd, cwd=project_path, timeout=600)
         if proc_export.returncode != 0:
             err = proc_export.stderr or proc_export.stdout
             _log(f"xcodebuild exportArchive failed: {err[-500:]}")
@@ -1032,7 +1033,7 @@ storyboard/use_launch_screen_storyboard=true
 
         logger.info("[AppleManager] Uploading %s to App Store Connect...", ipa_path)
         try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+            proc = run_tree(cmd, timeout=900)
             output = proc.stdout.strip()
             stderr = proc.stderr.strip()
 

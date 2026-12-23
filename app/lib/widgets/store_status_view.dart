@@ -342,8 +342,8 @@ class _StoreStatusPanelState extends State<StoreStatusPanel> {
         children: [
           Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 8),
-          Text(storeTrackLabel(l10n, store, e.track),
-              style: TextStyle(fontSize: 13, color: color, fontWeight: FontWeight.w600)),
+          Flexible(child: Text(storeTrackLabel(l10n, store, e.track),
+              style: TextStyle(fontSize: 13, color: color, fontWeight: FontWeight.w600))),
           const SizedBox(width: 8),
           Text(e.label, style: const TextStyle(fontSize: 13)),
           if (extra.isNotEmpty) ...[
@@ -379,7 +379,7 @@ class _StoreStatusPanelState extends State<StoreStatusPanel> {
       children: [
         Row(
           children: [
-            Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            Flexible(child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold))),
             const SizedBox(width: 8),
             if (info != null)
               Expanded(

@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/l10n_labels.dart';
 import 'app_toast.dart';
 
 /// A file staged for upload. The sheet has to remember whether a pick is a
@@ -115,7 +116,7 @@ class CreateTaskSheet {
                                 final selected = type == taskType;
                                 return ChoiceChip(
                                   label: Text(
-                                    type[0].toUpperCase() + type.substring(1),
+                                    taskTypeLabel(l10n, type),
                                   ),
                                   selected: selected,
                                   selectedColor: AppColors.taskTypeColor(type),
@@ -139,7 +140,7 @@ class CreateTaskSheet {
                                 final selected = p == priority;
                                 return ChoiceChip(
                                   label: Text(
-                                    p[0].toUpperCase() + p.substring(1),
+                                    priorityLabel(l10n, p),
                                   ),
                                   selected: selected,
                                   selectedColor:
@@ -165,10 +166,10 @@ class CreateTaskSheet {
                         const SizedBox(height: 16),
                         Row(
                           children: [
-                            Text(
+                            Expanded(child: Text(
                               l10n.dependsOn,
                               style: TextStyle(fontWeight: FontWeight.w600),
-                            ),
+                            )),
                             const SizedBox(width: 6),
                             if (dependsOn.isNotEmpty)
                               Text(
@@ -178,7 +179,6 @@ class CreateTaskSheet {
                                   color: Colors.grey.shade400,
                                 ),
                               ),
-                            const Spacer(),
                             IconButton(
                               icon: Icon(
                                 showDependsOn
@@ -403,14 +403,20 @@ class CreateTaskSheet {
                                   attachments: base64Attachments,
                                   dependsOn: dependsOn.toList()..sort(),
                                 );
-                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (ctx.mounted) {
+                                  if (result.ok) {
+                                    Navigator.pop(ctx);
+                                  } else {
+                                    setSheetState(() => submitting = false);
+                                  }
+                                }
                                 if (context.mounted) {
                                   AppToast.of(context).show(
                                     result.ok
                                         ? l10n.itemCreated
                                         : result.error ??
                                             l10n.failedToCreateItem,
-                                    error: true,
+                                    error: !result.ok,
                                   );
                                   if (result.ok) onCreated();
                                 }

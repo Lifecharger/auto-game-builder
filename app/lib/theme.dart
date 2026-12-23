@@ -61,23 +61,6 @@ class AppColors {
     }
   }
 
-  static String priorityLabel(int priority) {
-    switch (priority) {
-      case 1:
-        return 'Critical';
-      case 2:
-        return 'High';
-      case 3:
-        return 'Medium';
-      case 4:
-        return 'Low';
-      case 5:
-        return 'Wishlist';
-      default:
-        return 'Unknown';
-    }
-  }
-
   static Color agentColor(String agent) {
     switch (agent.toLowerCase()) {
       case 'claude':

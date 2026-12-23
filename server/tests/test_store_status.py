@@ -399,9 +399,21 @@ class ServiceTest(unittest.TestCase):
         self.asc = FakeAsc(_builds_resp(_build("b34", "1.0.12", "34")), [])
         self.changed = []
         self.svc = ss.StoreStatusService(
-            self.db, {}, on_changed=self.changed.append,
+            self.db, {"release_gate": {"enabled": False}}, on_changed=self.changed.append,
             play_service_factory=lambda app: self.play, asc_factory=lambda: self.asc)
         self.user = users_core.User(id=1, name="admin", role="admin")
+
+    def test_production_promote_is_stopped_by_the_release_gate(self):
+        """Release gate on (the default): a version AGB has no archived bundle of
+        cannot be promoted to production, and Play is not changed."""
+        svc = ss.StoreStatusService(
+            self.db, {}, play_service_factory=lambda app: self.play, asc_factory=lambda: self.asc)
+        before = repr(self.play.__dict__)
+        with mock.patch.object(ss, "require_platform"):
+            with self.assertRaises(ValueError) as cm:
+                svc.promote_play(self.app, "internal", "production", self.user)
+        self.assertIn("Release gate BLOCKED production", str(cm.exception))
+        self.assertEqual(repr(self.play.__dict__).count("'production'"), before.count("'production'"))
 
     def test_refresh_persists_and_resolves_apple_id(self):
         st = self.svc.refresh_app(self.app, force=True)
@@ -475,7 +487,8 @@ class ApiTest(unittest.TestCase):
         self.db = DBManager(str(Path(self.tmp.name) / "t.db"))
         self.addCleanup(lambda: self.db._get_conn().close())
         srv = self.server
-        self.settings = {"api_key": self.key, "projects_root": self.tmp.name, "worker_url": ""}
+        self.settings = {"api_key": self.key, "projects_root": self.tmp.name, "worker_url": "",
+                         "release_gate": {"enabled": False}}
         saved = (srv.get_settings, srv.event_log, getattr(srv.app.state, "db", None),
                  getattr(srv.app.state, "store_status", None))
 

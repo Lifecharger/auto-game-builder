@@ -40,6 +40,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _showSetupPage = false;
   String _detectedWorkerUrl = '';
   bool _detecting = false;
+  bool _starting = false;
 
   bool get _isDesktop =>
       Platform.isWindows || Platform.isLinux || Platform.isMacOS;
@@ -265,7 +266,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _getStarted() async {
     final url = _connectedServerName;
-    if (url.isEmpty) return;
+    if (url.isEmpty || _starting) return;
+    setState(() => _starting = true);
 
     await AppConfig.setBaseUrl(url);
     Analytics.log('tutorial_complete');
@@ -295,6 +297,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Back goes one page back here; it only leaves from the first page.
+    return PopScope(
+      canPop: _currentPage == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_starting) _goToPage(_currentPage - 1);
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -347,13 +360,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         foregroundColor: Colors.grey.shade400,
                       ),
                     ),
-                  const Spacer(),
                   if (_currentPage == 0)
-                    TextButton(
-                      onPressed: _showSetupInstructions,
-                      child: Text(
-                        l10n.needHelpSettingUp,
-                        style: TextStyle(color: Colors.grey.shade500),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          onPressed: _showSetupInstructions,
+                          child: Text(
+                            l10n.needHelpSettingUp,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(color: Colors.grey.shade500),
+                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -416,10 +434,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 const SizedBox(width: 8),
-                Text(
+                Flexible(child: Text(
                   l10n.detectingServer,
                   style: TextStyle(fontSize: 13, color: Colors.grey.shade400),
-                ),
+                )),
               ],
             ),
           ],
@@ -852,14 +870,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         size: 22,
                       ),
                       const SizedBox(width: 8),
-                      Text(
+                      Flexible(child: Text(
                         l10n.connectYourPhone,
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
                         ),
-                      ),
+                      )),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -994,7 +1012,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             width: double.infinity,
             height: 52,
             child: ElevatedButton(
-              onPressed: _getStarted,
+              onPressed: _starting ? null : _getStarted,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 foregroundColor: Colors.white,
@@ -1003,10 +1021,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 elevation: 2,
               ),
-              child: Text(
-                l10n.getStarted,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
+              child:
+                  _starting
+                      ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                      : Text(
+                        l10n.getStarted,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
             ),
           ),
         ],

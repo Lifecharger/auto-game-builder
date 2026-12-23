@@ -492,6 +492,53 @@ class DeployEngine:
                 with self._deploy_queue_lock:
                     self._inflight.discard(job[0].id)
 
+    def retry_upload(self, app: App, track: str,
+                     started_by_user_id: Optional[int] = None) -> dict:
+        """Upload the last built AAB again, without a build, in the background."""
+        if track not in VALID_TRACKS:
+            return {"error": f"Invalid track: {track}. Must be one of {VALID_TRACKS}"}
+        aab_path = self._get_build_output(app, "aab")
+        if not aab_path or not os.path.isfile(aab_path):
+            return {"error": f"No AAB found at {aab_path}. Build first.", "missing": True}
+        with self._deploy_queue_lock:
+            active = (self._active_deploys.get(app.id) or {}).get("phase")
+            if (app.id in self._inflight or active not in (None, "done", "failed")
+                    or any(job[0].id == app.id for job in self._deploy_queue)):
+                return {"error": "A build or upload of this app is already in progress"}
+            # An earlier cancel must not mute this upload's status.
+            self._cancelled.discard(app.id)
+            self._inflight.add(app.id)
+            self._started_by[app.id] = started_by_user_id
+            self._active_deploys[app.id] = {
+                "app_id": app.id, "track": track, "build_target": "aab", "upload": True,
+                "phase": "uploading", "message": f"Re-uploading to {track}...",
+                "started_at": datetime.now().isoformat(),
+                "started_by_user_id": started_by_user_id,
+            }
+        threading.Thread(target=self._run_retry_upload, args=(app, aab_path, track),
+                         daemon=True, name=f"retry-upload-{app.id}").start()
+        return {"ok": True, "message": f"Re-uploading AAB to {track}"}
+
+    def _run_retry_upload(self, app: App, aab_path: str, track: str):
+        try:
+            result = self._upload_to_play(app, aab_path, track)
+        except Exception as e:
+            logger.exception("retry upload of app %s failed", app.id)
+            result = {"error": str(e)}
+        finally:
+            with self._deploy_queue_lock:
+                self._inflight.discard(app.id)
+        if result.get("ok"):
+            self.db.update_app(app.id, last_upload_track=track,
+                               last_upload_at=datetime.now().isoformat())
+            self._set_app_status(app.id, "idle")
+            self._update_status(app.id, phase="done",
+                                message=f"Upload succeeded to {track}"
+                                        + play_levelling.message_suffix(result))
+        else:
+            self._update_status(app.id, phase="failed",
+                                message=f"Upload failed: {result.get('error', '?')}")
+
     def _update_status(self, app_id: int, **kwargs):
         if self._is_cancelled(app_id) and kwargs.get("phase") != "failed":
             return
@@ -633,6 +680,7 @@ class DeployEngine:
                     app.id, phase="failed",
                     message=f"Build output not found at {output_path}"
                 )
+                self._set_app_status(app.id, "error")
                 return
 
             # Step 3: Upload to Google Play (only if upload=True and target is aab)
@@ -652,7 +700,9 @@ class DeployEngine:
                         message=f"Uploading to Google Play ({track})... attempt {upload_attempt}/3"
                     )
                     upload_result = self._upload_to_play(app, output_path, track)
-                    if upload_result.get("ok"):
+                    # "final": trying again can't help (release gate, platform
+                    # switched off) or would send the same bundle twice.
+                    if upload_result.get("ok") or upload_result.get("final"):
                         break
                     if upload_attempt < 3:
                         self._update_status(
@@ -690,7 +740,8 @@ class DeployEngine:
                     err = upload_result.get("error", "Unknown") if upload_result else "No result"
                     self._update_status(
                         app.id, phase="failed",
-                        message=f"Upload failed after 3 attempts: {err}"
+                        message=f"Upload failed: {err}" if (upload_result or {}).get("final")
+                                else f"Upload failed after 3 attempts: {err}"
                     )
                     self._set_app_status(app.id, "error")
             elif upload and build_target == "ios":
@@ -1185,6 +1236,7 @@ class DeployEngine:
         export_error = None
         process = None
         flutter_cwd = app.project_path
+        stop_watchdog = lambda: None  # noqa: E731
 
         acquired_engine_lock = False
         # Godot and Unity builds serialize via lock to avoid gradle daemon conflicts
@@ -1345,6 +1397,7 @@ class DeployEngine:
                         time.sleep(10)
 
                 threading.Thread(target=_watchdog, daemon=True, name=f"build-watchdog-{app.id}").start()
+                stop_watchdog = lambda: watch.update(done=True)  # noqa: E731
 
                 for line in process.stdout:
                     watch["last"] = time.time()
@@ -1418,6 +1471,9 @@ class DeployEngine:
                 completed_at=datetime.now().isoformat(),
             )
         finally:
+            # Also after an error: a watchdog left running would later kill
+            # whatever process has this pid by then.
+            stop_watchdog()
             self._active_processes.pop(app.id, None)
             if acquired_engine_lock:
                 try:
@@ -1880,7 +1936,15 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
         """Upload AAB to Google Play with timeout protection."""
         refused = platform_block("android")
         if refused:
-            return {"ok": False, "error": refused}
+            return {"ok": False, "error": refused, "final": True}
+        if track == "production":
+            # Release gate (owner 2026-12-18): the exact bundle and the app's own
+            # release_gate.sh must pass before anything reaches production.
+            from core import release_gate
+            gate = release_gate.check(app, aab_path, self.settings)
+            logger.info("release gate for %s: %s", getattr(app, "name", "?"), gate.summary())
+            if not gate.ok:
+                return {"ok": False, "error": gate.summary(), "final": True}
         result = {}
         upload_error = None
 
@@ -1921,6 +1985,10 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
                 ).execute()
 
                 version_code = upload_resp["versionCode"]
+                # Keep this exact bundle so a later promotion to production
+                # can be checked by the release gate (core/release_gate.py).
+                from core import release_gate
+                release_gate.archive_bundle(app, aab_path, version_code, self.settings)
 
                 # #344: internal surumu de DOGRUDAN yayina girsin. Eskiden internal
                 # her zaman "draft" yaziliyordu ve Console'dan elle yayinlamak
@@ -2056,7 +2124,10 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
         upload_thread.join(timeout=600)  # 10 minute timeout for upload
 
         if upload_thread.is_alive():
-            return {"error": "Upload timed out after 10 minutes"}
+            # The upload thread can't be stopped and may still finish; a second
+            # try next to it would fight over the same version code.
+            return {"error": "Upload is taking over 10 minutes and may still finish; "
+                             "check the Play track before you retry", "final": True}
         if upload_error:
             return {"error": upload_error}
         return result

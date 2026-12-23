@@ -5,6 +5,7 @@ import 'package:open_filex/open_filex.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/l10n_labels.dart';
 import 'app_toast.dart';
 
 const String _pdfMimeType = 'application/pdf';
@@ -458,7 +459,7 @@ class TaskItemCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                taskType,
+                                taskTypeLabel(l10n, taskType),
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: typeColor,
@@ -485,14 +486,14 @@ class TaskItemCard extends StatelessWidget {
                                       color: AppColors.error,
                                     ),
                                     SizedBox(width: 2),
-                                    Text(
+                                    Flexible(child: Text(
                                       l10n.urgentLabel,
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: AppColors.error,
                                         fontWeight: FontWeight.w600,
                                       ),
-                                    ),
+                                    )),
                                   ],
                                 ),
                               ),
@@ -525,7 +526,7 @@ class TaskItemCard extends StatelessWidget {
                                         color: AppColors.warning,
                                       ),
                                       const SizedBox(width: 2),
-                                      Text(
+                                      Flexible(child: Text(
                                         l10n.blockedByList(
                                           blockedBy
                                               .map((id) => '#$id')
@@ -536,7 +537,7 @@ class TaskItemCard extends StatelessWidget {
                                           color: AppColors.warning,
                                           fontWeight: FontWeight.w600,
                                         ),
-                                      ),
+                                      )),
                                     ],
                                   ),
                                 ),
@@ -560,14 +561,14 @@ class TaskItemCard extends StatelessWidget {
                                       color: Colors.grey.shade400,
                                     ),
                                     const SizedBox(width: 2),
-                                    Text(
+                                    Flexible(child: Text(
                                       l10n.archivedLabel,
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: Colors.grey.shade400,
                                         fontWeight: FontWeight.w600,
                                       ),
-                                    ),
+                                    )),
                                   ],
                                 ),
                               ),
@@ -621,7 +622,13 @@ class TaskItemCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Column(
+                  // A long translation wraps here instead of pushing the
+                  // title off the card.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width * 0.35,
+                    ),
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Container(
@@ -647,14 +654,14 @@ class TaskItemCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                             ],
-                            Text(
-                              status,
+                            Flexible(child: Text(
+                              taskStatusLabel(l10n, status.toString()),
                               style: TextStyle(
                                 fontSize: 11,
                                 color: statusColor,
                                 fontWeight: FontWeight.w600,
                               ),
-                            ),
+                            )),
                           ],
                         ),
                       ),
@@ -669,6 +676,7 @@ class TaskItemCard extends StatelessWidget {
                         color: Colors.grey.shade500,
                       ),
                     ],
+                  ),
                   ),
                 ],
               ),
@@ -829,14 +837,14 @@ class TaskItemCard extends StatelessWidget {
             children: [
               Icon(Icons.smart_toy, size: 14, color: AppColors.info),
               const SizedBox(width: 6),
-              Text(
+              Flexible(child: Text(
                 l10n.aiResponse,
                 style: TextStyle(
                   fontSize: 12,
                   color: AppColors.info,
                   fontWeight: FontWeight.w600,
                 ),
-              ),
+              )),
             ],
           ),
           const SizedBox(height: 8),
@@ -883,15 +891,14 @@ class TaskItemCard extends StatelessWidget {
             children: [
               Icon(Icons.fact_check, size: 14, color: AppColors.info),
               const SizedBox(width: 6),
-              Text(
+              Expanded(child: Text(
                 l10n.codeCheckResults,
                 style: TextStyle(
                   fontSize: 12,
                   color: AppColors.info,
                   fontWeight: FontWeight.w600,
                 ),
-              ),
-              const Spacer(),
+              )),
               Text(
                 l10n.findingsCount(total),
                 style: TextStyle(fontSize: 11, color: Colors.grey.shade400),
@@ -956,14 +963,14 @@ class TaskItemCard extends StatelessWidget {
             children: [
               Icon(section.icon, size: 14, color: section.color),
               const SizedBox(width: 6),
-              Text(
+              Flexible(child: Text(
                 section.name,
                 style: TextStyle(
                   fontSize: 12,
                   color: section.color,
                   fontWeight: FontWeight.w600,
                 ),
-              ),
+              )),
               const SizedBox(width: 6),
               Text(
                 '(${section.findings.length})',
@@ -1313,13 +1320,15 @@ class _ElapsedTimerState extends State<ElapsedTimer> {
           color: color,
         ),
         const SizedBox(width: 3),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontFamily: 'monospace',
-            color: color,
-            fontWeight: FontWeight.w600,
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontFamily: 'monospace',
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],

@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'auth_service.dart';
 
@@ -52,28 +52,35 @@ class DriveService {
   static const String _driveUploadBase =
       'https://www.googleapis.com/upload/drive/v3';
 
-  /// Load all saved servers from Drive's appDataFolder.
+  static const Duration _timeout = Duration(seconds: 15);
+
+  /// Stands in for the signed-in Google account in a test.
+  @visibleForTesting
+  static Map<String, String>? headersForTest;
+
+  /// Google's headers for the signed-in account. Throws when there is no
+  /// usable session: "could not ask" must never read as "nothing saved".
+  Future<Map<String, String>> _headers() async {
+    if (headersForTest != null) return headersForTest!;
+    final headers = await AuthService.instance.getAuthHeaders().timeout(
+      _timeout,
+    );
+    if (headers == null) throw StateError('no Google session');
+    return headers;
+  }
+
+  /// Load all saved servers from Drive's appDataFolder: empty when none was
+  /// saved yet, throws when Drive could not be read.
   Future<List<ServerConnection>> loadServers() async {
-    final headers = await AuthService.instance.getAuthHeaders();
-    if (headers == null) return [];
-
-    try {
-      // 1. Find the file in appDataFolder
-      final fileId = await _findFileId(headers);
-      if (fileId == null) return [];
-
-      // 2. Download its contents
-      final content = await _downloadFile(fileId, headers);
-      if (content == null) return [];
-
-      final data = jsonDecode(content) as Map<String, dynamic>;
-      final serversList = data['servers'] as List<dynamic>? ?? [];
-      return serversList
-          .map((e) => ServerConnection.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (e) {
-      return [];
-    }
+    final headers = await _headers();
+    final fileId = await _findFileId(headers);
+    if (fileId == null) return [];
+    final data = jsonDecode(await _downloadFile(fileId, headers));
+    final list = data is Map ? data['servers'] : null;
+    return [
+      for (final e in list is List ? list : const [])
+        if (e is Map) ServerConnection.fromJson(Map<String, dynamic>.from(e)),
+    ];
   }
 
   /// Add or update a server (matched by URL).
@@ -102,6 +109,11 @@ class DriveService {
   // Private helpers
   // ---------------------------------------------------------------------------
 
+  static void _check(http.Response response, String what) {
+    if (response.statusCode >= 200 && response.statusCode < 300) return;
+    throw StateError('Google Drive $what: HTTP ${response.statusCode}');
+  }
+
   /// Find the file ID of servers.json in appDataFolder.
   Future<String?> _findFileId(Map<String, String> headers) async {
     final query = Uri.encodeQueryComponent(
@@ -109,8 +121,8 @@ class DriveService {
     final uri = Uri.parse(
         '$_driveApiBase/files?spaces=appDataFolder&q=$query&fields=files(id)');
 
-    final response = await http.get(uri, headers: headers);
-    if (response.statusCode != 200) return null;
+    final response = await http.get(uri, headers: headers).timeout(_timeout);
+    _check(response, 'list');
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     final files = data['files'] as List<dynamic>? ?? [];
@@ -120,19 +132,18 @@ class DriveService {
   }
 
   /// Download file content by ID.
-  Future<String?> _downloadFile(
+  Future<String> _downloadFile(
       String fileId, Map<String, String> headers) async {
     final uri =
         Uri.parse('$_driveApiBase/files/$fileId?alt=media');
-    final response = await http.get(uri, headers: headers);
-    if (response.statusCode != 200) return null;
-    return response.body;
+    final response = await http.get(uri, headers: headers).timeout(_timeout);
+    _check(response, 'download');
+    return utf8.decode(response.bodyBytes);
   }
 
   /// Write the full server list to Drive (create or update).
   Future<void> _writeServers(List<ServerConnection> servers) async {
-    final headers = await AuthService.instance.getAuthHeaders();
-    if (headers == null) return;
+    final headers = await _headers();
 
     final jsonContent =
         jsonEncode({'servers': servers.map((s) => s.toJson()).toList()});
@@ -176,10 +187,8 @@ class DriveService {
         'Content-Type': 'multipart/related; boundary=$boundary',
       },
       body: body,
-    );
-    if (createResp.statusCode < 200 || createResp.statusCode >= 300) {
-      debugPrint('Drive create failed (${createResp.statusCode}): ${createResp.body}');
-    }
+    ).timeout(_timeout);
+    _check(createResp, 'create');
   }
 
   /// Update an existing file's content.
@@ -195,9 +204,7 @@ class DriveService {
         'Content-Type': 'application/json',
       },
       body: content,
-    );
-    if (updateResp.statusCode < 200 || updateResp.statusCode >= 300) {
-      debugPrint('Drive update failed (${updateResp.statusCode}): ${updateResp.body}');
-    }
+    ).timeout(_timeout);
+    _check(updateResp, 'update');
   }
 }

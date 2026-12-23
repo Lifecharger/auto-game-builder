@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -247,31 +245,18 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Future<void> _scanProjects() async {
     HapticFeedback.lightImpact();
-    try {
-      final resp = await http
-          .post(
-            Uri.parse('${ApiService.baseUrl}/api/apps/scan'),
-            headers: {'Content-Type': 'application/json'},
-          )
-          .timeout(const Duration(seconds: 30));
-      if (!mounted) return;
-      if (resp.statusCode != 200) {
-        AppToast.of(
-          context,
-        ).show(l10n.scanFailedStatus(resp.statusCode), error: true);
-        return;
-      }
-      final data = jsonDecode(resp.body);
-      final imported = data['imported'] ?? 0;
-      final found = data['found'] ?? 0;
-      final skipped = data['skipped'] ?? 0;
-      AppToast.of(context).show(l10n.scanResult(found, imported, skipped));
-      if (imported > 0) await _refresh();
-    } catch (e) {
-      if (mounted) {
-        AppToast.of(context).show(l10n.scanError(e), error: true);
-      }
+    final result = await ApiService.scanProjects();
+    if (!mounted) return;
+    if (!result.ok) {
+      AppToast.of(context).show(l10n.scanError(result.error ?? ''), error: true);
+      return;
     }
+    final data = result.data!;
+    final imported = (data['imported'] as num?)?.toInt() ?? 0;
+    final found = (data['found'] as num?)?.toInt() ?? 0;
+    final skipped = (data['skipped'] as num?)?.toInt() ?? 0;
+    AppToast.of(context).show(l10n.scanResult(found, imported, skipped));
+    if (imported > 0) await _refresh();
   }
 
   void _showCreateAppSheet() =>
@@ -990,14 +975,17 @@ class AppCard extends StatelessWidget {
                             ),
                             if (hasPackageName) ...[
                               const SizedBox(width: 6),
-                              _installedBadge(context),
+                              Flexible(flex: 2, child: _installedBadge(context)),
                             ],
                             const SizedBox(width: 6),
-                            Text(
-                              app.appType,
-                              style: TextStyle(
-                                color: Colors.grey.shade500,
-                                fontSize: 13,
+                            Flexible(
+                              child: Text(
+                                app.appType,
+                                style: TextStyle(
+                                  color: Colors.grey.shade500,
+                                  fontSize: 13,
+                                ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
@@ -1230,14 +1218,17 @@ class AppCard extends StatelessWidget {
             color: color,
           ),
           const SizedBox(width: 3),
-          Text(
-            isUpToDate
-                ? l10n.installed
-                : l10n.versionWithNumber('$installedVersion'),
-            style: TextStyle(
-              fontSize: 10,
-              color: color,
-              fontWeight: FontWeight.w500,
+          Flexible(
+            child: Text(
+              isUpToDate
+                  ? l10n.installed
+                  : l10n.versionWithNumber('$installedVersion'),
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                color: color,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -1290,14 +1281,17 @@ class _TaskSummaryCard extends StatelessWidget {
                   color: AppColors.accent,
                 ),
                 const SizedBox(width: 8),
-                Text(
+                Expanded(child: Text(
                   l10n.taskOverview,
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                ),
-                const Spacer(),
-                Text(
-                  l10n.doneOfTotal(done, total),
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade400),
+                )),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    l10n.doneOfTotal(done, total),
+                    textAlign: TextAlign.end,
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade400),
+                  ),
                 ),
               ],
             ),
@@ -1343,8 +1337,10 @@ class _TaskSummaryCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+            Wrap(
+              alignment: WrapAlignment.spaceAround,
+              spacing: 12,
+              runSpacing: 6,
               children: [
                 _stat(context, l10n.statusPending, pending, AppColors.warning),
                 _stat(context, l10n.statusActive, inProgress, AppColors.info),
@@ -1600,7 +1596,7 @@ class _UploadTrackChip extends StatelessWidget {
     final key = track.toLowerCase();
     final uploaded = _knownTracks.contains(key);
     final prefix = platform == 'ios' ? 'iOS: ' : 'Play: ';
-    final label = uploaded ? '$prefix$key' : '$prefix${l10n.notYetUploaded}';
+    final label = uploaded ? '$prefix${uploadTrackLabel(l10n, key)}' : '$prefix${l10n.notYetUploaded}';
     final color = uploaded ? _trackColor(key) : Colors.grey.shade500;
     final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -1617,12 +1613,16 @@ class _UploadTrackChip extends StatelessWidget {
             color: color,
           ),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: color,
-              fontWeight: FontWeight.w500,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: color,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           if (onTap != null) ...[
@@ -1640,8 +1640,8 @@ class _UploadTrackChip extends StatelessWidget {
     return Tooltip(
       message:
           platform == 'ios'
-              ? 'Open App Store Connect / TestFlight'
-              : 'Open Google Play',
+              ? l10n.openAppStoreConnect
+              : l10n.openGooglePlay,
       child: InkWell(
         onTap: () {
           HapticFeedback.lightImpact();

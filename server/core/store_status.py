@@ -216,7 +216,8 @@ def _live_release(track_resp: dict) -> Optional[dict]:
 
 
 def promote_play(service, package: str, from_track: str, to_track: str,
-                 rollout: Optional[float] = None, level_lower: Optional[bool] = None) -> dict:
+                 rollout: Optional[float] = None, level_lower: Optional[bool] = None,
+                 gate=None) -> dict:
     """Copy the live release of ``from_track`` to ``to_track`` (no rebuild).
 
     ``rollout`` None / 1.0 = completed; 0 < rollout < 1 = staged rollout.
@@ -238,6 +239,8 @@ def promote_play(service, package: str, from_track: str, to_track: str,
         if rel is None:
             raise ValueError(f"No live release on the '{from_track}' track to promote")
         codes = [str(c) for c in rel["versionCodes"]]
+        if gate is not None:
+            gate([int(c) for c in codes])  # raises ValueError to stop the promotion
         new_rel = {"versionCodes": codes, "status": "completed"}
         if rollout is not None and rollout < 1:
             new_rel["status"] = "inProgress"
@@ -1056,7 +1059,9 @@ class StoreStatusService:
             raise ValueError("App has no package_name")
         require_platform("android")
         try:
-            res = promote_play(self._play_factory(app), app.package_name, from_track, to_track, rollout)
+            gate = (lambda codes: self._release_gate(app, codes)) if to_track == "production" else None
+            res = promote_play(self._play_factory(app), app.package_name, from_track, to_track, rollout,
+                               gate=gate)
         except Exception as e:
             self._record(app, "play", "promote", user, from_track, to_track, error=str(e))
             raise
@@ -1068,6 +1073,16 @@ class StoreStatusService:
                          version=res["version"], build_ref=build_ref)
         self.refresh_app(app, force=True, stores=("play",))
         return res
+
+    def _release_gate(self, app, version_codes) -> None:
+        """Release gate (core/release_gate.py) for a promotion to production: every promoted
+        version must be an archived AGB bundle that passes. Raises ValueError (HTTP 400)."""
+        from core import release_gate
+        res = release_gate.check_promotion(app, version_codes, self.settings)
+        logger.info("release gate for %s promote %s: %s", getattr(app, "name", app.id),
+                    version_codes, res.summary())
+        if not res.ok:
+            raise ValueError(res.summary())
 
     def attach_apple(self, app, user, build_id: Optional[str] = None) -> dict:
         require_platform("apple")

@@ -8,6 +8,8 @@ import '../services/api_service.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/app_toast.dart';
+import '../utils/l10n_labels.dart';
 
 /// Notes from automations (weekly report, Play review replies, ...). Lives in
 /// the Reports & Logs tab between Reports and Logs. Opening a note marks it
@@ -50,8 +52,9 @@ class _NoticesScreenState extends State<NoticesScreen> {
 
   Future<void> _load({bool silent = false}) async {
     if (!silent) setState(() { _loading = true; _error = null; });
-    final result = await ApiService.getNotices(unreadOnly: _unreadOnly);
-    if (!mounted) return;
+    final asked = _unreadOnly;
+    final result = await ApiService.getNotices(unreadOnly: asked);
+    if (!mounted || asked != _unreadOnly) return;
     if (result.ok) {
       setState(() {
         _notices = result.data!
@@ -84,7 +87,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
       setState(() => _expanded.remove(n.id));
       _replace(n, read: false);
     } else {
-      setState(() => _error = result.error);
+      AppToast.of(context).show(result.error ?? l10n.updateFailed, error: true);
     }
   }
 
@@ -123,7 +126,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
     if (result.ok) {
       setState(() => _notices = _notices.where((x) => x.id != n.id).toList());
     } else {
-      setState(() => _error = result.error);
+      AppToast.of(context).show(result.error ?? l10n.updateFailed, error: true);
     }
   }
 
@@ -202,7 +205,14 @@ class _NoticesScreenState extends State<NoticesScreen> {
         children: [
           Icon(icon, size: 48, color: Colors.grey),
           const SizedBox(height: 12),
-          Text(text, style: const TextStyle(color: Colors.grey)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.grey),
+            ),
+          ),
           if (action != null) ...[
             const SizedBox(height: 12),
             TextButton(onPressed: action, child: Text(l10n.retry)),
@@ -247,7 +257,7 @@ class _NoticeCard extends StatelessWidget {
     if (d.inHours < 1) return l10n.timeMinutesAgo(d.inMinutes);
     if (d.inDays < 1) return l10n.timeHoursAgo(d.inHours);
     if (d.inDays < 7) return l10n.timeDaysAgo(d.inDays);
-    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+    return shortDate(l10n, dt);
   }
 
   @override

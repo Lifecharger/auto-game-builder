@@ -10,6 +10,7 @@ import '../services/user_session.dart';
 import '../theme.dart';
 import '../widgets/sync_status_chip.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/l10n_labels.dart';
 import '../widgets/app_toast.dart';
 
 class ControlScreen extends StatefulWidget {
@@ -28,6 +29,8 @@ class _ControlScreenState extends State<ControlScreen>
   String? _error;
   DateTime? _lastSyncedAt;
   Timer? _pollTimer;
+  AppState? _appStateRef;
+  bool _tabWasActive = false;
   bool _appInForeground = true;
   bool _resetting = false;
   static const _myTabIndex = 3;
@@ -44,8 +47,14 @@ class _ControlScreenState extends State<ControlScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _appStateRef = context.read<AppState>();
+      _appStateRef!.addListener(_onTabShown);
+    });
     Future.microtask(() async {
       await _loadAppCategories();
+      if (!mounted) return;
       _loadAutomations();
     });
     _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -53,6 +62,14 @@ class _ControlScreenState extends State<ControlScreen>
       if (context.read<AppState>().activeTabIndex != _myTabIndex) return;
       _loadAutomations(silent: true);
     });
+  }
+
+  /// Projects may have been postponed or completed on the dashboard since this
+  /// tab was last open.
+  void _onTabShown() {
+    final active = _appStateRef?.activeTabIndex == _myTabIndex;
+    if (active && !_tabWasActive) _loadAppCategories();
+    _tabWasActive = active;
   }
 
   Future<void> _loadAppCategories() async {
@@ -112,6 +129,7 @@ class _ControlScreenState extends State<ControlScreen>
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _appStateRef?.removeListener(_onTabShown);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -174,12 +192,17 @@ class _ControlScreenState extends State<ControlScreen>
     }
   }
 
+  /// Automations whose start / stop request is on its way.
+  final Set<int> _toggling = {};
+
   Future<void> _toggleAutomation(AutomationModel auto) async {
+    if (!_toggling.add(auto.appId)) return;
     HapticFeedback.lightImpact();
     final result =
         auto.running
             ? await ApiService.stopAutomation(auto.appId)
             : await ApiService.startAutomation(auto.appId);
+    _toggling.remove(auto.appId);
     if (mounted) {
       AppToast.of(context).show(
         result.ok
@@ -190,9 +213,9 @@ class _ControlScreenState extends State<ControlScreen>
                   : l10n.automationStateStarted,
             )
             : result.error ?? l10n.failed,
-        error: true,
+        error: !result.ok,
       );
-      if (result.ok) _loadAutomations();
+      if (result.ok) _loadAutomations(silent: true);
     }
   }
 
@@ -203,7 +226,7 @@ class _ControlScreenState extends State<ControlScreen>
         result.ok
             ? l10n.oneTimeRunTriggered(auto.appName)
             : result.error ?? l10n.failedToTriggerRun,
-        error: true,
+        error: !result.ok,
       );
       if (result.ok) _loadAutomations(silent: true);
     }
@@ -239,7 +262,7 @@ class _ControlScreenState extends State<ControlScreen>
     if (mounted) {
       AppToast.of(context).show(
         result.ok ? l10n.deleted : result.error ?? l10n.failedToDelete,
-        error: true,
+        error: !result.ok,
       );
       if (result.ok) _loadAutomations();
     }
@@ -298,7 +321,7 @@ class _ControlScreenState extends State<ControlScreen>
       if (mounted) {
         AppToast.of(
           context,
-        ).show(result.ok ? result.data! : result.error!, error: true);
+        ).show(result.ok ? result.data! : result.error!, error: !result.ok);
         if (result.ok) _loadAutomations();
       }
     } finally {
@@ -453,13 +476,19 @@ class _ControlScreenState extends State<ControlScreen>
                                   appId,
                                   gddController.text,
                                 );
-                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (ctx.mounted) {
+                                  if (result.ok) {
+                                    Navigator.pop(ctx);
+                                  } else {
+                                    setSheetState(() => saving = false);
+                                  }
+                                }
                                 if (mounted) {
                                   AppToast.of(context).show(
                                     result.ok
                                         ? l10n.designDocSaved
                                         : result.error ?? l10n.failed,
-                                    error: true,
+                                    error: !result.ok,
                                   );
                                 }
                               },
@@ -639,7 +668,7 @@ class _ControlScreenState extends State<ControlScreen>
                           final selected = agent == aiAgent;
                           return ChoiceChip(
                             label: Text(
-                              agent[0].toUpperCase() + agent.substring(1),
+                              agentName(l10n, agent),
                             ),
                             selected: selected,
                             selectedColor: AppColors.agentColor(agent),
@@ -655,7 +684,7 @@ class _ControlScreenState extends State<ControlScreen>
                       Text(l10n.intervalMinLabel),
                       Expanded(
                         child: Slider(
-                          value: intervalMinutes.toDouble(),
+                          value: intervalMinutes.clamp(5, 60).toDouble(),
                           min: 5,
                           max: 60,
                           divisions: 11,
@@ -674,7 +703,7 @@ class _ControlScreenState extends State<ControlScreen>
                       Text(l10n.maxSessionMinLabel),
                       Expanded(
                         child: Slider(
-                          value: maxSessionMinutes.toDouble(),
+                          value: maxSessionMinutes.clamp(5, 60).toDouble(),
                           min: 5,
                           max: 60,
                           divisions: 11,
@@ -745,13 +774,19 @@ class _ControlScreenState extends State<ControlScreen>
                                               ? ''
                                               : promptController.text.trim(),
                                     );
-                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (ctx.mounted) {
+                                  if (result.ok) {
+                                    Navigator.pop(ctx);
+                                  } else {
+                                    setSheetState(() => submitting = false);
+                                  }
+                                }
                                 if (mounted) {
                                   AppToast.of(context).show(
                                     result.ok
                                         ? l10n.automationCreated
                                         : result.error ?? l10n.failed,
-                                    error: true,
+                                    error: !result.ok,
                                   );
                                   if (result.ok) _loadAutomations();
                                 }
@@ -834,7 +869,7 @@ class _ControlScreenState extends State<ControlScreen>
                           final selected = agent == aiAgent;
                           return ChoiceChip(
                             label: Text(
-                              agent[0].toUpperCase() + agent.substring(1),
+                              agentName(l10n, agent),
                             ),
                             selected: selected,
                             selectedColor: AppColors.agentColor(agent),
@@ -850,7 +885,7 @@ class _ControlScreenState extends State<ControlScreen>
                       Text(l10n.intervalMinLabel),
                       Expanded(
                         child: Slider(
-                          value: intervalMinutes.toDouble(),
+                          value: intervalMinutes.clamp(5, 60).toDouble(),
                           min: 5,
                           max: 60,
                           divisions: 11,
@@ -869,7 +904,7 @@ class _ControlScreenState extends State<ControlScreen>
                       Text(l10n.maxSessionMinLabel),
                       Expanded(
                         child: Slider(
-                          value: maxSessionMinutes.toDouble(),
+                          value: maxSessionMinutes.clamp(5, 60).toDouble(),
                           min: 5,
                           max: 60,
                           divisions: 11,
@@ -905,13 +940,19 @@ class _ControlScreenState extends State<ControlScreen>
                                       intervalMinutes: intervalMinutes,
                                       maxSessionMinutes: maxSessionMinutes,
                                     );
-                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (ctx.mounted) {
+                                  if (result.ok) {
+                                    Navigator.pop(ctx);
+                                  } else {
+                                    setSheetState(() => submitting = false);
+                                  }
+                                }
                                 if (mounted) {
                                   AppToast.of(context).show(
                                     result.ok
                                         ? l10n.automationUpdated
                                         : result.error ?? l10n.failed,
-                                    error: true,
+                                    error: !result.ok,
                                   );
                                   if (result.ok) _loadAutomations();
                                 }
@@ -1026,6 +1067,7 @@ class _ControlScreenState extends State<ControlScreen>
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                     child: SegmentedButton<String>(
+                      showSelectedIcon: false,
                       segments: [
                         ButtonSegment(
                           value: 'in_progress',
@@ -1083,10 +1125,11 @@ class _ControlScreenState extends State<ControlScreen>
                               return Padding(
                                 padding: const EdgeInsets.only(right: 8),
                                 child: FilterChip(
-                                  label: Text(
-                                    status[0].toUpperCase() +
-                                        status.substring(1),
-                                  ),
+                                  label: Text(switch (status) {
+                                    'running' => l10n.running,
+                                    'stopped' => l10n.stoppedLabel,
+                                    _ => l10n.filterAll,
+                                  }),
                                   selected: selected,
                                   selectedColor: color.withValues(alpha: 0.3),
                                   checkmarkColor: color,
@@ -1132,6 +1175,7 @@ class _ControlScreenState extends State<ControlScreen>
                                           _automations.isEmpty
                                               ? l10n.noAutomationsYet
                                               : l10n.noAutomationsMatchFilters,
+                                          textAlign: TextAlign.center,
                                           style: const TextStyle(
                                             color: Colors.white,
                                             fontSize: 18,
@@ -1143,6 +1187,7 @@ class _ControlScreenState extends State<ControlScreen>
                                           _automations.isEmpty
                                               ? l10n.tapPlusToCreateAutomation
                                               : l10n.tryChangingFilters,
+                                          textAlign: TextAlign.center,
                                           style: TextStyle(
                                             color: Colors.grey.shade400,
                                             fontSize: 14,
@@ -1358,7 +1403,8 @@ class _AutomationCardState extends State<_AutomationCard> {
     bool isSleepPhase = false;
     double? phaseProgress;
 
-    if (auto.running && _cycleStart != null) {
+    final cycleMinutes = auto.maxSessionMinutes + auto.intervalMinutes;
+    if (auto.running && _cycleStart != null && cycleMinutes > 0) {
       final elapsed = DateTime.now().difference(_cycleStart!);
       final sessionDur = Duration(minutes: auto.maxSessionMinutes);
       final sleepDur = Duration(minutes: auto.intervalMinutes);
@@ -1436,10 +1482,10 @@ class _AutomationCardState extends State<_AutomationCard> {
               children: [
                 Icon(Icons.timer, size: 14, color: Colors.grey.shade400),
                 const SizedBox(width: 4),
-                Text(
+                Flexible(child: Text(
                   l10n.everyMinutes(auto.intervalMinutes),
                   style: TextStyle(fontSize: 12, color: Colors.grey.shade400),
-                ),
+                )),
                 const SizedBox(width: 16),
                 Icon(
                   Icons.hourglass_bottom,
@@ -1478,13 +1524,13 @@ class _AutomationCardState extends State<_AutomationCard> {
                                   color: Colors.purple.shade200,
                                 ),
                                 const SizedBox(width: 4),
-                                Text(
+                                Flexible(child: Text(
                                   s,
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: Colors.purple.shade200,
                                   ),
-                                ),
+                                )),
                               ],
                             ),
                           ),
@@ -1514,7 +1560,7 @@ class _AutomationCardState extends State<_AutomationCard> {
                               isSleepPhase ? AppColors.info : AppColors.warning,
                         ),
                         const SizedBox(width: 6),
-                        Text(
+                        Expanded(child: Text(
                           phaseLabel,
                           style: TextStyle(
                             fontSize: 12,
@@ -1524,8 +1570,7 @@ class _AutomationCardState extends State<_AutomationCard> {
                                     : AppColors.warning,
                             fontWeight: FontWeight.w500,
                           ),
-                        ),
-                        const Spacer(),
+                        )),
                         Text(
                           _fmt(remaining),
                           style: TextStyle(
@@ -1582,15 +1627,14 @@ class _AutomationCardState extends State<_AutomationCard> {
                               color: AppColors.warning,
                             ),
                             const SizedBox(width: 6),
-                            Text(
+                            Expanded(child: Text(
                               l10n.oneShotRunEndsIn,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppColors.warning,
                                 fontWeight: FontWeight.w500,
                               ),
-                            ),
-                            const Spacer(),
+                            )),
                             Text(
                               _fmt(oneShotRemaining),
                               style: TextStyle(
@@ -1630,8 +1674,9 @@ class _AutomationCardState extends State<_AutomationCard> {
               ),
             ],
             const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 FilledButton.icon(
                   onPressed: widget.onToggle,

@@ -1,0 +1,6 @@
+• La app ahora habla 20 idiomas. Sigue el de tu celular, o puedes elegir uno en Configuración.
+• El progreso de una build ya no desaparece ni muestra una falla falsa si se corta la conexión.
+• La app se reconecta más rápido cuando vuelves a ella.
+• Tu lista de proyectos sigue en pantalla aunque no haya conexión con el servidor.
+• Los textos largos y las letras grandes caben en todas las pantallas.
+• Mejoras en el inicio de sesión, el reintento de subida y muchos detalles más.

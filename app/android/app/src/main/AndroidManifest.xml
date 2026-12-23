@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
     <application
         android:label="AGB Companion"
+        android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:fullBackupContent="@xml/backup_rules"

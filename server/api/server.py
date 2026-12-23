@@ -1058,20 +1058,34 @@ def detect_app_engine(app_id: int):
 APP_MCP_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "app_mcp.json")
 
 
-def _load_app_mcp() -> dict:
-    if os.path.isfile(APP_MCP_FILE):
-        try:
-            with open(APP_MCP_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except (json.JSONDecodeError, IOError):
-            pass
-    return {}
+def _load_json_store(path: str, for_update: bool = False) -> dict:
+    """A small JSON settings file; {} when there is none yet. `for_update`: the
+    caller saves it back, so an unreadable file stops the request instead of
+    being replaced by a nearly empty one."""
+    if not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (ValueError, OSError) as e:
+        logger.error("%s is unreadable: %s", os.path.basename(path), e)
+        if for_update:
+            raise HTTPException(500, f"{os.path.basename(path)} is unreadable; nothing was changed") from e
+        return {}
+
+
+def _save_json_store(path: str, data: dict) -> None:
+    """Atomic: a crash half way keeps the old file."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    _write_instruction_doc(path, json.dumps(data, indent=2))
+
+
+def _load_app_mcp(for_update: bool = False) -> dict:
+    return _load_json_store(APP_MCP_FILE, for_update)
 
 
 def _save_app_mcp(data: dict):
-    os.makedirs(os.path.dirname(APP_MCP_FILE), exist_ok=True)
-    with open(APP_MCP_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
+    _save_json_store(APP_MCP_FILE, data)
 
 
 def _get_app_mcp_servers(app_id: int) -> list:
@@ -1098,7 +1112,7 @@ def set_app_mcp(app_id: int, body: AppMcpUpdate):
     a = db().get_app(app_id)
     if not a:
         raise HTTPException(404, "App not found")
-    data = _load_app_mcp()
+    data = _load_app_mcp(for_update=True)
     data[str(app_id)] = body.mcp_servers
     _save_app_mcp(data)
 
@@ -2432,37 +2446,17 @@ def deploy_status(app_id: int):
 
 
 @app.post("/api/apps/{app_id}/deploy/retry-upload")
-def retry_upload(app_id: int, body: DeployRequest):
+def retry_upload(app_id: int, body: DeployRequest, request: Request):
     """Retry uploading the last built AAB without rebuilding."""
     a = db().get_app(app_id)
     if not a:
         raise HTTPException(404, "App not found")
     if not _platforms().get("android", True):
         raise HTTPException(409, "Android (Google Play) is switched off in AGB settings (platforms.android = false)")
-    de = deploy_engine()
-    aab_path = de._get_build_output(a, "aab")
-    if not aab_path or not os.path.isfile(aab_path):
-        raise HTTPException(404, f"No AAB found at {aab_path}. Build first.")
-
-    import threading
-    def _do_upload():
-        de._update_status(a.id, phase="uploading", message=f"Re-uploading to {body.track}...")
-        result = de._upload_to_play(a, aab_path, body.track)
-        if result.get("ok"):
-            de._update_status(a.id, phase="done",
-                              message=f"Upload succeeded to {body.track}"
-                                      + play_levelling.message_suffix(result))
-            db().update_app(
-                a.id, status="idle",
-                last_upload_track=body.track,
-                last_upload_at=datetime.now().isoformat(),
-            )
-        else:
-            de._update_status(a.id, phase="failed", message=f"Upload failed: {result.get('error', '?')}")
-
-    de._active_deploys[a.id] = {"app_id": a.id, "phase": "uploading", "message": "Starting re-upload..."}
-    threading.Thread(target=_do_upload, daemon=True).start()
-    return {"ok": True, "message": f"Re-uploading AAB to {body.track}"}
+    result = deploy_engine().retry_upload(a, body.track, started_by_user_id=_current_user(request).id)
+    if "error" in result:
+        raise HTTPException(404 if result.get("missing") else 409, result["error"])
+    return result
 
 
 
@@ -2643,42 +2637,68 @@ class TasklistParseError(Exception):
     just the new task and clobber the .bak too."""
 
 
+# A session that writes tasklist.json itself truncates it first. A file that is
+# unreadable but was touched this recently is being written, not damaged.
+TASKLIST_SETTLE_S = 3.0
+TASKLIST_READ_TRIES = 4
+TASKLIST_READ_PAUSE_S = 0.1
+
+
+def _parse_tasklist_file(path: str):
+    """The parsed file, or None when it is empty or not JSON in any encoding.
+
+    Tolerant to non-UTF encodings written by external agents/tools: UTF-8
+    first, then the common Windows fallbacks."""
+    for enc in ("utf-8", "utf-8-sig", "cp1252", "latin-1"):
+        try:
+            with open(path, "r", encoding=enc) as f:
+                raw = f.read()
+            if not raw.strip():
+                return None
+            return json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        except Exception as e:
+            logger.debug("Tasklist read with encoding %s failed: %s", enc, e)
+    return None
+
+
 def _load_tasklist(a, strict: bool = False) -> list:
     """Load and normalize tasklist.json.
 
-    Read-only callers use the default (strict=False): any parse failure yields
-    [] so a corrupt file never 500s a GET. Writers pass strict=True so a parse
-    failure raises TasklistParseError instead of masquerading as "no tasks",
-    letting the write path bail rather than persist an empty tasklist."""
+    Read-only callers use the default (strict=False): a file that can't be
+    read yields its backup (or []), so a corrupt file never 500s a GET, and a
+    reader never writes. Writers pass strict=True: a file someone is writing
+    right now raises TasklistParseError instead of masquerading as "no tasks"
+    (saving on top of that would lose every task); a damaged one is restored
+    from its backup first."""
     path = _tasklist_path(a)
     if os.path.isfile(path):
         try:
-            # Be tolerant to accidental non-UTF encodings written by external agents/tools.
-            # We prefer UTF-8, then common Windows fallbacks.
             data = None
-            for enc in ("utf-8", "utf-8-sig", "cp1252", "latin-1"):
-                try:
-                    with open(path, "r", encoding=enc) as f:
-                        raw = f.read()
-                    if not raw.strip():
-                        return []
-                    data = json.loads(raw)
+            backup_path = path + ".bak"
+            if not strict and os.path.getsize(path) == 0 and not os.path.isfile(backup_path):
+                return []
+            for attempt in range(TASKLIST_READ_TRIES):
+                data = _parse_tasklist_file(path)
+                if data is not None:
                     break
-                except (json.JSONDecodeError, UnicodeDecodeError):
-                    data = None
-                except Exception as e:
-                    logger.debug("Tasklist read with encoding %s failed: %s", enc, e)
-                    data = None
+                if attempt < TASKLIST_READ_TRIES - 1:
+                    time.sleep(TASKLIST_READ_PAUSE_S)
             if data is None:
-                # All encodings failed - file may be corrupted. Try backup.
-                backup_path = path + ".bak"
+                being_written = time.time() - (_tasklist_mtime(path) or 0) < TASKLIST_SETTLE_S
+                if strict and being_written:
+                    raise TasklistParseError(f"tasklist.json is being written: {path}")
+                if os.path.getsize(path) == 0 and not os.path.isfile(backup_path):
+                    return []
+                # File is corrupted (or emptied). Try backup.
                 if os.path.isfile(backup_path):
                     try:
                         with open(backup_path, "r", encoding="utf-8") as f:
                             data = json.load(f)
-                        # Restore from backup
-                        shutil.copy2(backup_path, path)
-                        logger.warning("Restored tasklist.json from backup: %s", path)
+                        if strict:  # writers hold the lock; readers must not write
+                            shutil.copy2(backup_path, path)
+                            logger.warning("Restored tasklist.json from backup: %s", path)
                     except Exception as e:
                         logger.warning("Backup restore also failed for %s: %s", path, e)
                         if strict:
@@ -2853,7 +2873,8 @@ def _reset_orphaned_in_progress_tasks(db_inst: DBManager):
         print(f"[Startup] Orphaned task cleanup warning: {e}")
 
 
-def _reset_task_after_kill(app_id: int, task_id: int):
+def _reset_task_after_kill(app_id: int, task_id: int,
+                           note: str = "[killed: run exceeded its time limit]"):
     """Mark a specific task 'failed' after its run was SIGKILLed by the watchdog.
 
     The generated script's own in_progress->failed fallback never runs when the
@@ -2868,7 +2889,7 @@ def _reset_task_after_kill(app_id: int, task_id: int):
             for t in tasks:
                 if isinstance(t, dict) and t.get("id") == task_id and t.get("status") == "in_progress":
                     t["status"] = "failed"
-                    note = "[killed: run exceeded its time limit]"
+                    _stamp_task_status_change(t, "in_progress")
                     t["response"] = f"{(t.get('response') or '').strip()} {note}".strip()
                     changed = True
             return tasks, changed
@@ -3147,7 +3168,11 @@ def get_app_tasks(app_id: int, request: Request, status: Optional[str] = None):
     # Sort by created_at descending (newest first) for consistent ordering
     normalized.sort(key=lambda x: x.get("created_at", ""), reverse=True)
 
-    headers = {"Last-Modified": last_modified_hdr} if last_modified_hdr else {}
+    # HTTP dates count whole seconds: a second write inside the same second
+    # would look unchanged to this client for good. Leave the stamp out until
+    # the file has been still for a moment; the next poll gets it.
+    settled = file_mtime and time.time() - file_mtime >= 2
+    headers = {"Last-Modified": last_modified_hdr} if last_modified_hdr and settled else {}
     return JSONResponse(content=normalized, headers=headers)
 
 
@@ -3249,18 +3274,21 @@ def delete_app_task(app_id: int, task_id: int):
         task_to_delete = next((t for t in tasks if t.get("id") == task_id), None)
         if not task_to_delete:
             raise HTTPException(404, "Task not found")
-        return [t for t in tasks if t.get("id") != task_id], task_to_delete.get("title")
+        return [t for t in tasks if t.get("id") != task_id], task_to_delete
 
-    title = _mutate_tasklist(a, _delete)
-
-    # Also delete DB issue if it exists (matched by title and app_id)
-    issues = db().get_issues(app_id=app_id)
-    for i in issues:
-        if i.title == title:
-            db().delete_issue(i.id)
-            break
-            
+    _delete_mirrored_issue(app_id, _mutate_tasklist(a, _delete))
     return {"ok": True}
+
+
+def _delete_mirrored_issue(app_id: int, task: dict) -> None:
+    """Delete the DB issue mirrored from a deleted task: the linked one, or for
+    old tasks without a link the first with the same title."""
+    issues = db().get_issues(app_id=app_id)
+    linked = task.get("issue_id")
+    match = next((i for i in issues if i.id == linked), None) if linked else \
+        next((i for i in issues if i.title == task.get("title")), None)
+    if match:
+        db().delete_issue(match.id)
 
 
 @app.get("/api/apps/{app_id}/tasks/status")
@@ -3525,27 +3553,35 @@ def get_all_ideas(request: Request, app_id: Optional[int] = None):
 
 
 @app.delete("/api/ideas/{idea_id}")
-def delete_idea(idea_id: int):
-    apps = db().get_all_apps()
-    for a in apps:
-        lock = _get_tasklist_lock(_tasklist_path(a))
-        with lock:
-            tasks = _load_tasklist(a)
-            # We look for a task that is an idea and has this ID
-            task_to_delete = next((t for t in tasks if t.get("id") == idea_id and t.get("type") == "idea"), None)
-            if task_to_delete:
-                title = task_to_delete.get("title")
-                new_tasks = [t for t in tasks if t != task_to_delete]
-                _save_tasklist(a, new_tasks)
+def delete_idea(idea_id: int, app_id: Optional[int] = None):
+    """Delete an idea. Task ids count per app, so the same id exists in many
+    apps: without `app_id` it is deleted only when one app has it."""
+    if app_id is not None:
+        a = db().get_app(app_id)
+        if not a:
+            raise HTTPException(404, "App not found")
+        apps = [a]
+    else:
+        apps = db().get_all_apps()
 
-                # Also delete DB issue if it exists
-                issues = db().get_issues(app_id=a.id)
-                for i in issues:
-                    if i.title == title:
-                        db().delete_issue(i.id)
-                        break
-                return {"ok": True}
-    raise HTTPException(404, "Idea not found")
+    def _is_it(t):
+        return isinstance(t, dict) and t.get("id") == idea_id and t.get("type") == "idea"
+
+    owners = [a for a in apps if any(_is_it(t) for t in _load_tasklist(a))]
+    if not owners:
+        raise HTTPException(404, "Idea not found")
+    if len(owners) > 1:
+        raise HTTPException(409, "More than one app has an idea with this number: pass app_id")
+    a = owners[0]
+
+    def _delete(tasks):
+        idea = next((t for t in tasks if _is_it(t)), None)
+        if idea is None:
+            raise HTTPException(404, "Idea not found")
+        return [t for t in tasks if not _is_it(t)], idea
+
+    _delete_mirrored_issue(a.id, _mutate_tasklist(a, _delete))
+    return {"ok": True}
 
 
 # ── GDD (Game/App Design Document) ────────────────────────────
@@ -3567,8 +3603,7 @@ def update_gdd(app_id: int, body: GddUpdate):
     if not a:
         raise HTTPException(404, "App not found")
     gdd_path = os.path.join(a.project_path, "gdd.md")
-    with open(gdd_path, "w", encoding="utf-8") as f:
-        f.write(body.content)
+    _write_instruction_doc(gdd_path, body.content)
     return {"ok": True}
 
 
@@ -3591,8 +3626,7 @@ def update_claude_md(app_id: int, body: GddUpdate):
     if not a:
         raise HTTPException(404, "App not found")
     claude_path = os.path.join(a.project_path, "CLAUDE.md")
-    with open(claude_path, "w", encoding="utf-8") as f:
-        f.write(body.content)
+    _write_instruction_doc(claude_path, body.content)
     return {"status": "ok"}
 
 
@@ -3656,8 +3690,7 @@ def update_art_bible(app_id: int, body: GddUpdate):
     design_dir = os.path.join(a.project_path, "design")
     os.makedirs(design_dir, exist_ok=True)
     art_path = os.path.join(design_dir, "art-bible.md")
-    with open(art_path, "w", encoding="utf-8") as f:
-        f.write(body.content)
+    _write_instruction_doc(art_path, body.content)
     return {"ok": True}
 
 
@@ -3669,6 +3702,32 @@ _enhance_lock = threading.Lock()
 
 class EnhanceRequest(BaseModel):
     type: str = "gdd"  # "gdd", "claude-md", "agents-md", or "art-bible"
+
+
+def _enhanced_text(returncode: int, output: str) -> tuple:
+    """(new document, None), or (None, why not). Only a clean answer may replace
+    a project document: an agent that hit its usage limit or failed also prints
+    a long text, and that must never be saved over the original."""
+    data = None
+    for line in reversed((output or "").strip().splitlines()):
+        try:
+            data = json.loads(line)  # a login shell may print lines before it
+            break
+        except ValueError:
+            continue
+    if data is None:
+        try:
+            data = json.loads(output or "")
+        except ValueError:
+            data = None
+    if not isinstance(data, dict):
+        return None, f"AI gave no usable answer (exit {returncode})"
+    text = str(data.get("result") or "").strip()
+    if returncode != 0 or data.get("is_error"):
+        return None, text[:300] or f"AI failed (exit {returncode})"
+    if len(text) <= 50:
+        return None, "AI returned empty or too short response"
+    return text, None
 
 
 @app.post("/api/apps/{app_id}/enhance")
@@ -3772,27 +3831,19 @@ Return ONLY the enhanced {doc_name} content. No extra commentary."""
                 [bash_exe, "-l", "-c", cmd],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
+                stderr=subprocess.DEVNULL,
                 env=clean_env,
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
             stdout, _ = proc.communicate(input=prompt.encode("utf-8"), timeout=600)
             output = stdout.decode("utf-8", errors="replace").strip() if stdout else ""
 
-            # Parse response
-            response_text = output
-            try:
-                data = json.loads(output)
-                response_text = data.get("result", output)
-            except (json.JSONDecodeError, ValueError):
-                pass
-
-            if response_text and len(response_text.strip()) > 50:
-                # Save enhanced content
-                _write_instruction_doc(doc_path, response_text.strip())
-                _enhance_status[app_id] = {"type": doc_type, "status": "done", "error": None}
+            text, problem = _enhanced_text(proc.returncode, output)
+            if problem:
+                _enhance_status[app_id] = {"type": doc_type, "status": "failed", "error": problem}
             else:
-                _enhance_status[app_id] = {"type": doc_type, "status": "failed", "error": "AI returned empty or too short response"}
+                _write_instruction_doc(doc_path, text)
+                _enhance_status[app_id] = {"type": doc_type, "status": "done", "error": None}
 
         except subprocess.TimeoutExpired:
             _enhance_status[app_id] = {"type": doc_type, "status": "failed", "error": "Timed out after 10 minutes"}
@@ -4033,19 +4084,12 @@ def _automation_subprocess_env() -> dict:
     return env
 
 
-def _load_automation_configs() -> dict:
-    if os.path.isfile(AUTOMATIONS_FILE):
-        try:
-            with open(AUTOMATIONS_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            pass
-    return {}
+def _load_automation_configs(for_update: bool = False) -> dict:
+    return _load_json_store(AUTOMATIONS_FILE, for_update)
 
 
 def _save_automation_configs(configs: dict):
-    with open(AUTOMATIONS_FILE, "w", encoding="utf-8") as f:
-        json.dump(configs, f, indent=2)
+    _save_json_store(AUTOMATIONS_FILE, configs)
 
 
 def _load_automation_instructions() -> str:
@@ -4751,7 +4795,7 @@ def create_automation(body: AutomationCreate, request: Request):
     a = _require_own_app(request, body.app_id)
     _refuse_member_mcp(request, body.mcp_servers)
 
-    configs = _load_automation_configs()
+    configs = _load_automation_configs(for_update=True)
     config = {
         "app_id": body.app_id,
         "ai_agent": body.ai_agent,
@@ -4779,7 +4823,7 @@ def create_automation(body: AutomationCreate, request: Request):
 @app.patch("/api/automations/{app_id}")
 def update_automation(app_id: int, body: AutomationUpdate, request: Request):
     _refuse_member_mcp(request, body.mcp_servers)
-    configs = _load_automation_configs()
+    configs = _load_automation_configs(for_update=True)
     key = str(app_id)
     if key not in configs:
         raise HTTPException(404, "Automation not found")
@@ -4799,17 +4843,39 @@ def update_automation(app_id: int, body: AutomationUpdate, request: Request):
     return {"ok": True}
 
 
-def _kill_script_processes(script_name: str):
-    """Kill all processes whose command line contains the given script name."""
+def _cmdline_names(cmdline: str, name: str, whole: bool = True) -> bool:
+    """True when `cmdline` names exactly this script or folder.
+
+    A plain substring test stopped the wrong work: "idle_auto.sh" is inside
+    "hot_idle_auto.sh", and the folder "Snake" is the start of "Snake Arcade".
+    `whole=False`: `name` is a prefix ("snake_task_"), anything may follow."""
+    if not name:
+        return False
+    start = "" if name[0] in "/\\" else r"(?<![\w-])"
+    end = r"(?=$|[/\\'\"]|\s*(?:&&|;|\|)|\s+-)" if whole else ""
+    return re.search(start + re.escape(name) + end, cmdline) is not None
+
+
+def _kill_script_processes(script_name: str, whole: bool = True):
+    """Kill all processes whose command line names this script (or folder).
+
+    Never this server, nor what started it: AGB's own project folder is in the
+    server's command line, so cancelling a build of AGB itself used to take the
+    server down together with every other game's build."""
     if not script_name:
         return
     try:
+        protected = {os.getpid()} | {p.pid for p in psutil.Process().parents()}
         for proc in psutil.process_iter(["pid", "cmdline"]):
             try:
+                if proc.pid in protected:
+                    continue
                 cmdline = " ".join(proc.info.get("cmdline") or [])
-                if script_name in cmdline and proc.pid != os.getpid():
+                if _cmdline_names(cmdline, script_name, whole):
                     children = proc.children(recursive=True)
                     for child in reversed(children):
+                        if child.pid in protected:
+                            continue
                         try:
                             child.kill()
                         except (psutil.NoSuchProcess, psutil.AccessDenied):
@@ -4891,7 +4957,7 @@ def stop_automation(app_id: int):
         # Also kill one-shot script orphans
         _kill_script_processes(script_name.replace("_auto.sh", "_oneshot.sh"))
         # Kill task script orphans
-        _kill_script_processes(f"{a.slug}_task_" if a else "")
+        _kill_script_processes(f"{a.slug}_task_" if a else "", whole=False)
 
     # Kill any processes referencing this app's project path (catches claude, godot, timeout children)
     if a and a.project_path:
@@ -4906,7 +4972,7 @@ def delete_automation(app_id: int):
     # Stop if running
     stop_automation(app_id)
 
-    configs = _load_automation_configs()
+    configs = _load_automation_configs(for_update=True)
     key = str(app_id)
     if key in configs:
         del configs[key]
@@ -5056,14 +5122,25 @@ def run_specific_task(app_id: int, task_id: int):
             remaining = dl - time.time()
             if remaining > 0:
                 p.wait(timeout=remaining)
-            if p.poll() is None:
+        except subprocess.TimeoutExpired:
+            logger.warning("task run %s went over its time limit: killing", key)
+        except Exception as e:
+            logger.warning("task run %s: watchdog error: %s", key, e)
+        try:
+            overran = p.poll() is None
+            if overran:
                 _kill_process_tree(p)
                 _kill_script_processes(sname)
-                # The script's own in_progress->failed fallback was SIGKILLed
-                # along with it, so free the task here.
-                _reset_task_after_kill(key[0], key[1])
-        except Exception:
-            pass
+            with _proc_lock:
+                replaced = _running_task_processes.get(key, (p,))[0] is not p
+            # A run that was killed (time limit, or "Stop" on the phone) never
+            # reached its own in_progress->failed step, so free the task here.
+            if not replaced:
+                _reset_task_after_kill(key[0], key[1],
+                                       "[killed: run exceeded its time limit]" if overran
+                                       else "[stopped: the run ended before the task was finished]")
+        except Exception as e:
+            logger.warning("task run %s: cleanup failed: %s", key, e)
         finally:
             with _proc_lock:
                 if _running_task_processes.get(key, (None,))[0] is p:
@@ -5444,9 +5521,7 @@ def _load_mcp_servers() -> dict:
 
 
 def _save_mcp_servers(servers: dict):
-    os.makedirs(MCP_CONFIG_DIR, exist_ok=True)
-    with open(MCP_SERVERS_FILE, "w", encoding="utf-8") as f:
-        json.dump(servers, f, indent=2)
+    _save_json_store(MCP_SERVERS_FILE, servers)
 
 
 def _build_mcp_config_file(server_names: list) -> dict:

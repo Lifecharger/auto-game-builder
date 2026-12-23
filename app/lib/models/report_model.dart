@@ -1,3 +1,4 @@
+import '../services/app_l10n.dart';
 /// An in-game bug report / suggestion pulled from the game-reports worker.
 class ReportModel {
   final String id;
@@ -39,7 +40,7 @@ class ReportModel {
   bool get isOpen => status != 'closed';
 
   /// Best-effort display name for the source app.
-  String get appLabel => appName.isNotEmpty ? appName : (package.isNotEmpty ? package : 'Unknown app');
+  String get appLabel => appName.isNotEmpty ? appName : (package.isNotEmpty ? package : appL10n.unknownApp);
 
   String _metaStr(String key) {
     final v = meta[key];

@@ -21,13 +21,14 @@ void main() {
 
   testWidgets('Every supported locale resolves its bundle',
       (WidgetTester tester) async {
-    for (final code in LocaleService.supportedCodes) {
+    for (final locale in LocaleService.supportedLocales) {
+      final code = '$locale';
       late AppLocalizations l10n;
       await tester.pumpWidget(
         MaterialApp(
-          locale: Locale(code),
+          locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
+          supportedLocales: LocaleService.supportedLocales,
           home: Builder(
             builder: (context) {
               l10n = AppLocalizations.of(context)!;
@@ -36,7 +37,13 @@ void main() {
           ),
         ),
       );
-      expect(l10n.localeName, code, reason: 'locale $code did not load');
+      // app_pt is Brazilian, app_zh is Traditional Chinese.
+      final loaded = switch (code) {
+        'pt_BR' => 'pt',
+        'zh_TW' => 'zh',
+        _ => code,
+      };
+      expect(l10n.localeName, loaded, reason: 'locale $code did not load');
       expect(l10n.dashboard.isNotEmpty, isTrue, reason: 'empty label for $code');
       expect(l10n.settings.isNotEmpty, isTrue, reason: 'empty label for $code');
       expect(l10n.language.isNotEmpty, isTrue, reason: 'empty label for $code');

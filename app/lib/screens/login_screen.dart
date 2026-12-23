@@ -9,6 +9,7 @@ import '../services/drive_service.dart';
 import '../services/server_sync.dart';
 import '../services/usage_events.dart';
 import 'onboarding_screen.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/demo_entry_button.dart';
 import '../main.dart';
 import '../l10n/app_localizations.dart';
@@ -56,9 +57,10 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final account = await AuthService.instance.signIn().timeout(
-        const Duration(seconds: 15),
-      );
+      // No short limit here: choosing an account, typing a password and the
+      // second factor easily take longer than a few seconds.
+      final account = await AuthService.instance.signIn();
+      if (!mounted) return;
       if (account == null) {
         setState(() {
           _loading = false;
@@ -68,7 +70,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       Usage.used('google_sign_in');
-      await _openSavedServer(await DriveService.instance.loadServers());
+      await _openSavedServer(DriveService.instance.loadServers);
     } catch (e) {
       Usage.fail('google_sign_in', Usage.causeOf(e));
       if (mounted) {
@@ -82,13 +84,26 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// After a sign-in: straight into the most recently used saved server, or
   /// the server setup when the account has none yet.
-  Future<void> _openSavedServer(List<ServerConnection> servers) async {
+  /// When the saved list can't be read the sign-in still counts: say so and
+  /// let the user enter the address.
+  Future<void> _openSavedServer(
+    Future<List<ServerConnection>> Function() load,
+  ) async {
+    var servers = <ServerConnection>[];
+    try {
+      servers = await load();
+    } catch (e) {
+      debugPrint('Saved servers could not be read: $e');
+      if (mounted) {
+        AppToast.of(context).show(l10n.savedServersUnavailable, error: true);
+      }
+    }
     if (!mounted) return;
     if (servers.isEmpty) {
       _navigateTo(const OnboardingScreen());
       return;
     }
-    servers.sort((a, b) => b.lastConnected.compareTo(a.lastConnected));
+    servers = [...servers]..sort((a, b) => b.lastConnected.compareTo(a.lastConnected));
     await AppConfig.setBaseUrl(servers.first.url);
     if (!mounted) return;
     _navigateTo(const MainShell());
@@ -101,6 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     try {
       final ok = await AppleAuthService.instance.signIn();
+      if (!mounted) return;
       if (!ok) {
         setState(() {
           _loading = false;
@@ -109,7 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
       Usage.used('apple_sign_in');
-      await _openSavedServer(await ServerSync.loadServers());
+      await _openSavedServer(ServerSync.loadServers);
     } catch (e) {
       Usage.fail('apple_sign_in', Usage.causeOf(e));
       if (mounted) {

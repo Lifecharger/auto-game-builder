@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/l10n_labels.dart';
 import '../models/app_model.dart';
 import '../models/build_model.dart';
 import '../services/api_service.dart';
@@ -326,14 +327,20 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                                     title: title,
                                     description: descController.text.trim(),
                                   );
-                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  if (ctx.mounted) {
+                                  if (result.ok) {
+                                    Navigator.pop(ctx);
+                                  } else {
+                                    setSheetState(() => submitting = false);
+                                  }
+                                }
                                   if (mounted) {
                                     if (result.ok) HapticFeedback.lightImpact();
                                     AppToast.of(context).show(
                                       result.ok
                                           ? l10n.issueCreated
                                           : result.error ?? l10n.failed,
-                                      error: true,
+                                      error: !result.ok,
                                     );
                                     if (result.ok) _loadData();
                                   }
@@ -598,7 +605,7 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
     } else {
       message = l10n.engineConfirmed('${data['app_type']}');
     }
-    AppToast.of(context).show(message, error: true);
+    AppToast.of(context).show(message, error: !result.ok);
     if (result.ok && data?['changed'] == true) _loadData();
   }
 
@@ -617,10 +624,10 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
       AppToast.of(context).show(
         result.ok
             ? l10n.actionTriggered(
-              '${action[0].toUpperCase()}${action.substring(1)}',
+              action == 'run' ? l10n.run : l10n.deploy,
             )
             : result.error ?? l10n.failedToTrigger(action),
-        error: true,
+        error: !result.ok,
       );
     }
   }
@@ -686,26 +693,26 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                 ),
                 _infoChip(
                   l10n.status,
-                  app.status,
+                  appStatusLabel(l10n, app.status),
                   AppColors.statusColor(app.status),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                if (app.appType.toLowerCase() == 'flutter') ...[
+                if (app.appType.toLowerCase() == 'flutter')
                   _infoChip(
                     l10n.publish,
                     app.publishStatus.isNotEmpty
-                        ? app.publishStatus
+                        ? appStatusLabel(l10n, app.publishStatus)
                         : l10n.notAvailableShort,
                     app.publishStatus == 'published'
                         ? AppColors.success
                         : Colors.grey,
                   ),
-                  const SizedBox(width: 8),
-                ],
                 Builder(
                   builder: (_) {
                     final counts = app.taskStatus;
@@ -740,10 +747,10 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
               const SizedBox(height: 8),
               _editableField(
                 icon: Icons.apple,
-                label: 'Apple App ID',
+                label: l10n.appleAppId,
                 value: app.appleAppId,
                 field: 'apple_app_id',
-                hint: 'e.g. 6837796130',
+                hint: '6837796130',
               ),
             ],
             const Divider(height: 24),
@@ -813,7 +820,7 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
           'TestFlight',
           testFlight,
           'apple_app_id',
-          'Apple App ID (e.g. 6837796130)',
+          '6837796130',
         ),
       ],
       _LinkInfo(
@@ -834,14 +841,14 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
           children: [
             Icon(Icons.link, size: 16, color: Colors.grey.shade500),
             const SizedBox(width: 6),
-            Text(
+            Flexible(child: Text(
               l10n.links,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: Colors.grey.shade400,
               ),
-            ),
+            )),
           ],
         ),
         const SizedBox(height: 10),
@@ -901,14 +908,16 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                                     : Colors.grey.shade600,
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            link.label,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color:
-                                  hasUrl
-                                      ? AppColors.accent
-                                      : Colors.grey.shade600,
+                          Flexible(
+                            child: Text(
+                              link.label,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color:
+                                    hasUrl
+                                        ? AppColors.accent
+                                        : Colors.grey.shade600,
+                              ),
                             ),
                           ),
                           if (!hasUrl) ...[
@@ -994,9 +1003,14 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
             children: [
               Icon(icon, size: 18, color: Colors.grey.shade500),
               const SizedBox(width: 10),
-              Text(
-                '$label: ',
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                ),
+                child: Text(
+                  '$label: ',
+                  style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
+                ),
               ),
               Expanded(
                 child: Text(
@@ -1085,14 +1099,20 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                                   widget.appId,
                                   {field: newValue},
                                 );
-                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (ctx.mounted) {
+                                  if (result.ok) {
+                                    Navigator.pop(ctx);
+                                  } else {
+                                    setSheetState(() => saving = false);
+                                  }
+                                }
                                 if (mounted) {
                                   if (result.ok) _loadData();
                                   AppToast.of(context).show(
                                     result.ok
                                         ? l10n.updatedNamed(label)
                                         : result.error ?? l10n.failedToUpdate,
-                                    error: true,
+                                    error: !result.ok,
                                   );
                                 }
                               },
@@ -1149,10 +1169,10 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
               children: [
                 Icon(Icons.smart_toy, color: AppColors.accent),
                 const SizedBox(width: 8),
-                Text(
+                Flexible(child: Text(
                   l10n.aiAgent,
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                )),
               ],
             ),
             const SizedBox(height: 12),
@@ -1484,7 +1504,7 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                                             ? l10n.agentsMdSaved
                                             : l10n.claudeMdSaved)
                                         : result.error ?? l10n.failed,
-                                    error: true,
+                                    error: !result.ok,
                                   );
                                   if (result.ok) {
                                     setState(() {
@@ -1684,13 +1704,19 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                                     gddController.text,
                                   );
                                 }
-                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (ctx.mounted) {
+                                  if (result.ok) {
+                                    Navigator.pop(ctx);
+                                  } else {
+                                    setSheetState(() => saving = false);
+                                  }
+                                }
                                 if (mounted) {
                                   AppToast.of(context).show(
                                     result.ok
                                         ? l10n.designDocSaved
                                         : result.error ?? l10n.failed,
-                                    error: true,
+                                    error: !result.ok,
                                   );
                                   if (result.ok) {
                                     setState(
@@ -1883,13 +1909,19 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                                     controller.text,
                                   );
                                 }
-                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (ctx.mounted) {
+                                  if (result.ok) {
+                                    Navigator.pop(ctx);
+                                  } else {
+                                    setSheetState(() => saving = false);
+                                  }
+                                }
                                 if (mounted) {
                                   AppToast.of(context).show(
                                     result.ok
                                         ? l10n.artBibleSaved
                                         : result.error ?? l10n.failed,
-                                    error: true,
+                                    error: !result.ok,
                                   );
                                   if (result.ok) {
                                     setState(
@@ -2048,17 +2080,32 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
 
   void _pollEnhanceStatus(String type, String label) {
     _enhanceTimer?.cancel();
+    var failures = 0;
+    var asking = false;
     _enhanceTimer = Timer.periodic(const Duration(seconds: 10), (timer) async {
+      if (asking) return;
+      asking = true;
       if (!mounted) {
         timer.cancel();
         return;
       }
       final result = await ApiService.getEnhanceStatus(widget.appId);
-      if (!mounted) {
+      asking = false;
+      if (!mounted || !timer.isActive) {
         timer.cancel();
         return;
       }
-      if (!result.ok) return;
+      if (!result.ok) {
+        // A minute without an answer: stop waiting instead of spinning on.
+        if (++failures < 6) return;
+        timer.cancel();
+        setState(() => _clearEnhancingFlag(type));
+        AppToast.of(
+          context,
+        ).show(result.error ?? l10n.enhancementFailed, error: true);
+        return;
+      }
+      failures = 0;
       final status = result.data!['status'] as String? ?? 'idle';
       if (status == 'running') return;
       timer.cancel();
@@ -2124,7 +2171,12 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
             }
           }
         });
-        AppToast.of(context).show(l10n.enhanceSucceeded(label));
+        AppToast.of(context).show(
+          refreshed.ok
+              ? l10n.enhanceSucceeded(label)
+              : l10n.failedToLoadWithError('${refreshed.error}'),
+          error: !refreshed.ok,
+        );
       } else {
         final error =
             result.data?['error'] as String? ?? l10n.enhancementFailed;

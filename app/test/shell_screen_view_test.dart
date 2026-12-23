@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:app_manager_mobile/config.dart';
 import 'package:app_manager_mobile/l10n/app_localizations.dart';
 import 'package:app_manager_mobile/main.dart';
 import 'package:app_manager_mobile/services/api_service.dart';
@@ -29,6 +30,9 @@ void main() {
     cacheDir = Directory.systemTemp.createTempSync('shell_screen_view_test');
     Hive.init(cacheDir.path);
     await CacheService.instance.openBoxes();
+    // Remembered here, in real time: a cache write begun on the fake clock of
+    // a widget test never ends, and closing the cache then waits for ever.
+    await CacheService.instance.adoptServer(AppConfig.serverIdentity);
   });
 
   tearDownAll(() async {

@@ -76,12 +76,16 @@ class _SyncStatusChipState extends State<SyncStatusChip> {
           margin: const EdgeInsets.only(right: 5),
           decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
         ),
-        Text(
-          text.isNotEmpty ? l10n.syncedAgo(text) : l10n.connecting,
-          style: TextStyle(
-            fontSize: 11,
-            color: Colors.grey.shade400,
-            fontWeight: FontWeight.normal,
+        Flexible(
+          child: Text(
+            text.isNotEmpty ? l10n.syncedAgo(text) : l10n.connecting,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              color: Colors.grey.shade400,
+              fontWeight: FontWeight.normal,
+            ),
           ),
         ),
       ],

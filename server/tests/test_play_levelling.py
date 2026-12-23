@@ -135,11 +135,12 @@ class _FakeTracks:
         return _Req(run)
 
 
-def upload(api: FakePlayApi, track: str, level: bool = True) -> dict:
+def upload(api: FakePlayApi, track: str, level: bool = True, gate: bool = False) -> dict:
     """DeployEngine._upload_to_play against the fake (credentials, HTTP and the
-    AAB file replaced; the edit flow itself is the real code)."""
+    AAB file replaced; the edit flow itself is the real code). The release gate
+    (core/release_gate.py) is off unless ``gate`` - these tests are about levelling."""
     engine = de_mod.DeployEngine.__new__(de_mod.DeployEngine)
-    engine.settings = {}
+    engine.settings = {"release_gate": {"enabled": gate}}
     app = types.SimpleNamespace(package_name="com.example.game", play_account=None)
     with mock.patch.object(de_mod, "platform_block", return_value=""), \
             mock.patch("core.users.play_service_account_path", return_value="fake-key.json"), \
@@ -151,6 +152,15 @@ def upload(api: FakePlayApi, track: str, level: bool = True) -> dict:
             mock.patch.object(de_mod, "MediaFileUpload", return_value=object()), \
             mock.patch.object(pl, "enabled", return_value=level):
         return engine._upload_to_play(app, "app-release.aab", track)
+
+
+class ReleaseGateUploadTest(unittest.TestCase):
+    def test_production_upload_is_refused_when_the_gate_cannot_check_the_bundle(self):
+        api = FakePlayApi({})
+        res = upload(api, "production", gate=True)
+        self.assertFalse(res["ok"])
+        self.assertIn("Release gate BLOCKED production", res["error"])
+        self.assertNotIn("production", api.edit)
 
 
 # ── The rule itself ──────────────────────────────────────────────────────
@@ -405,7 +415,7 @@ class PromoteTest(unittest.TestCase):
                                        package_name="com.example.game", last_upload_track="internal")
                 app = db.get_app(app_id)
                 api = self._api()
-                svc = ss.StoreStatusService(db, {}, play_service_factory=lambda a: api,
+                svc = ss.StoreStatusService(db, {"release_gate": {"enabled": False}}, play_service_factory=lambda a: api,
                                             asc_factory=lambda: None)
                 user = users_core.User(id=1, name="admin", role="admin")
                 with mock.patch.object(ss, "require_platform"), \

@@ -9,6 +9,7 @@ import '../services/api_service.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/l10n_labels.dart';
 import '../widgets/app_toast.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -52,6 +53,8 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _load() async {
+    // Reloading now would swap the list the coming answer belongs to.
+    if (_sending) return;
     final prefs = await SharedPreferences.getInstance();
 
     // Migrate legacy single-chat history
@@ -87,10 +90,11 @@ class _ChatScreenState extends State<ChatScreen> {
     if (json != null) {
       try {
         final decoded = jsonDecode(json) as List;
-        _sessions =
-            decoded
-                .map((e) => _ChatSession.fromJson(e as Map<String, dynamic>))
-                .toList();
+        _sessions = [
+          ..._sessions, // the old single chat, when it was just taken over
+          for (final e in decoded)
+            _ChatSession.fromJson(e as Map<String, dynamic>),
+        ];
         _sessions.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       } catch (e) {
         debugPrint('chat_screen: corrupted sessions store, clearing: $e');
@@ -127,6 +131,9 @@ class _ChatScreenState extends State<ChatScreen> {
       await prefs.remove(_activeKey);
     }
   }
+
+  bool _isUntitled(_ChatSession s) =>
+      s.messages.every((m) => !m.isUser);
 
   void _newChat() {
     final s = _ChatSession(
@@ -203,10 +210,13 @@ class _ChatScreenState extends State<ChatScreen> {
     final session = _active!;
 
     setState(() {
+      final first = _isUntitled(session);
       session.messages.add(_ChatMessage(text: question, isUser: true));
-      if (session.title == l10n.newChat) {
+      if (first) {
         session.title =
-            question.length > 30 ? '${question.substring(0, 30)}...' : question;
+            question.characters.length > 30
+                ? '${question.characters.take(30)}...'
+                : question;
       }
       _sending = true;
     });
@@ -264,9 +274,8 @@ class _ChatScreenState extends State<ChatScreen> {
       appContext: appContext,
     );
 
-    if (mounted) {
-      if (result.ok) HapticFeedback.lightImpact();
-      setState(() {
+    // The answer is kept even when the screen was left meanwhile.
+    void store() {
         if (result.ok) {
           final data = result.data!;
           session.messages.add(
@@ -285,10 +294,16 @@ class _ChatScreenState extends State<ChatScreen> {
           );
         }
         _sending = false;
-      });
-      _save();
-      _scrollToBottom();
     }
+
+    if (mounted) {
+      if (result.ok) HapticFeedback.lightImpact();
+      setState(store);
+      _scrollToBottom();
+    } else {
+      store();
+    }
+    await _save();
   }
 
   void _retry(int errorIndex) {
@@ -333,7 +348,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (diff.inHours < 1) return l10n.timeMinutesAgo(diff.inMinutes);
     if (diff.inDays < 1) return l10n.timeHoursAgo(diff.inHours);
     if (diff.inDays < 7) return l10n.timeDaysAgo(diff.inDays);
-    return '${dt.month}/${dt.day}';
+    return shortDate(l10n, dt);
   }
 
   @override
@@ -405,14 +420,13 @@ class _ChatScreenState extends State<ChatScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
                 child: Row(
                   children: [
-                    Text(
+                    Expanded(child: Text(
                       l10n.chatHistory,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
-                    ),
-                    const Spacer(),
+                    )),
                     IconButton(
                       icon: const Icon(Icons.add, size: 22),
                       tooltip: l10n.newChat,
@@ -530,13 +544,18 @@ class _ChatScreenState extends State<ChatScreen> {
             color: AppColors.bgSidebar,
             child: Row(
               children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
                 ...['claude', 'gemini', 'codex', 'local'].map((agent) {
                   final selected = agent == _selectedAgent;
                   return Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
                       label: Text(
-                        agent[0].toUpperCase() + agent.substring(1),
+                        agentName(l10n, agent),
                         style: const TextStyle(fontSize: 12),
                       ),
                       selected: selected,
@@ -548,11 +567,18 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   );
                 }),
-                const Spacer(),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 SizedBox(
                   width: 120,
                   child: DropdownButtonFormField<int>(
-                    value: _selectedAppId,
+                    value:
+                        apps.any((a) => a.id == _selectedAppId)
+                            ? _selectedAppId
+                            : null,
                     // gorev #289: 120px alanda uzun uygulama adi tasiyordu
                     isExpanded: true,
                     decoration: InputDecoration(
@@ -654,10 +680,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                     ),
                                   ),
                                   SizedBox(width: 10),
-                                  Text(
+                                  Flexible(child: Text(
                                     l10n.thinking,
                                     style: TextStyle(color: Colors.grey),
-                                  ),
+                                  )),
                                 ],
                               ),
                             );
@@ -887,14 +913,14 @@ class _MessageBubble extends StatelessWidget {
                                 color: AppColors.error,
                               ),
                               const SizedBox(width: 4),
-                              Text(
+                              Flexible(child: Text(
                                 l10n.retry,
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: AppColors.error,
                                   fontWeight: FontWeight.w600,
                                 ),
-                              ),
+                              )),
                             ],
                           ),
                         ),

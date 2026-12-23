@@ -36,7 +36,20 @@ class BillingService {
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
+    try {
+      await _connect();
+    } catch (e) {
+      // The store service did not answer: no donate button now, and the next
+      // visit to Settings tries again.
+      debugPrint('Billing is not available: $e');
+      await _subscription?.cancel();
+      _subscription = null;
+      _available = false;
+      _initialized = false;
+    }
+  }
 
+  Future<void> _connect() async {
     _available = await _iap.isAvailable();
     if (!_available) return;
 

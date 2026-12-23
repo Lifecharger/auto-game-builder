@@ -267,13 +267,13 @@ class _BucketsScreenState extends State<BucketsScreen> {
                   color: legacy ? Colors.orange : AppColors.error,
                 ),
                 const SizedBox(width: 4),
-                Text(
+                Flexible(child: Text(
                   '$bucket  (${keys.length})',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
-                ),
+                )),
               ],
             ),
             for (final k in keys.take(12))

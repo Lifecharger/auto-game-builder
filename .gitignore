@@ -236,3 +236,8 @@ workers/promo/wrangler.toml
 tools/comfyui/*.local.json
 # backups named <file>.bak_<date>_<label> (the repo is public: a settings.json backup holds keys)
 *.bak_*
+
+# Snapshots of deployed worker bundles and their notes (account IDs, internal data): local only
+workers/*_deployed_*.js
+workers/*_before_*.js
+workers/analytics_PORT_*.md

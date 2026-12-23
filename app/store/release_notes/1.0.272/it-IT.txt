@@ -1,0 +1,6 @@
+• L'app ora parla 20 lingue. Segue quella del telefono, oppure puoi sceglierne una nelle Impostazioni.
+• L'avanzamento di una build non sparisce più e non mostra un falso errore se cade la connessione.
+• L'app si ricollega più in fretta quando torni a usarla.
+• L'elenco dei progetti resta visibile anche se il server non è raggiungibile.
+• I testi lunghi e i caratteri grandi stanno in ogni schermata.
+• Migliorati accesso, nuovo caricamento e molti dettagli.

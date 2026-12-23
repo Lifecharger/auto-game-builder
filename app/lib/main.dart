@@ -143,7 +143,7 @@ class AppManagerMobile extends StatelessWidget {
         final events = EventService(state);
         state.bindEventService(events);
         // Initial sync first, then start the SSE event stream.
-        state.loadApps().then((_) => events.start());
+        state.loadApps().whenComplete(state.startEvents);
         return state;
       },
       child: ListenableBuilder(
@@ -158,7 +158,7 @@ class AppManagerMobile extends StatelessWidget {
             theme: buildAppTheme(),
             locale: LocaleService.instance.currentLocale,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
+            supportedLocales: LocaleService.supportedLocales,
             home:
                 !demo && AppConfig.baseUrl.isEmpty
                     ? const LoginScreen()
@@ -186,6 +186,7 @@ class _MainShellState extends State<MainShell>
   late final AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
   AppState? _appStateRef;
+  AppLifecycleListener? _lifecycle;
 
   /// Uygulama modu. Code Mod = proje yonetimi,
   /// Delivery Mod (#363) = sunum kurallari. Settings her modda son sekmedir.
@@ -255,7 +256,11 @@ class _MainShellState extends State<MainShell>
     _fadeController.value = 1.0;
     ModeService.mode.addListener(_onModeChanged);
     UserSession.instance.user.addListener(_onUserChanged);
+    _lifecycle = AppLifecycleListener(
+      onResume: () => _appStateRef?.onAppResumed(),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _appStateRef = context.read<AppState>();
       _appStateRef!.addListener(_onAppStateChanged);
       _appStateRef!.startHealthCheck();
@@ -276,6 +281,7 @@ class _MainShellState extends State<MainShell>
     UserSession.instance.user.removeListener(_onUserChanged);
     ModeService.mode.removeListener(_onModeChanged);
     _appStateRef?.removeListener(_onAppStateChanged);
+    _lifecycle?.dispose();
     _fadeController.dispose();
     super.dispose();
   }
@@ -294,6 +300,7 @@ class _MainShellState extends State<MainShell>
     if (index == _currentIndex) return;
     HapticFeedback.lightImpact();
     _fadeController.reverse().then((_) {
+      if (!mounted) return;
       setState(() => _currentIndex = index);
       _reportVisibleScreen();
       context.read<AppState>().setActiveTab(index);
@@ -411,7 +418,10 @@ class _MainShellState extends State<MainShell>
             if (demo) DemoBanner(topInset: topInset),
             AnimatedContainer(
               duration: const Duration(milliseconds: 300),
-              height: showOffline ? 32 + topInset : 0,
+              height:
+                  showOffline
+                      ? MediaQuery.textScalerOf(context).scale(38) + topInset
+                      : 0,
               padding: EdgeInsets.only(top: showOffline ? topInset : 0),
               curve: Curves.easeInOut,
               clipBehavior: Clip.hardEdge,
@@ -435,7 +445,7 @@ class _MainShellState extends State<MainShell>
                       Flexible(
                         child: Text(
                           offlineBannerText(l10n, keyRefused: keyRefused),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: Colors.white,
@@ -465,7 +475,20 @@ class _MainShellState extends State<MainShell>
                       opacity: _fadeAnimation,
                       child: IndexedStack(
                         index: _currentIndex,
-                        children: _screens,
+                        // A new server or key: every tab but Settings (where
+                        // the change was made) starts over.
+                        children: [
+                          for (final screen in _screens)
+                            screen is SettingsScreen
+                                ? screen
+                                : KeyedSubtree(
+                                  key: ValueKey(
+                                    '${screen.runtimeType}-'
+                                    '${appState.serverEpoch}',
+                                  ),
+                                  child: screen,
+                                ),
+                        ],
                       ),
                     ),
                   );

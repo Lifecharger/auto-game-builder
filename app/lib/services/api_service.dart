@@ -10,6 +10,7 @@ import '../models/app_model.dart';
 import '../models/issue_model.dart';
 import '../models/build_model.dart';
 import '../models/automation_model.dart';
+import 'app_l10n.dart';
 import 'cache_service.dart';
 import 'locale_service.dart';
 import 'usage_events.dart';
@@ -17,6 +18,9 @@ import 'user_session.dart';
 
 class ApiResult<T> {
   final T? data;
+
+  /// Why it failed. Next to [data] it means the server did not answer and
+  /// [data] is the copy kept from the last time.
   final String? error;
 
   /// The server answered 304: [data] is the cached copy and nothing changed,
@@ -212,6 +216,24 @@ class ApiService {
       return ok;
     } catch (e) {
       lastHealthFailure = Usage.causeOf(e);
+      return false;
+    }
+  }
+
+  /// Whether an AGB server answers at [url] (Settings, before saving it).
+  static Future<bool> canReach(String url) async {
+    var base = url.trim();
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    if (base.isEmpty) return false;
+    try {
+      final response = await http
+          .get(Uri.parse('$base/api/health'), headers: _headers)
+          .timeout(const Duration(seconds: 8));
+      return response.statusCode == 200;
+    } catch (e) {
+      debugPrint('canReach failed: $e');
       return false;
     }
   }
@@ -902,14 +924,19 @@ class ApiService {
       // leaving the screen empty.
       if (cacheable) {
         final cached = cache.getTasks(appId);
-        if (cached.isNotEmpty) return ApiResult.success(cached);
+        if (cached.isNotEmpty) {
+          return ApiResult(
+              data: cached, error: _httpError(response.statusCode));
+        }
       }
       return ApiResult.failure(_httpError(response.statusCode));
     } catch (e) {
       // Network/timeout error: serve cached if available.
       if (cacheable) {
         final cached = cache.getTasks(appId);
-        if (cached.isNotEmpty) return ApiResult.success(cached);
+        if (cached.isNotEmpty) {
+          return ApiResult(data: cached, error: _friendlyError(e));
+        }
       }
       return ApiResult.failure(_friendlyError(e));
     }
@@ -1175,10 +1202,11 @@ class ApiService {
     }
   }
 
-  static Future<ApiResult<bool>> deleteIdea(int ideaId) async {
+  /// [appId] matters: every project numbers its ideas from 1.
+  static Future<ApiResult<bool>> deleteIdea(int ideaId, {required int appId}) async {
     try {
       final response = await http
-          .delete(Uri.parse('$_base/api/ideas/$ideaId'), headers: _headers)
+          .delete(Uri.parse('$_base/api/ideas/$ideaId?app_id=$appId'), headers: _headers)
           .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200 || response.statusCode == 204) return _done('idea_delete', const ApiResult.success(true));
       return ApiResult.failure(_httpError(response.statusCode, action: 'idea_delete'));
@@ -1457,7 +1485,7 @@ class ApiService {
         final data = jsonDecode(response.body);
         return _done(
             'deploy',
-            ApiResult.success(data['message']?.toString() ?? 'Build started'),
+            ApiResult.success(data['message']?.toString() ?? appL10n.buildStarted),
             milestone: 'first_build_queued');
       }
       // The server's own reason when it sent one; otherwise the cause in
@@ -1510,6 +1538,43 @@ class ApiService {
     }
   }
 
+  /// Sends the last built bundle again, without a new build.
+  static Future<ApiResult<bool>> retryUpload(int appId, String track) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$_base/api/apps/$appId/deploy/retry-upload'),
+            headers: _headers,
+            body: jsonEncode({'track': track}),
+          )
+          .timeout(const Duration(seconds: 60));
+      if (response.statusCode == 200) {
+        return _done('upload_retry', const ApiResult.success(true));
+      }
+      return ApiResult.failure(
+          _detailOrHttpError(response, action: 'upload_retry'));
+    } catch (e) {
+      return ApiResult.failure(_friendlyError(e, action: 'upload_retry'));
+    }
+  }
+
+  /// Looks for projects on the server's disk that AGB does not know yet.
+  static Future<ApiResult<Map<String, dynamic>>> scanProjects() async {
+    try {
+      final response = await http
+          .post(Uri.parse('$_base/api/apps/scan'), headers: _headers)
+          .timeout(const Duration(seconds: 60));
+      if (response.statusCode == 200) {
+        return _done('projects_scan',
+            ApiResult.success(jsonDecode(response.body) as Map<String, dynamic>));
+      }
+      return ApiResult.failure(
+          _detailOrHttpError(response, action: 'projects_scan'));
+    } catch (e) {
+      return ApiResult.failure(_friendlyError(e, action: 'projects_scan'));
+    }
+  }
+
   static Future<ApiResult<String>> cancelDeploy(int appId) async {
     try {
       final response = await http
@@ -1517,7 +1582,7 @@ class ApiService {
           .timeout(const Duration(seconds: 30));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return _done('deploy_cancel', ApiResult.success(data['message']?.toString() ?? 'Build cancelled'));
+        return _done('deploy_cancel', ApiResult.success(data['message']?.toString() ?? appL10n.buildCancelled));
       }
       return ApiResult.failure(_httpError(response.statusCode, action: 'deploy_cancel'));
     } catch (e) {
@@ -1533,7 +1598,7 @@ class ApiService {
           .timeout(const Duration(seconds: 15));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return _done('server_reset', ApiResult.success(data['message']?.toString() ?? 'Server reset successful'));
+        return _done('server_reset', ApiResult.success(data['message']?.toString() ?? appL10n.serverResetDone));
       }
       return ApiResult.failure(_httpError(response.statusCode, action: 'server_reset'));
     } catch (e) {

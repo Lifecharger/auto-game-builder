@@ -4,6 +4,7 @@ import '../config.dart';
 import '../models/app_model.dart';
 import '../models/issue_model.dart';
 import 'api_service.dart';
+import 'app_l10n.dart';
 import 'auth_service.dart';
 import 'cache_service.dart';
 import 'event_service.dart';
@@ -55,8 +56,23 @@ class AppState extends ChangeNotifier {
   /// says so and leads to Settings instead of calling the server unreachable.
   bool get keyRefused => ApiService.keyRefused.value;
 
+  bool _disposed = false;
+
+  /// Goes up each time the app turns out to talk to another server (or with
+  /// another key). Screens use it to start over instead of keeping what they
+  /// had loaded from the previous one.
+  int _serverEpoch = 0;
+  int get serverEpoch => _serverEpoch;
+
   AppState() {
     ApiService.keyRefused.addListener(notifyListeners);
+  }
+
+  /// A load that ends after this state was replaced (demo mode starting or
+  /// ending) must not redraw or throw.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
   }
 
   /// Whether the user is signed in via Google.
@@ -86,19 +102,50 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Starts the event stream after the first load, unless this state has been
+  /// replaced meanwhile.
+  void startEvents() {
+    if (!_disposed) _eventService?.start();
+  }
+
   void startHealthCheck() {
-    _checkHealth();
+    if (_disposed) return;
     _healthTimer?.cancel();
-    _healthTimer = Timer.periodic(
-      const Duration(seconds: AppConfig.healthCheckIntervalSeconds),
-      (_) => _checkHealth(),
+    unawaited(_healthLoop());
+  }
+
+  /// Checks now, then again after a minute - or after a few seconds while the
+  /// server cannot be reached, so the app notices quickly when it is back.
+  Future<void> _healthLoop() async {
+    await _checkHealth();
+    if (_disposed) return;
+    _healthTimer?.cancel();
+    _healthTimer = Timer(
+      Duration(
+        seconds:
+            _connected == false
+                ? AppConfig.healthRetryIntervalSeconds
+                : AppConfig.healthCheckIntervalSeconds,
+      ),
+      () => unawaited(_healthLoop()),
     );
+  }
+
+  /// The app came back to the front: the phone may have cut the connection
+  /// while it slept, so check and catch up at once instead of waiting.
+  void onAppResumed() {
+    if (_disposed || AppConfig.baseUrl.isEmpty) return;
+    startHealthCheck();
+    _eventService?.reconnectNow();
+    unawaited(loadApps());
   }
 
   Future<void> _checkHealth() async {
     final ok = await ApiService.healthCheck();
+    if (_disposed) return;
     final prevBanner = _healthBanner;
     if (ok) {
+      if (_connected == false) unawaited(loadApps());
       _consecutiveFailures = 0;
       unawaited(Usage.milestone('server_connected'));
       // Role (admin / member) decides which tools are shown; ask once per
@@ -123,6 +170,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     ApiService.keyRefused.removeListener(notifyListeners);
     _healthTimer?.cancel();
     // A new AppState replaces this one when demo mode starts or ends; its
@@ -155,7 +203,29 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Drops everything remembered from another server: its projects, its event
+  /// cursor and who the key belonged to. Without this the old projects stay on
+  /// screen and only changes newer than the old server's clock are fetched.
+  Future<void> _leaveOldServer() async {
+    final changed = await CacheService.instance.adoptServer(
+      AppConfig.serverIdentity,
+    );
+    if (!changed || _disposed) return;
+    _eventService?.stop();
+    _apps = [];
+    _issues = [];
+    _error = null;
+    _pendingTaskCount = 0;
+    _serverEpoch++;
+    await UserSession.instance.clear();
+    unawaited(UserSession.instance.refresh());
+    startEvents();
+    notifyListeners();
+  }
+
   Future<void> _doLoadApps({bool force = false}) async {
+    await _leaveOldServer();
+    if (_disposed) return;
     // 1. Paint from cache immediately — zero-latency startup. Skip the
     // optimistic paint on a forced refresh because the user explicitly
     // asked us to throw the cache away.
@@ -180,6 +250,7 @@ class AppState extends ChangeNotifier {
 
     // 2. Sync delta in the background and refresh from cache when it lands.
     final synced = await SyncService.instance.sync(force: force);
+    if (_disposed) return;
     if (force) _eventService?.start();
     if (synced) {
       final changed = force || firstPaint || SyncService.instance.lastChanged;
@@ -196,13 +267,13 @@ class AppState extends ChangeNotifier {
         _apps = result.data!;
         _error = null;
       } else {
-        _error = result.error ?? SyncService.instance.lastError ?? 'Failed to load apps';
+        _error = result.error ?? SyncService.instance.lastError ?? appL10n.failedToLoadApps;
       }
     } else {
       // Sync failed but we have cached data — surface the failure so the
       // dashboard's "Synced Xm ago" label flips to "Sync failed" instead of
       // pretending the data is fresh. Cached apps stay on screen.
-      _error = SyncService.instance.lastError ?? 'Sync failed';
+      _error = SyncService.instance.lastError ?? appL10n.syncFailed;
     }
     _loading = false;
     if (_error == null && _apps.isNotEmpty) {
@@ -233,7 +304,7 @@ class AppState extends ChangeNotifier {
     if (result.ok) {
       _issues = result.data!;
     } else if (cached.isEmpty) {
-      _error = result.error ?? 'Failed to load issues';
+      _error = result.error ?? appL10n.failedToLoadTasks;
     }
     _loading = false;
     notifyListeners();
@@ -241,6 +312,6 @@ class AppState extends ChangeNotifier {
 
   String getAppName(int appId) {
     final app = _apps.where((a) => a.id == appId).firstOrNull;
-    return app?.name ?? 'App #$appId';
+    return app?.name ?? '${appL10n.appFallback} #$appId';
   }
 }

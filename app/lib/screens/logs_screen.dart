@@ -6,6 +6,8 @@ import '../services/api_service.dart';
 import '../services/app_state.dart';
 import '../theme.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/sync_status_chip.dart';
+import '../utils/l10n_labels.dart';
 
 class LogsScreen extends StatefulWidget {
   const LogsScreen({super.key});
@@ -21,7 +23,13 @@ class _LogsScreenState extends State<LogsScreen> with WidgetsBindingObserver {
   bool _loading = false;
   String? _error;
   int? _selectedAppId;
-  int? _expandedIndex;
+  /// The open entry, by content: a refresh adds new entries on top, so its
+  /// place in the list changes.
+  String? _expandedKey;
+  int _loadSeq = 0;
+
+  static String _keyOf(dynamic log) =>
+      '${log['timestamp'] ?? log['created_at']}|${log['app_name']}|${log['message']}';
   Timer? _pollTimer;
   bool _appInForeground = true;
   static const _myTabIndex = 2;
@@ -52,17 +60,19 @@ class _LogsScreenState extends State<LogsScreen> with WidgetsBindingObserver {
 
   Future<void> _loadLogs({bool silent = false}) async {
     if (!silent) setState(() { _loading = true; _error = null; });
+    // Switching projects quickly: only the newest request may fill the list.
+    final seq = ++_loadSeq;
     final result = await ApiService.getLogs(appId: _selectedAppId);
-    if (mounted) {
+    if (mounted && seq == _loadSeq) {
       setState(() {
         if (result.ok) {
           _logs = result.data!;
           _error = null;
-        } else if (_logs.isEmpty) {
+        } else {
           _error = result.error ?? l10n.failedToLoadLogs;
         }
         _loading = false;
-        if (!silent) _expandedIndex = null;
+        if (!silent) _expandedKey = null;
       });
     }
   }
@@ -132,7 +142,7 @@ class _LogsScreenState extends State<LogsScreen> with WidgetsBindingObserver {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: DropdownButtonFormField<int>(
-              value: _selectedAppId,
+              value: apps.any((a) => a.id == _selectedAppId) ? _selectedAppId : null,
               // gorev #289: uzun uygulama adlarinda yatay tasmayi engeller
               isExpanded: true,
               decoration: InputDecoration(
@@ -146,12 +156,19 @@ class _LogsScreenState extends State<LogsScreen> with WidgetsBindingObserver {
               onChanged: (val) {
                 setState(() {
                   _selectedAppId = val;
-                  _expandedIndex = null;
+                  _expandedKey = null;
+                  _logs = [];
                 });
                 _loadLogs();
               },
             ),
           ),
+          if (_error != null && _logs.isNotEmpty)
+            SyncErrorBanner(
+              message: _error!,
+              onRetry: () => _loadLogs(silent: true),
+              onDismiss: () => setState(() => _error = null),
+            ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -162,7 +179,7 @@ class _LogsScreenState extends State<LogsScreen> with WidgetsBindingObserver {
                           children: [
                             Icon(Icons.cloud_off, size: 64, color: Colors.grey.shade600),
                             const SizedBox(height: 16),
-                            Text(_error!, style: TextStyle(color: Colors.grey.shade400, fontSize: 16)),
+                            Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade400, fontSize: 16)),
                             const SizedBox(height: 16),
                             ElevatedButton.icon(
                               onPressed: _loadLogs,
@@ -196,7 +213,7 @@ class _LogsScreenState extends State<LogsScreen> with WidgetsBindingObserver {
                               final exitCode = log['exit_code']?.toString() ?? '';
                               final duration = (log['duration'] ?? log['duration_seconds'] ?? '').toString();
                               final taskTitle = (log['task_title'] ?? log['task'] ?? '').toString();
-                              final isExpanded = _expandedIndex == index;
+                              final isExpanded = _expandedKey == _keyOf(log);
 
                               return Card(
                                 margin: const EdgeInsets.only(bottom: 8),
@@ -205,7 +222,7 @@ class _LogsScreenState extends State<LogsScreen> with WidgetsBindingObserver {
                                   onTap: () {
                                     HapticFeedback.selectionClick();
                                     setState(() {
-                                      _expandedIndex = isExpanded ? null : index;
+                                      _expandedKey = isExpanded ? null : _keyOf(log);
                                     });
                                   },
                                   child: Padding(
@@ -214,7 +231,10 @@ class _LogsScreenState extends State<LogsScreen> with WidgetsBindingObserver {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         // Badges row
-                                        Row(
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 6,
+                                          crossAxisAlignment: WrapCrossAlignment.center,
                                           children: [
                                             Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -228,14 +248,13 @@ class _LogsScreenState extends State<LogsScreen> with WidgetsBindingObserver {
                                                   Icon(_levelIcon(level),
                                                     color: _levelColor(level), size: 14),
                                                   const SizedBox(width: 4),
-                                                  Text(level.toUpperCase(),
+                                                  Flexible(child: Text(logLevelLabel(l10n, level),
                                                     style: TextStyle(fontSize: 11, color: _levelColor(level),
-                                                      fontWeight: FontWeight.w700)),
+                                                      fontWeight: FontWeight.w700))),
                                                 ],
                                               ),
                                             ),
                                             if (appName.isNotEmpty) ...[
-                                              const SizedBox(width: 8),
                                               ConstrainedBox(
                                                 constraints: const BoxConstraints(maxWidth: 120),
                                                 child: Container(
@@ -252,7 +271,6 @@ class _LogsScreenState extends State<LogsScreen> with WidgetsBindingObserver {
                                               ),
                                             ],
                                             if (source.isNotEmpty) ...[
-                                              const SizedBox(width: 8),
                                               Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                                                 decoration: BoxDecoration(
@@ -264,7 +282,6 @@ class _LogsScreenState extends State<LogsScreen> with WidgetsBindingObserver {
                                                     fontWeight: FontWeight.w700)),
                                               ),
                                             ],
-                                            const Spacer(),
                                             if (timestamp.isNotEmpty)
                                               Text(_formatTimestamp(timestamp),
                                                 style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),

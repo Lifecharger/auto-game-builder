@@ -1,0 +1,6 @@
+• The app now speaks 20 languages. It follows your phone, or you can choose one in Settings.
+• Build progress no longer disappears or shows a false failure when the connection drops.
+• The app reconnects faster when you come back to it.
+• Your project list stays on screen when the server cannot be reached.
+• Long texts and large font sizes now fit every screen.
+• Sign-in, retry upload and many smaller fixes.

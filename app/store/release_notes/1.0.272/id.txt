@@ -1,0 +1,6 @@
+• Aplikasi kini tersedia dalam 20 bahasa. Bahasa mengikuti ponsel Anda, atau pilih sendiri di Pengaturan.
+• Progres build tidak lagi hilang atau salah menampilkan kegagalan saat koneksi terputus.
+• Aplikasi tersambung lagi lebih cepat saat Anda kembali.
+• Daftar proyek tetap tampil walau server tidak dapat dijangkau.
+• Teks panjang dan huruf besar kini muat di semua layar.
+• Perbaikan masuk akun, unggah ulang, dan banyak hal kecil lainnya.

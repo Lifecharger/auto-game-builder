@@ -126,7 +126,7 @@ Every `/api` key resolves to a user. The `settings.json` key is the admin (user 
 | GET | `/api/apps/{app_id}/build-targets` | — |
 | POST | `/api/apps/{app_id}/deploy` | `{track, build_target, upload}` |
 | POST | `/api/apps/{app_id}/deploy/cancel` | — |
-| POST | `/api/apps/{app_id}/deploy/retry-upload` | — (retry AAB upload, no rebuild) |
+| POST | `/api/apps/{app_id}/deploy/retry-upload` | — (retry AAB upload, no rebuild; 404 = no such app or no finished bundle, 409 = a build or upload is running) |
 | GET | `/api/apps/{app_id}/deploy/status` | — |
 
 **Multi-Platform & Dual Deploy (Android & iOS)**:
@@ -206,7 +206,7 @@ Available agents: `claude`, `gemini`, `codex`, `local`
 | Method | Path | Params |
 |--------|------|--------|
 | GET | `/api/ideas` | `?app_id=int` |
-| DELETE | `/api/ideas/{idea_id}` | — |
+| DELETE | `/api/ideas/{idea_id}` | `?app_id=int` (idea numbers repeat between apps; without it a number used by several apps is refused) |
 
 ### Logs
 | Method | Path | Params |

@@ -193,8 +193,8 @@ void main() {
     });
 
     test('the banner names the key, not an outage, in every language', () {
-      for (final code in LocaleService.supportedCodes) {
-        final l10n = lookupAppLocalizations(Locale(code));
+      for (final locale in LocaleService.supportedLocales) {
+        final l10n = lookupAppLocalizations(locale);
         expect(offlineBannerText(l10n, keyRefused: true),
             l10n.apiKeyRefusedBanner);
         expect(offlineBannerText(l10n, keyRefused: false),

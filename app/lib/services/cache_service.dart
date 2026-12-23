@@ -255,6 +255,23 @@ class CacheService {
     return box.isNotEmpty;
   }
 
+  /// The server the cache belongs to (see [AppConfig.serverIdentity]).
+  String get serverIdentity =>
+      Hive.box<String>(CacheBoxes.syncMeta).get('server_identity') ?? '';
+
+  /// Makes the cache belong to [identity]. When it held another server's data
+  /// that is wiped, with the sync time and the event cursor, and the answer is
+  /// true. A cache from before this was recorded is taken as it is.
+  Future<bool> adoptServer(String identity) async {
+    final known = serverIdentity;
+    if (known == identity) return false;
+    if (known.isNotEmpty) await clearAll();
+    final meta = Hive.box<String>(CacheBoxes.syncMeta);
+    if (known.isNotEmpty) await meta.delete('last_seq');
+    await meta.put('server_identity', identity);
+    return known.isNotEmpty;
+  }
+
   Future<void> clearAll() async {
     final meta = Hive.box<String>(CacheBoxes.syncMeta);
     // Preserve the per-install identity across a forced wipe. client_id names
@@ -266,6 +283,7 @@ class CacheService {
     final preservedClientId = meta.get('client_id');
     final preservedLastSeq = meta.get('last_seq');
     final preservedSchema = meta.get('schema_version');
+    final preservedServer = serverIdentity;
 
     await Hive.box<String>(CacheBoxes.apps).clear();
     await Hive.box<String>(CacheBoxes.issues).clear();
@@ -284,6 +302,9 @@ class CacheService {
     }
     if (preservedSchema != null && preservedSchema.isNotEmpty) {
       await meta.put('schema_version', preservedSchema);
+    }
+    if (preservedServer.isNotEmpty) {
+      await meta.put('server_identity', preservedServer);
     }
   }
 

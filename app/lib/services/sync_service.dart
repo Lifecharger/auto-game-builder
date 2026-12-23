@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
+import '../config.dart';
 import 'api_service.dart';
+import 'app_l10n.dart';
 import 'cache_service.dart';
 
 class SyncService {
@@ -19,7 +21,7 @@ class SyncService {
   /// Returns `true` only when the server actually accepted the request and we
   /// wrote fresh data to the cache. On failure, [lastError] explains why.
   ///
-  /// When [force] is true, the local cache is wiped and the request is sent
+  /// When [force] is true, the local cache is replaced and the request is sent
   /// without a `since` parameter — the server replies with the full snapshot
   /// from the database. Use this when the user explicitly asks for a hard
   /// refresh; normal periodic syncs should leave [force] false.
@@ -35,16 +37,23 @@ class SyncService {
     _lastError = null;
 
     try {
-      if (force) {
-        await _cache.clearAll();
-      }
+      final server = AppConfig.serverIdentity;
       final since = force ? null : _cache.getLastSyncTime();
       final result = await ApiService.getSync(since: since);
       if (!result.ok) {
-        _lastError = result.error ?? 'Sync request failed';
+        _lastError = result.error ?? appL10n.syncFailed;
         debugPrint('Sync failed: $_lastError');
         return false;
       }
+
+      if (server != AppConfig.serverIdentity) {
+        // Paired with another server while this answer was on its way.
+        _lastError = appL10n.syncFailed;
+        return false;
+      }
+      // Only now that the fresh copy is here: wiping before asking left an
+      // empty app whenever the server could not be reached.
+      if (force) await _cache.clearAll();
 
       final data = result.data!;
       final apps = (data['apps'] as List?)?.cast<Map<String, dynamic>>() ?? [];
@@ -81,8 +90,8 @@ class SyncService {
 
       return true;
     } catch (e) {
-      _lastError = 'Sync error: $e';
-      debugPrint(_lastError);
+      _lastError = appL10n.syncFailed;
+      debugPrint('Sync error: $e');
       return false;
     } finally {
       _syncing = false;

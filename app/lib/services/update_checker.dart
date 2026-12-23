@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'app_l10n.dart';
 
 class UpdateChecker {
   UpdateChecker._();
@@ -79,7 +80,7 @@ class UpdateChecker {
   /// Run git pull in the repo root (safe while app is running).
   Future<String> pull() async {
     final root = repoRoot;
-    if (root == null) return 'Could not find git repo';
+    if (root == null) return appL10n.updateRepoNotFound;
 
     try {
       final result = await Process.run(
@@ -91,11 +92,11 @@ class UpdateChecker {
       final output = '${result.stdout}'.trim();
       final error = '${result.stderr}'.trim();
       if (result.exitCode != 0) {
-        return error.isNotEmpty ? error : 'git pull failed (exit ${result.exitCode})';
+        return error.isNotEmpty ? error : '${appL10n.pullFailed} (${result.exitCode})';
       }
-      return output.isNotEmpty ? output : 'Already up to date.';
+      return output.isNotEmpty ? output : appL10n.updateAlreadyCurrent;
     } catch (e) {
-      return 'Error: $e';
+      return appL10n.errorWithMessage(e);
     }
   }
 
@@ -103,11 +104,11 @@ class UpdateChecker {
   /// The script pulls, rebuilds, and relaunches the exe.
   Future<String> launchUpdateAndExit() async {
     final root = repoRoot;
-    if (root == null) return 'Could not find git repo';
+    if (root == null) return appL10n.updateRepoNotFound;
 
     final updateScript = '$root${Platform.pathSeparator}update.py';
     if (!File(updateScript).existsSync()) {
-      return 'update.py not found in repo root';
+      return appL10n.updateRepoNotFound;
     }
 
     try {
@@ -122,7 +123,7 @@ class UpdateChecker {
       // Exit the app so the exe is unlocked for rebuild
       exit(0);
     } catch (e) {
-      return 'Error: $e';
+      return appL10n.errorWithMessage(e);
     }
   }
 }

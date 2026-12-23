@@ -1,0 +1,6 @@
+• Uygulama artık 20 dil konuşuyor. Telefonunun dilini kullanır, istersen Ayarlar'dan seçebilirsin.
+• Bağlantı koptuğunda derleme ilerlemesi artık kaybolmuyor ve yanlışlıkla başarısız görünmüyor.
+• Uygulamaya döndüğünde bağlantı daha hızlı kuruluyor.
+• Sunucuya ulaşılamasa da proje listen ekranda kalıyor.
+• Uzun metinler ve büyük yazılar her ekrana sığıyor.
+• Oturum açma, yeniden yükleme ve birçok küçük şey düzeltildi.

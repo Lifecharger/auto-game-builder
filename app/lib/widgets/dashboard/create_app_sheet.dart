@@ -155,13 +155,17 @@ class CreateAppSheet {
                                     fixStrategy: agent,
                                   );
                                   if (!ctx.mounted) return;
-                                  Navigator.pop(ctx);
+                                  if (result.ok) {
+                                    Navigator.pop(ctx);
+                                  } else {
+                                    setSheetState(() => submitting = false);
+                                  }
                                   AppToast.of(ctx).show(
                                     result.ok
                                         ? l10n.appCreated
                                         : result.error ??
                                             l10n.failedToCreateApp,
-                                    error: true,
+                                    error: !result.ok,
                                   );
                                   if (result.ok) onCreated();
                                 },

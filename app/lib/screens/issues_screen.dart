@@ -298,8 +298,15 @@ class _IssuesScreenState extends State<IssuesScreen>
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_promptHistoryKey);
     if (raw == null) return [];
-    final list = jsonDecode(raw) as List;
-    return list.cast<Map<String, dynamic>>();
+    try {
+      return [
+        for (final e in jsonDecode(raw) as List)
+          if (e is Map) Map<String, dynamic>.from(e),
+      ];
+    } catch (e) {
+      debugPrint('Prompt history unreadable, starting over: $e');
+      return [];
+    }
   }
 
   Future<void> _savePromptHistory(List<Map<String, dynamic>> history) async {
@@ -328,7 +335,7 @@ class _IssuesScreenState extends State<IssuesScreen>
     final history = await _loadPromptHistory();
     final idx = history.indexWhere((e) => e['id'] == id);
     if (idx != -1) {
-      history[idx]['favorite'] = !(history[idx]['favorite'] as bool);
+      history[idx]['favorite'] = history[idx]['favorite'] != true;
       await _savePromptHistory(history);
     }
   }
@@ -344,6 +351,7 @@ class _IssuesScreenState extends State<IssuesScreen>
     final ids = prefs.getStringList(_completedAppsKey) ?? [];
     final postponedIds = prefs.getStringList(_postponedAppsKey) ?? [];
     if (mounted) {
+      _categoriesLoaded = true;
       setState(() {
         _completedAppIds =
             ids.map((e) => int.tryParse(e) ?? 0).where((e) => e > 0).toSet();
@@ -387,30 +395,66 @@ class _IssuesScreenState extends State<IssuesScreen>
       if (!mounted) return;
       await _loadCompletedAppIds();
       if (!mounted) return;
-      final apps = context.read<AppState>().apps;
-      final filtered = _filteredApps(apps);
-      if (filtered.isNotEmpty) {
-        setState(() => _selectedAppId = filtered.first.id);
-        _loadItems();
-      }
+      _keepSelectionValid();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _appStateRef = context.read<AppState>();
-      _appStateRef!.addListener(_handleIssuesRequest);
+      _tabWasActive = _appStateRef!.activeTabIndex == _myTabIndex;
+      _appStateRef!.addListener(_onAppState);
+      _onAppState();
     });
     _startPolling();
   }
 
   @override
   void dispose() {
-    _appStateRef?.removeListener(_handleIssuesRequest);
+    _appStateRef?.removeListener(_onAppState);
     _pollTimer?.cancel();
     _searchDebounce?.cancel();
     _searchController.dispose();
     _chipTick.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  bool _tabWasActive = false;
+  bool _categoriesLoaded = false;
+
+  /// Follows the shared state: the project list arriving or changing, this
+  /// tab being opened (projects may have been postponed or completed on the
+  /// dashboard meanwhile), and requests to show one project.
+  void _onAppState() {
+    if (!mounted) return;
+    final active = _appStateRef!.activeTabIndex == _myTabIndex;
+    if (active && !_tabWasActive) {
+      _loadCompletedAppIds().then((_) {
+        if (mounted) _keepSelectionValid();
+      });
+    } else {
+      _keepSelectionValid();
+    }
+    _tabWasActive = active;
+    _handleIssuesRequest();
+  }
+
+  /// Selects the first project of the category when none is selected or the
+  /// selected one is gone from it.
+  void _keepSelectionValid() {
+    if (!_categoriesLoaded) return;
+    final apps = _filteredApps(context.read<AppState>().apps);
+    if (apps.any((a) => a.id == _selectedAppId)) return;
+    final next = apps.firstOrNull?.id;
+    if (next == _selectedAppId) return;
+    setState(() {
+      _selectedAppId = next;
+      _allItems = [];
+      _searchResults = [];
+      _expandedTaskId = null;
+      _lastSyncedAt = null;
+      _loadError = null;
+    });
+    if (next != null) _loadItems();
   }
 
   void _handleIssuesRequest() {
@@ -435,6 +479,7 @@ class _IssuesScreenState extends State<IssuesScreen>
 
     setState(() {
       _appCategory = category;
+      if (_selectedAppId != requestedId) _allItems = [];
       _selectedAppId = requestedId;
       _expandedTaskId = null;
       _doneExpanded = false;
@@ -505,8 +550,10 @@ class _IssuesScreenState extends State<IssuesScreen>
         }
         setState(() {
           final items = <dynamic>[];
-          _loadError = null;
-          _lastSyncedAt = DateTime.now();
+          // With no answer from the server this is the saved copy: show it,
+          // but don't call it fresh.
+          _loadError = result.error;
+          if (result.error == null) _lastSyncedAt = DateTime.now();
           for (final t in result.data!) {
             final type = (t['task_type'] ?? t['type'] ?? 'issue').toString();
             t['_source'] = type == 'idea' ? 'idea' : 'task';
@@ -720,7 +767,9 @@ class _IssuesScreenState extends State<IssuesScreen>
       if (!mounted || seq != _searchSeq || appId != _selectedAppId) return;
       setState(() {
         _searchLoading = false;
-        if (result.ok) {
+        if (!result.ok) {
+          _loadError = result.error ?? l10n.failedToLoadTasks;
+        } else {
           final items = result.data!;
           for (final t in items) {
             final type = (t['task_type'] ?? t['type'] ?? 'issue').toString();
@@ -766,7 +815,7 @@ class _IssuesScreenState extends State<IssuesScreen>
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    status,
+                    taskStatusLabel(l10n, status),
                     style: TextStyle(
                       fontSize: 12,
                       color: AppColors.taskStatusColor(status),
@@ -823,7 +872,7 @@ class _IssuesScreenState extends State<IssuesScreen>
     if (taskId == null) return;
     final title = item['title'] ?? '';
     final aiAgent = _getAppAgent(appId);
-    final agentLabel = aiAgent.isNotEmpty ? aiAgent : 'default';
+    final agentLabel = aiAgent.isNotEmpty ? agentName(l10n, aiAgent) : l10n.agentDefault;
     final confirm = await showDialog<bool>(
       context: context,
       builder:
@@ -857,7 +906,7 @@ class _IssuesScreenState extends State<IssuesScreen>
           result.ok
               ? l10n.agentTriggeredFor(agentLabel, title)
               : result.error ?? l10n.failedToRunTask,
-          error: true,
+          error: !result.ok,
         );
         // If run failed, revert task status so it doesn't stay stuck in_progress
         if (!result.ok) {
@@ -901,7 +950,7 @@ class _IssuesScreenState extends State<IssuesScreen>
         result.ok
             ? l10n.taskResetToPending
             : result.error ?? l10n.failedToReset,
-        error: true,
+        error: !result.ok,
       );
       if (result.ok) {
         setState(() {
@@ -927,7 +976,7 @@ class _IssuesScreenState extends State<IssuesScreen>
         result.ok
             ? l10n.markedAsCompleted
             : result.error ?? l10n.failedToUpdate,
-        error: true,
+        error: !result.ok,
       );
       if (result.ok) _loadItems();
     }
@@ -936,13 +985,14 @@ class _IssuesScreenState extends State<IssuesScreen>
   Future<void> _deleteItemDirect(Map<String, dynamic> item) async {
     final source = item['_source'];
     if (source == 'idea') {
+      final appId = item['app_id'] as int? ?? _selectedAppId;
       final ideaId = item['id'] as int?;
-      if (ideaId == null) return;
-      final result = await ApiService.deleteIdea(ideaId);
+      if (appId == null || ideaId == null) return;
+      final result = await ApiService.deleteIdea(ideaId, appId: appId);
       if (mounted) {
         AppToast.of(context).show(
           result.ok ? l10n.deleted : result.error ?? l10n.failedToDelete,
-          error: true,
+          error: !result.ok,
         );
         if (result.ok) _loadItems();
       }
@@ -954,7 +1004,7 @@ class _IssuesScreenState extends State<IssuesScreen>
       if (mounted) {
         AppToast.of(context).show(
           result.ok ? l10n.deleted : result.error ?? l10n.failedToDelete,
-          error: true,
+          error: !result.ok,
         );
         if (result.ok) _loadItems();
       }
@@ -1057,10 +1107,12 @@ class _IssuesScreenState extends State<IssuesScreen>
             'status': 'in_progress',
           });
           setInProgress.add(taskId);
-          setState(() {
-            item['status'] = 'in_progress';
-            item['started_at'] = DateTime.now().toIso8601String();
-          });
+          if (mounted) {
+            setState(() {
+              item['status'] = 'in_progress';
+              item['started_at'] = DateTime.now().toIso8601String();
+            });
+          }
           final result = await ApiService.runTask(
             appId,
             taskId,
@@ -1107,7 +1159,7 @@ class _IssuesScreenState extends State<IssuesScreen>
     if (mounted) {
       AppToast.of(context).show(
         l10n.triggeredOfItems(triggered, pendingItems.length),
-        error: true,
+        error: triggered < pendingItems.length,
       );
       _loadItems();
     }
@@ -1295,14 +1347,14 @@ class _IssuesScreenState extends State<IssuesScreen>
                                       color: Colors.amber.shade400,
                                     ),
                                     const SizedBox(width: 4),
-                                    Text(
+                                    Flexible(child: Text(
                                       l10n.suggestedForYou,
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.amber.shade400,
                                       ),
-                                    ),
+                                    )),
                                   ],
                                 ),
                                 const SizedBox(height: 6),
@@ -1482,7 +1534,7 @@ class _IssuesScreenState extends State<IssuesScreen>
                                   ts.isNotEmpty ? DateTime.tryParse(ts) : null;
                               final dateStr =
                                   date != null
-                                      ? '${date.day}/${date.month}/${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}'
+                                      ? shortDateTime(l10n, date)
                                       : '';
 
                               return Card(
@@ -1544,14 +1596,14 @@ class _IssuesScreenState extends State<IssuesScreen>
                                                     ),
                                                     const SizedBox(width: 8),
                                                   ],
-                                                  Text(
+                                                  Flexible(child: Text(
                                                     dateStr,
                                                     style: TextStyle(
                                                       fontSize: 11,
                                                       color:
                                                           Colors.grey.shade600,
                                                     ),
-                                                  ),
+                                                  )),
                                                 ],
                                               ),
                                             ],
@@ -1657,7 +1709,7 @@ class _IssuesScreenState extends State<IssuesScreen>
         apiResult.ok
             ? l10n.ideaGenerationRequested
             : apiResult.error ?? l10n.failedToRequestIdeas,
-        error: true,
+        error: !apiResult.ok,
       );
       if (apiResult.ok) _loadItems();
     }
@@ -1761,7 +1813,7 @@ class _IssuesScreenState extends State<IssuesScreen>
         result.ok
             ? l10n.codeCheckRequested
             : result.error ?? l10n.failedToRequestCodeCheck,
-        error: true,
+        error: !result.ok,
       );
       if (result.ok) _loadItems();
     }
@@ -1779,7 +1831,7 @@ class _IssuesScreenState extends State<IssuesScreen>
     if (!mounted) return;
     AppToast.of(context).show(
       result.ok ? l10n.designReviewTaskCreated : result.error ?? l10n.failed,
-      error: true,
+      error: !result.ok,
     );
     if (result.ok) _loadItems();
   }
@@ -1800,7 +1852,7 @@ class _IssuesScreenState extends State<IssuesScreen>
     if (!mounted) return;
     AppToast.of(context).show(
       result.ok ? successMessage : result.error ?? l10n.failed,
-      error: true,
+      error: !result.ok,
     );
     if (result.ok) _loadItems();
   }
@@ -2111,8 +2163,8 @@ class _IssuesScreenState extends State<IssuesScreen>
                     _selectedAppId = apps.first.id;
                   } else {
                     _selectedAppId = null;
-                    _allItems = [];
                   }
+                  _allItems = [];
                   _expandedTaskId = null;
                   _searchResults = [];
                 });
@@ -2141,7 +2193,10 @@ class _IssuesScreenState extends State<IssuesScreen>
               key: ValueKey('app_dropdown_$_appCategory'),
               // gorev #289: uzun uygulama adlari satirdan tasiyordu
               isExpanded: true,
-              value: _selectedAppId,
+              value:
+                  categoryApps.any((a) => a.id == _selectedAppId)
+                      ? _selectedAppId
+                      : null,
               decoration: InputDecoration(
                 hintText: l10n.selectApp,
                 prefixIcon: Icon(Icons.apps),
@@ -2165,6 +2220,7 @@ class _IssuesScreenState extends State<IssuesScreen>
                   _selectedAppId = val;
                   _expandedTaskId = null;
                   _doneExpanded = false;
+                  _allItems = [];
                   _searchResults = [];
                   _lastSyncedAt = null;
                   _loadError = null;

@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import '../config.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/l10n_labels.dart';
 import 'app_toast.dart';
 
 class AppBuildCard extends StatefulWidget {
@@ -35,6 +33,18 @@ class _AppBuildCardState extends State<AppBuildCard> {
   bool _deploying = false;
   int _deployPollGeneration = 0;
 
+  /// A start / stop / retry request is on its way: its button is off, so a
+  /// second tap can't send it twice.
+  bool _busy = false;
+
+  /// The last status poll got no answer (shown next to the last known step).
+  bool _pollFailed = false;
+
+  static bool _isRunning(Map<String, dynamic>? status) {
+    final phase = status?['phase'] ?? 'none';
+    return phase != 'none' && phase != 'done' && phase != 'failed';
+  }
+
   String _buildTarget = 'aab';
   bool _uploadAfterBuild = false;
   String _buildTrack = 'internal';
@@ -45,6 +55,8 @@ class _AppBuildCardState extends State<AppBuildCard> {
   List<MapEntry<String, String>> _targets = const [];
   bool _targetsLoading = true;
   String? _targetsError;
+
+  static const _tracks = {'internal', 'alpha', 'beta', 'production'};
 
   /// Icon per build-target key; labels come from the server.
   static const Map<String, IconData> _targetIcons = {
@@ -63,9 +75,8 @@ class _AppBuildCardState extends State<AppBuildCard> {
       _buildTarget == 'aab' || _buildTarget == 'ios' || _buildTarget == 'dual';
 
   String _uploadLabel(AppLocalizations l10n) {
-    if (_buildTarget == 'dual')
-      return 'Upload to Google Play & Apple App Store';
-    if (_buildTarget == 'ios') return 'Upload to Apple TestFlight / App Store';
+    if (_buildTarget == 'dual') return l10n.uploadToBothStores;
+    if (_buildTarget == 'ios') return l10n.uploadToAppStore;
     return l10n.uploadToGooglePlay;
   }
 
@@ -73,9 +84,7 @@ class _AppBuildCardState extends State<AppBuildCard> {
   void initState() {
     super.initState();
     _deployStatus = widget.initialDeployStatus;
-    final phase = _deployStatus?['phase'] ?? 'none';
-    final isActive = phase != 'none' && phase != 'done' && phase != 'failed';
-    if (isActive) {
+    if (_isRunning(_deployStatus)) {
       _deploying = true;
       _pollDeployStatus();
     }
@@ -88,16 +97,16 @@ class _AppBuildCardState extends State<AppBuildCard> {
     if (oldWidget.appType != widget.appType) {
       _loadTargetsAndPrefs();
     }
-    if (oldWidget.initialDeployStatus != widget.initialDeployStatus) {
-      final phase = widget.initialDeployStatus?['phase'] ?? 'none';
-      final isActive = phase != 'none' && phase != 'done' && phase != 'failed';
-      setState(() {
-        _deployStatus = widget.initialDeployStatus;
-        if (isActive && !_deploying) {
-          _deploying = true;
-        }
-      });
-      if (isActive && _deploying) {
+    // Null means the page could not read the status, not "no build". While a
+    // build is being followed here, the poll is newer than the page's copy.
+    final incoming = widget.initialDeployStatus;
+    if (oldWidget.initialDeployStatus != incoming &&
+        incoming != null &&
+        !_deploying &&
+        !_busy) {
+      _deployStatus = incoming;
+      if (_isRunning(incoming)) {
+        _deploying = true;
         _pollDeployStatus();
       }
     }
@@ -149,7 +158,7 @@ class _AppBuildCardState extends State<AppBuildCard> {
           _buildTarget = _targets.first.key;
         }
         if (upload != null) _uploadAfterBuild = upload;
-        if (track != null) _buildTrack = track;
+        if (_tracks.contains(track)) _buildTrack = track!;
       });
     }
   }
@@ -162,6 +171,7 @@ class _AppBuildCardState extends State<AppBuildCard> {
   }
 
   Future<void> _startBuild() async {
+    if (_busy) return;
     // Confirm before production deploy
     final isProd = _buildTrack == 'production';
     final isUpload = _uploadAfterBuild && _supportsUpload;
@@ -175,7 +185,7 @@ class _AppBuildCardState extends State<AppBuildCard> {
               title: Text(l10n.deployToProductionTitle),
               content: Text(
                 _buildTarget == 'dual'
-                    ? 'This will release the app directly to Production on BOTH Google Play and Apple App Store.'
+                    ? l10n.deployToBothStoresBody
                     : l10n.deployToProductionBody,
               ),
               actions: [
@@ -197,109 +207,101 @@ class _AppBuildCardState extends State<AppBuildCard> {
     }
 
     HapticFeedback.mediumImpact();
+    setState(() => _busy = true);
     final result = await ApiService.deployApp(
       widget.appId,
       track: _buildTrack,
       buildTarget: _buildTarget,
       upload: _uploadAfterBuild && _supportsUpload,
     );
-    if (mounted) {
-      AppToast.of(
-        context,
-      ).show(result.ok ? result.data! : result.error!, error: true);
-      if (result.ok) {
-        setState(() => _deploying = true);
-        _pollDeployStatus();
-      }
-    }
+    if (!mounted) return;
+    AppToast.of(
+      context,
+    ).show(result.ok ? result.data! : result.error!, error: !result.ok);
+    setState(() => _busy = false);
+    if (result.ok) _follow('queued');
+  }
+
+  /// Shows a build or upload as running from the first moment and polls it.
+  void _follow(String phase) {
+    setState(() {
+      _deploying = true;
+      _pollFailed = false;
+      _deployStatus = {
+        ...?_deployStatus,
+        'phase': phase,
+        'message': '',
+      };
+    });
+    _pollDeployStatus();
   }
 
   Future<void> _pollDeployStatus() async {
-    _deployPollGeneration++;
-    final myGeneration = _deployPollGeneration;
-    final deadline = DateTime.now().add(const Duration(minutes: 30));
-    while (_deploying && mounted && myGeneration == _deployPollGeneration) {
+    final myGeneration = ++_deployPollGeneration;
+    bool current() =>
+        _deploying && mounted && myGeneration == _deployPollGeneration;
+    while (current()) {
       await Future.delayed(const Duration(seconds: 3));
-      if (!_deploying || !mounted || myGeneration != _deployPollGeneration)
-        return;
-      if (DateTime.now().isAfter(deadline)) {
-        if (mounted) {
-          setState(() {
-            _deploying = false;
-            _deployStatus = {
-              'phase': 'failed',
-              'message': l10n.buildPollingTimedOut,
-            };
-          });
-        }
-        return;
-      }
+      if (!current()) return;
       final result = await ApiService.getDeployStatus(widget.appId);
-      if (!mounted || myGeneration != _deployPollGeneration) return;
-      final status = result.data;
-      setState(() => _deployStatus = status);
-      final phase = status?['phase'] ?? 'none';
-      if (phase == 'done' || phase == 'failed' || phase == 'none') {
-        setState(() => _deploying = false);
-        if (phase == 'done') widget.onDataReload();
-        break;
+      if (!current()) return;
+      if (!result.ok) {
+        // No answer says nothing about the build: keep the last known step
+        // and ask again.
+        setState(() => _pollFailed = true);
+        continue;
       }
+      final status = result.data;
+      setState(() {
+        _pollFailed = false;
+        _deployStatus = status;
+        _deploying = _isRunning(status);
+      });
+      if (status?['phase'] == 'done') widget.onDataReload();
     }
   }
 
   Future<void> _cancelBuild() async {
+    if (_busy) return;
     HapticFeedback.mediumImpact();
-    setState(() => _deploying = false);
-    await Future.wait([
-      ApiService.cancelDeploy(widget.appId),
-      ApiService.stopAutomation(widget.appId),
-    ]);
-    if (mounted) {
-      setState(() {
+    setState(() => _busy = true);
+    final result = await ApiService.cancelDeploy(widget.appId);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (result.ok) {
+        _deploying = false;
         _deployStatus = {'phase': 'failed', 'message': l10n.buildCancelled};
-      });
-      AppToast.of(context).show(l10n.buildCancelled);
-    }
+      }
+    });
+    AppToast.of(context).show(
+      result.ok ? l10n.buildCancelled : result.error ?? l10n.failed,
+      error: !result.ok,
+    );
   }
 
   Future<void> _retryUpload() async {
-    final track = _deployStatus?['track'] ?? 'internal';
-    setState(() => _deploying = true);
-    try {
-      final response = await http
-          .post(
-            Uri.parse(
-              '${AppConfig.baseUrl}/api/apps/${widget.appId}/deploy/retry-upload',
-            ),
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: jsonEncode({'track': track}),
-          )
-          .timeout(const Duration(minutes: 10));
-      if (mounted) {
-        final ok = response.statusCode == 200;
-        AppToast.of(context).show(
-          ok ? l10n.reuploadStarted : l10n.failedToStartReupload,
-          error: true,
-        );
-        if (ok) _pollDeployStatus();
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _deploying = false);
-        AppToast.of(context).show(l10n.errorWithMessage(e), error: true);
-      }
-    }
+    if (_busy) return;
+    final last = _deployStatus?['track'];
+    final track = _tracks.contains(last) ? last as String : 'internal';
+    setState(() => _busy = true);
+    final result = await ApiService.retryUpload(widget.appId, track);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    AppToast.of(context).show(
+      result.ok
+          ? l10n.reuploadStarted
+          : result.error ?? l10n.failedToStartReupload,
+      error: !result.ok,
+    );
+    if (result.ok) _follow('uploading');
   }
 
   @override
   Widget build(BuildContext context) {
-    final phase = _deployStatus?['phase'] ?? 'none';
-    final message = _deployStatus?['message'] ?? '';
-    final isActive =
-        _deploying && phase != 'none' && phase != 'done' && phase != 'failed';
+    final phase = (_deployStatus?['phase'] ?? 'none').toString();
+    final message = (_deployStatus?['message'] ?? '').toString();
+    final isActive = _deploying && _isRunning(_deployStatus);
 
     return Card(
       child: Padding(
@@ -312,9 +314,11 @@ class _AppBuildCardState extends State<AppBuildCard> {
               children: [
                 Icon(Icons.build_circle, color: AppColors.accent),
                 const SizedBox(width: 8),
-                Text(
-                  l10n.buildAndDeploy,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Text(
+                    l10n.buildAndDeploy,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ],
             ),
@@ -415,7 +419,7 @@ class _AppBuildCardState extends State<AppBuildCard> {
                                           : Colors.grey.shade400,
                                 ),
                                 const SizedBox(width: 6),
-                                Text(
+                                Flexible(child: Text(
                                   label,
                                   style: TextStyle(
                                     fontSize: 13,
@@ -428,7 +432,7 @@ class _AppBuildCardState extends State<AppBuildCard> {
                                             ? FontWeight.w600
                                             : FontWeight.normal,
                                   ),
-                                ),
+                                )),
                               ],
                             ),
                           ),
@@ -491,6 +495,7 @@ class _AppBuildCardState extends State<AppBuildCard> {
                 child: SizedBox(
                   width: double.infinity,
                   child: SegmentedButton<String>(
+                    showSelectedIcon: false,
                     segments: [
                       ButtonSegment(
                         value: 'internal',
@@ -546,7 +551,7 @@ class _AppBuildCardState extends State<AppBuildCard> {
                 height: 44,
                 child: FilledButton.icon(
                   onPressed:
-                      _targetsLoading || _targets.isEmpty
+                      _busy || _targetsLoading || _targets.isEmpty
                           ? null
                           : () => _startBuild(),
                   icon: const Icon(Icons.rocket_launch, size: 18),
@@ -577,7 +582,13 @@ class _AppBuildCardState extends State<AppBuildCard> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${phase.toUpperCase()}: $message',
+                      [
+                        deployPhaseLabel(l10n, phase),
+                        if (_pollFailed)
+                          l10n.deployStatusUnreachable
+                        else if (message.isNotEmpty)
+                          message,
+                      ].join(': '),
                       style: TextStyle(
                         fontSize: 13,
                         color: Colors.grey.shade300,
@@ -586,7 +597,7 @@ class _AppBuildCardState extends State<AppBuildCard> {
                   ),
                   const SizedBox(width: 8),
                   TextButton.icon(
-                    onPressed: _cancelBuild,
+                    onPressed: _busy ? null : _cancelBuild,
                     icon: const Icon(Icons.stop_circle_outlined, size: 16),
                     label: Text(l10n.stop),
                     style: TextButton.styleFrom(
@@ -637,7 +648,7 @@ class _AppBuildCardState extends State<AppBuildCard> {
                 runSpacing: 8,
                 children: [
                   FilledButton.tonalIcon(
-                    onPressed: _deploying ? null : () => _retryUpload(),
+                    onPressed: _busy ? null : _retryUpload,
                     icon: const Icon(Icons.refresh, size: 18),
                     label: Text(l10n.retryUpload),
                     style: FilledButton.styleFrom(

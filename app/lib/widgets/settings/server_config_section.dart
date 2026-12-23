@@ -48,24 +48,36 @@ class _ServerConfigSectionState extends State<ServerConfigSection> {
     final settings = widget.serverSettings;
     if (path == null || settings == null) return;
 
-    for (final entry in _controllers.entries) {
-      final keys = entry.key.split('.');
-      if (keys.length != 2) continue;
-      final section = settings[keys[0]];
-      if (section is! Map<String, dynamic>) continue;
-      final val = entry.value.text.trim();
-      if (section[keys[1]] is bool) {
-        section[keys[1]] = val.toLowerCase() == 'true';
-      } else if (section[keys[1]] is int) {
-        section[keys[1]] = int.tryParse(val) ?? section[keys[1]];
-      } else {
-        section[keys[1]] = val;
-      }
-    }
-
     try {
+      final file = File(path);
+      // The server writes this file too: apply only what was edited here to
+      // what is on disk now, not to the copy this card opened with.
+      final fresh =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      for (final entry in _controllers.entries) {
+        final dot = entry.key.indexOf('.');
+        final name = entry.key.substring(dot + 1);
+        final shown = settings[entry.key.substring(0, dot)];
+        final section = fresh[entry.key.substring(0, dot)];
+        if (shown is! Map<String, dynamic> ||
+            section is! Map<String, dynamic>) {
+          continue;
+        }
+        final before = shown[name];
+        final val = entry.value.text.trim();
+        if (val == '${before ?? ''}'.trim()) continue;
+        final Object? next = switch (before) {
+          bool() => val.toLowerCase() == 'true',
+          int() => int.tryParse(val) ?? before,
+          _ => val,
+        };
+        section[name] = next;
+        shown[name] = next;
+      }
       const encoder = JsonEncoder.withIndent('  ');
-      await File(path).writeAsString(encoder.convert(settings));
+      final temp = File('$path.app.tmp');
+      await temp.writeAsString(encoder.convert(fresh), flush: true);
+      await temp.rename(path);
       if (!mounted) return;
       setState(() => _editing = false);
       AppToast.of(context).show(l10n.settingsSavedRestart);
@@ -114,11 +126,11 @@ class _ServerConfigSectionState extends State<ServerConfigSection> {
   Widget _buildField(String section, String key, dynamic value) {
     final fullKey = '$section.$key';
     if (!_controllers.containsKey(fullKey)) {
-      _controllers[fullKey] = TextEditingController(text: value.toString());
+      _controllers[fullKey] = TextEditingController(text: '${value ?? ''}');
     }
     final controller = _controllers[fullKey]!;
     if (!_editing) {
-      controller.text = value.toString();
+      controller.text = '${value ?? ''}';
     }
     final icon = _fieldIcons[key] ?? Icons.settings;
     final label = key
@@ -161,10 +173,10 @@ class _ServerConfigSectionState extends State<ServerConfigSection> {
                 children: [
                   Icon(Icons.settings_applications, color: AppColors.warning),
                   SizedBox(width: 8),
-                  Text(
+                  Flexible(child: Text(
                     l10n.serverConfiguration,
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
+                  )),
                 ],
               ),
               const SizedBox(height: 12),
@@ -199,6 +211,8 @@ class _ServerConfigSectionState extends State<ServerConfigSection> {
       );
 
       for (final entry in sectionData.entries) {
+        // Nested values cannot be edited as one line of text.
+        if (entry.value is Map || entry.value is List) continue;
         sections.add(_buildField(sectionKey, entry.key, entry.value));
       }
     }
@@ -213,10 +227,10 @@ class _ServerConfigSectionState extends State<ServerConfigSection> {
               children: [
                 Icon(Icons.settings_applications, color: AppColors.warning),
                 SizedBox(width: 8),
-                Text(
+                Flexible(child: Text(
                   l10n.serverConfiguration,
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                )),
               ],
             ),
             const SizedBox(height: 4),

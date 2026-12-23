@@ -1,0 +1,6 @@
+• A app fala agora 20 línguas. Segue a do teu telemóvel, ou podes escolher uma nas Definições.
+• O progresso de uma build já não desaparece nem mostra uma falha falsa quando a ligação cai.
+• A app volta a ligar-se mais depressa quando regressas a ela.
+• A tua lista de projetos continua no ecrã mesmo sem acesso ao servidor.
+• Os textos longos e as letras grandes cabem em todos os ecrãs.
+• Melhorias no início de sessão, na repetição do envio e em muitos pormenores.

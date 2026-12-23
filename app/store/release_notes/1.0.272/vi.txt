@@ -1,0 +1,6 @@
+• Ứng dụng nay có 20 ngôn ngữ. Ứng dụng theo ngôn ngữ điện thoại, hoặc bạn có thể chọn trong Cài đặt.
+• Tiến độ build không còn biến mất hay báo thất bại sai khi mất kết nối.
+• Ứng dụng kết nối lại nhanh hơn khi bạn quay lại.
+• Danh sách dự án vẫn hiển thị dù không kết nối được máy chủ.
+• Văn bản dài và cỡ chữ lớn nay vừa với mọi màn hình.
+• Sửa đăng nhập, tải lên lại và nhiều chi tiết nhỏ.

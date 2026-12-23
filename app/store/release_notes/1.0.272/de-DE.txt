@@ -1,0 +1,6 @@
+• Die App spricht jetzt 20 Sprachen. Sie folgt deinem Handy, oder du wählst eine in den Einstellungen.
+• Der Build-Fortschritt verschwindet nicht mehr und zeigt keinen falschen Fehler, wenn die Verbindung abbricht.
+• Die App verbindet sich schneller wieder, wenn du zurückkommst.
+• Deine Projekte bleiben sichtbar, auch wenn der Server nicht erreichbar ist.
+• Lange Texte und große Schrift passen auf jeden Bildschirm.
+• Anmeldung, erneuter Upload und viele Kleinigkeiten verbessert.

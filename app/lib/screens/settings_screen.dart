@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../services/apple_auth_service.dart';
 import '../config.dart';
 import '../services/api_service.dart';
+import '../services/app_state.dart';
 import '../services/auth_service.dart';
 import '../services/billing_service.dart';
 import '../services/locale_service.dart';
@@ -22,6 +24,7 @@ import '../services/user_session.dart';
 import 'users_screen.dart';
 import '../widgets/settings/server_config_section.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/l10n_labels.dart';
 import '../widgets/app_toast.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -171,11 +174,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  /// The app now talks to another server or with another key: fetch its data
+  /// and the settings shown on this page.
+  void _onServerChanged() {
+    unawaited(context.read<AppState>().loadApps());
+    unawaited(_loadPlatforms());
+  }
+
+  Future<void> _refreshPage() async {
+    unawaited(UserSession.instance.refresh());
+    await _loadPlatforms();
+  }
+
   Future<void> _saveUrl() async {
     final url = _urlController.text.trim();
     if (url.isEmpty) return;
+    if (url == AppConfig.baseUrl) {
+      AppToast.of(context).show(l10n.apiUrlSaved);
+      return;
+    }
     await AppConfig.setBaseUrl(url);
     if (mounted) {
+      _onServerChanged();
       setState(() => _connectionResult = null);
       AppToast.of(context).show(l10n.apiUrlSaved);
     }
@@ -187,7 +207,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _testing = true;
       _connectionResult = null;
     });
-    final result = await ApiService.healthCheck();
+    // The address in the field, saved or not: that is what the button is for.
+    final result = await ApiService.canReach(_urlController.text);
     if (mounted) {
       setState(() {
         _testing = false;
@@ -195,7 +216,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       });
       AppToast.of(context).show(
         result ? l10n.connectedSuccessfully : l10n.connectionFailed,
-        error: true,
+        error: !result,
       );
     }
   }
@@ -207,7 +228,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(title: Text(l10n.settings)),
       body: RefreshIndicator(
         color: AppColors.accent,
-        onRefresh: () async {},
+        onRefresh: _refreshPage,
         child: ListView(
           padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomPadding),
           children: [
@@ -226,13 +247,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Icon(Icons.account_circle, color: AppColors.info),
                         SizedBox(width: 8),
-                        Text(
+                        Flexible(child: Text(
                           l10n.googleAccount,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
-                        ),
+                        )),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -329,13 +350,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Icon(Icons.cloud, color: AppColors.info),
                         SizedBox(width: 8),
-                        Text(
+                        Flexible(child: Text(
                           l10n.apiConnection,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
-                        ),
+                        )),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -434,13 +455,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           Icon(Icons.favorite, color: AppColors.accent),
                           SizedBox(width: 8),
-                          Text(
+                          Flexible(child: Text(
                             l10n.supportDevelopment,
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                             ),
-                          ),
+                          )),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -513,7 +534,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Icon(Icons.storefront, color: AppColors.accent),
                         const SizedBox(width: 8),
-                        Text(l10n.storesTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        Flexible(child: Text(l10n.storesTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -550,13 +571,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Icon(Icons.palette, color: AppColors.accent),
                         SizedBox(width: 8),
-                        Text(
+                        Flexible(child: Text(
                           l10n.display,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
-                        ),
+                        )),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -574,7 +595,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       activeTrackColor: AppColors.accent,
                       onChanged: (value) async {
                         await AppConfig.setShowAppIcons(value);
-                        setState(() {});
+                        if (mounted) setState(() {});
                       },
                     ),
                   ],
@@ -594,13 +615,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Icon(Icons.feedback_outlined, color: AppColors.accent),
                         const SizedBox(width: 8),
-                        Text(
+                        Flexible(child: Text(
                           l10n.feedback,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
-                        ),
+                        )),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -662,13 +683,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Icon(Icons.info_outline, color: AppColors.accent),
                         SizedBox(width: 8),
-                        Text(
+                        Flexible(child: Text(
                           l10n.about,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
-                        ),
+                        )),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -767,13 +788,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       color: AppColors.accent,
                     ),
                     const SizedBox(width: 8),
-                    Text(
+                    Flexible(child: Text(
                       l10n.agbAccountTitle,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),
-                    ),
+                    )),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -822,11 +843,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: _serverRunning ? AppColors.success : Colors.grey,
                 ),
                 const SizedBox(width: 8),
-                Text(
+                Expanded(child: Text(
                   l10n.server,
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const Spacer(),
+                )),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -888,10 +908,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   Icon(Icons.cloud_sync, color: AppColors.info),
                   SizedBox(width: 8),
-                  Text(
+                  Flexible(child: Text(
                     l10n.serverConnection,
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
+                  )),
                 ],
               ),
               const SizedBox(height: 12),
@@ -1267,6 +1287,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _workerUrlController.text = AppConfig.workerUrl;
       _urlController.text = AppConfig.baseUrl;
       setState(() => _editingWorkerUrl = false);
+      _onServerChanged();
       AppToast.of(context).show(l10n.pairedSuccessfully);
     } else {
       AppToast.of(context).show(l10n.invalidQrData, error: true);
@@ -1277,7 +1298,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final url = _workerUrlController.text.trim();
     if (url.isEmpty) return;
     await AppConfig.setWorkerUrl(url);
+    // On a phone this address is the connection itself; saving it alone
+    // changed nothing.
+    if (!_isDesktop) await AppConfig.setBaseUrl(url);
     if (mounted) {
+      if (!_isDesktop) {
+        _urlController.text = AppConfig.baseUrl;
+        _onServerChanged();
+      }
       setState(() => _editingWorkerUrl = false);
       AppToast.of(context).show(l10n.workerUrlSaved);
     }
@@ -1290,7 +1318,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: TextStyle(color: Colors.grey.shade400)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
+          Flexible(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w500))),
         ],
       ),
     );
@@ -1311,10 +1339,10 @@ class _ThemePickerSection extends StatelessWidget {
               children: [
                 Icon(Icons.palette, color: AppColors.accent),
                 const SizedBox(width: 8),
-                Text(
+                Flexible(child: Text(
                   l10n.theme,
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                )),
               ],
             ),
             const SizedBox(height: 12),
@@ -1391,7 +1419,11 @@ class _ThemePickerTile extends StatelessWidget {
                 ),
                 const Spacer(),
                 Text(
-                  palette.displayName,
+                  themeName(
+                    AppLocalizations.of(context)!,
+                    palette.key,
+                    palette.displayName,
+                  ),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -1442,16 +1474,6 @@ class _ThemePickerTile extends StatelessWidget {
 }
 
 class _LanguagePickerSection extends StatelessWidget {
-  static const _options = <_LangOption>[
-    _LangOption('en', 'English'),
-    _LangOption('tr', 'Türkçe'),
-    _LangOption('es', 'Español'),
-    _LangOption('pt', 'Português'),
-    _LangOption('fr', 'Français'),
-    _LangOption('de', 'Deutsch'),
-    _LangOption('ja', '日本語'),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -1465,23 +1487,22 @@ class _LanguagePickerSection extends StatelessWidget {
               children: [
                 Icon(Icons.language, color: AppColors.info),
                 const SizedBox(width: 8),
-                Text(
+                Flexible(child: Text(
                   l10n.language,
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                )),
               ],
             ),
             const SizedBox(height: 8),
             ListenableBuilder(
               listenable: LocaleService.instance,
               builder: (context, _) {
-                final activeCode =
-                    LocaleService.instance.currentLocale.languageCode;
+                final active = LocaleService.instance.currentLocale;
                 return Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final opt in _options)
+                    for (final locale in LocaleService.supportedLocales)
                       ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 48),
                         child: ChoiceChip(
@@ -1491,15 +1512,13 @@ class _LanguagePickerSection extends StatelessWidget {
                               horizontal: 4,
                             ),
                             child: Text(
-                              opt.label,
+                              LocaleService.nameOf(locale),
                               style: const TextStyle(fontSize: 14),
                             ),
                           ),
-                          selected: opt.code == activeCode,
+                          selected: locale == active,
                           onSelected:
-                              (_) => LocaleService.instance.setLocale(
-                                Locale(opt.code),
-                              ),
+                              (_) => LocaleService.instance.setLocale(locale),
                         ),
                       ),
                   ],
@@ -1511,12 +1530,6 @@ class _LanguagePickerSection extends StatelessWidget {
       ),
     );
   }
-}
-
-class _LangOption {
-  final String code;
-  final String label;
-  const _LangOption(this.code, this.label);
 }
 
 /// Full-screen QR scanner for pairing.
@@ -1620,13 +1633,13 @@ class _AppleAccountCardState extends State<_AppleAccountCard> {
                     children: [
                       const Icon(Icons.apple),
                       const SizedBox(width: 8),
-                      Text(
+                      Flexible(child: Text(
                         l10n.appleAccount,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),
-                      ),
+                      )),
                     ],
                   ),
                   const SizedBox(height: 6),

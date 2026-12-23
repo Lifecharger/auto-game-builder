@@ -70,13 +70,13 @@ class BrainstormSheet {
                           size: 24,
                         ),
                         const SizedBox(width: 8),
-                        Text(
+                        Flexible(child: Text(
                           l10n.brainstormNewGame,
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
                           ),
-                        ),
+                        )),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -183,7 +183,11 @@ class BrainstormSheet {
                                         name: name,
                                       );
                                   if (!ctx.mounted) return;
-                                  Navigator.pop(ctx);
+                                  if (result.ok) {
+                                    Navigator.pop(ctx);
+                                  } else {
+                                    setSheetState(() => submitting = false);
+                                  }
                                   if (result.ok) {
                                     final msg =
                                         result.data?['message'] ??

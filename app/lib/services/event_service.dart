@@ -42,13 +42,26 @@ class EventService {
   final List<_PendingEvent> _queue = [];
   bool _draining = false;
 
+  /// Which connection attempt is the current one. An older attempt that is
+  /// still waiting for its answer sees that it was overtaken and gives up.
+  int _attempt = 0;
+
   void start() {
     _stopped = false;
+    _reconnectTimer?.cancel();
     _connect();
+  }
+
+  /// Opens a fresh connection right away (the app came back to the front).
+  void reconnectNow() {
+    if (_stopped) return;
+    _backoffSeconds = 1;
+    start();
   }
 
   void stop() {
     _stopped = true;
+    _attempt++;
     _reconnectTimer?.cancel();
     _ackTimer?.cancel();
     _refreshTimer?.cancel();
@@ -67,8 +80,12 @@ class EventService {
       return;
     }
 
+    final attempt = ++_attempt;
+    bool overtaken() => _stopped || attempt != _attempt;
+    unawaited(_sub?.cancel());
+    _sub = null;
     _client?.close();
-    _client = http.Client();
+    final client = _client = http.Client();
 
     try {
       final clientId = await _ensureClientId();
@@ -88,7 +105,13 @@ class EventService {
         req.headers['X-API-Key'] = AppConfig.apiKey;
       }
 
-      final resp = await _client!.send(req);
+      final resp = await client
+          .send(req)
+          .timeout(const Duration(seconds: AppConfig.eventConnectTimeoutSeconds));
+      if (overtaken()) {
+        client.close();
+        return;
+      }
       if (resp.statusCode != 200) {
         debugPrint('EventService: /api/events returned ${resp.statusCode}');
         _scheduleReconnect();
@@ -100,6 +123,7 @@ class EventService {
 
       final buffer = StringBuffer();
       _sub = resp.stream
+          .timeout(const Duration(seconds: AppConfig.eventIdleTimeoutSeconds))
           .transform(utf8.decoder)
           .transform(const LineSplitter())
           .listen(
@@ -116,16 +140,19 @@ class EventService {
         },
         onError: (err) {
           debugPrint('EventService: stream error $err');
+          if (overtaken()) return;
           _scheduleReconnect();
         },
         onDone: () {
           debugPrint('EventService: stream closed');
+          if (overtaken()) return;
           _scheduleReconnect();
         },
         cancelOnError: true,
       );
     } catch (e) {
       debugPrint('EventService: connect failed $e');
+      if (overtaken()) return;
       _scheduleReconnect();
     }
   }
@@ -277,7 +304,7 @@ class EventService {
           if (AppConfig.apiKey.isNotEmpty) 'X-API-Key': AppConfig.apiKey,
         },
         body: body,
-      );
+      ).timeout(const Duration(seconds: AppConfig.eventConnectTimeoutSeconds));
       if (resp.statusCode != 200) {
         debugPrint('EventService: ack returned ${resp.statusCode}');
       }

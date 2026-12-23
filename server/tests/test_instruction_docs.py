@@ -36,7 +36,7 @@ class InstructionDocs(unittest.TestCase):
             'threading': types.SimpleNamespace(Thread=CapturedThread),
             '_get_tool_paths': lambda: {'claude_bin': 'fixture-cli', 'bash_exe': 'fixture-shell'},
         }
-        extract(ROOT / 'api/server.py', {'get_agents_md', 'update_agents_md', '_write_instruction_doc', 'enhance_doc'}, self.env)
+        extract(ROOT / 'api/server.py', {'get_agents_md', 'update_agents_md', '_write_instruction_doc', '_enhanced_text', 'enhance_doc'}, self.env)
         (self.path / 'CLAUDE.md').write_text('Original Claude instructions', encoding='utf-8')
 
     def test_missing_read_and_utf8_save_leave_claude_unchanged(self):
@@ -79,7 +79,7 @@ class InstructionDocs(unittest.TestCase):
         def communicate(input, **kw):
             prompts.append(input.decode('utf-8'))
             return json.dumps({'result': enhanced}).encode('utf-8'), None
-        with patch.object(subprocess, 'Popen', return_value=types.SimpleNamespace(communicate=communicate)):
+        with patch.object(subprocess, 'Popen', return_value=types.SimpleNamespace(communicate=communicate, returncode=0)):
             self.workers[0]()
         self.assertIn('Current AGENTS.md:', prompts[0])
         self.assertNotIn('Current CLAUDE.md:', prompts[0])

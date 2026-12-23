@@ -1,0 +1,6 @@
+• De app spreekt nu 20 talen. Hij volgt je telefoon, of je kiest er een in Instellingen.
+• De voortgang van een build verdwijnt niet meer en toont geen valse fout als de verbinding wegvalt.
+• De app maakt sneller weer verbinding als je terugkomt.
+• Je projectlijst blijft in beeld, ook als de server onbereikbaar is.
+• Lange teksten en grote letters passen nu op elk scherm.
+• Inloggen, opnieuw uploaden en veel kleine dingen verbeterd.

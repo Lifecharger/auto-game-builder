@@ -10,6 +10,7 @@ import '../services/app_state.dart';
 import '../services/user_session.dart';
 import '../theme.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/l10n_labels.dart';
 import '../widgets/app_toast.dart';
 
 /// In-game bug reports / suggestions. Lives in the Reports & Logs tab. Reports
@@ -56,10 +57,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _loading = true;
         _error = null;
       });
+    final asked = _filter;
     final result = await ApiService.getReports(
-      status: (_filter == 'all' || _filter == 'games') ? null : _filter,
+      status: (asked == 'all' || asked == 'games') ? null : asked,
     );
-    if (!mounted) return;
+    // Another filter was chosen while this answer was on its way.
+    if (!mounted || asked != _filter) return;
     if (result.ok) {
       setState(() {
         _reports =
@@ -70,7 +73,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         _loading = false;
         _error = null;
       });
-    } else {
+    } else if (!silent) {
       setState(() {
         _loading = false;
         _error = result.error;
@@ -90,7 +93,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       );
       await _load(silent: true);
     } else {
-      messenger.show(result.error ?? l10n.pullFailed);
+      messenger.show(result.error ?? l10n.pullFailed, error: true);
     }
   }
 
@@ -101,7 +104,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (result.ok) {
       await _load(silent: true);
     } else {
-      messenger.show(result.error ?? l10n.updateFailed);
+      messenger.show(result.error ?? l10n.updateFailed, error: true);
     }
   }
 
@@ -132,7 +135,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (result.ok) {
       await _load(silent: true);
     } else {
-      messenger.show(result.error ?? l10n.deleteFailed);
+      messenger.show(result.error ?? l10n.deleteFailed, error: true);
     }
   }
 
@@ -149,6 +152,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         children: [
           Expanded(
             child: SegmentedButton<String>(
+              showSelectedIcon: false,
               style: const ButtonStyle(visualDensity: VisualDensity.compact),
               segments: [
                 ButtonSegment(value: 'open', label: Text(l10n.filterOpen)),
@@ -158,7 +162,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ],
               selected: {_filter},
               onSelectionChanged: (s) {
-                setState(() => _filter = s.first);
+                setState(() {
+                  _filter = s.first;
+                  _reports = const [];
+                });
                 _load();
               },
             ),
@@ -226,7 +233,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
         children: [
           Icon(icon, size: 48, color: Colors.grey),
           const SizedBox(height: 12),
-          Text(text, style: const TextStyle(color: Colors.grey)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.grey),
+            ),
+          ),
           if (action != null) ...[
             const SizedBox(height: 12),
             TextButton(onPressed: action, child: Text(l10n.retry)),
@@ -404,7 +418,7 @@ class _ReportCard extends StatelessWidget {
   /// The reporter's reply address with a Reply button (opens the mail app
   /// with the address, a subject naming the app and the report quoted).
   /// Nothing when the reporter stayed anonymous.
-  Widget _contact(AppLocalizations l10n) {
+  Widget _contact(BuildContext context, AppLocalizations l10n) {
     final email = report.contactEmail;
     if (email.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -423,14 +437,22 @@ class _ReportCard extends StatelessWidget {
           ),
           TextButton.icon(
             key: Key('report_reply_${report.id}'),
-            onPressed:
-                () => launchUrl(
+            onPressed: () async {
+              final toast = AppToast.of(context);
+              var opened = false;
+              try {
+                opened = await launchUrl(
                   ReportCardLinks.replyUri(
                     report,
                     l10n.reportReplySubject(report.appLabel),
                   ),
                   mode: LaunchMode.externalApplication,
-                ),
+                );
+              } catch (e) {
+                debugPrint('Mail app did not open: $e');
+              }
+              if (!opened) toast.show(l10n.couldNotOpenLink, error: true);
+            },
             icon: const Icon(Icons.reply, size: 16),
             label: Text(l10n.reportReply),
           ),
@@ -448,7 +470,7 @@ class _ReportCard extends StatelessWidget {
     if (d.inHours < 1) return l10n.timeMinutesAgo(d.inMinutes);
     if (d.inDays < 1) return l10n.timeHoursAgo(d.inHours);
     if (d.inDays < 7) return l10n.timeDaysAgo(d.inDays);
-    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+    return shortDate(l10n, dt);
   }
 
   @override
@@ -509,30 +531,33 @@ class _ReportCard extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 8),
-              _contact(l10n),
+              _contact(context, l10n),
               _deviceInfo(),
               Row(
                 children: [
-                  Text(
+                  Expanded(child: Text(
                     [
                       if (report.platform.isNotEmpty) report.platform,
                       if (report.appVersion.isNotEmpty)
                         l10n.versionWithNumber(report.appVersion),
                     ].join(' · '),
                     style: const TextStyle(color: Colors.grey, fontSize: 11),
-                  ),
-                  const Spacer(),
+                  )),
                   if (closed)
-                    TextButton.icon(
-                      onPressed: onReopen,
-                      icon: const Icon(Icons.refresh, size: 16),
-                      label: Text(l10n.reopen),
+                    Flexible(
+                      child: TextButton.icon(
+                        onPressed: onReopen,
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: Text(l10n.reopen),
+                      ),
                     )
                   else
-                    TextButton.icon(
-                      onPressed: onClose,
-                      icon: const Icon(Icons.check_circle_outline, size: 16),
-                      label: Text(l10n.close),
+                    Flexible(
+                      child: TextButton.icon(
+                        onPressed: onClose,
+                        icon: const Icon(Icons.check_circle_outline, size: 16),
+                        label: Text(l10n.close),
+                      ),
                     ),
                   IconButton(
                     tooltip: l10n.delete,
@@ -575,6 +600,12 @@ class _Thumb extends StatelessWidget {
                       url,
                       headers: headers,
                       fit: BoxFit.contain,
+                      errorBuilder:
+                          (_, _, _) => const Icon(
+                            Icons.broken_image,
+                            color: Colors.grey,
+                            size: 48,
+                          ),
                     ),
                   ),
                 ),

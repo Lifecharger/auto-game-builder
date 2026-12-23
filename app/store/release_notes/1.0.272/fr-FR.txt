@@ -1,0 +1,6 @@
+• L'app parle désormais 20 langues. Elle suit celle de votre téléphone, ou vous en choisissez une dans les Réglages.
+• La progression d'un build ne disparaît plus et n'affiche plus de faux échec si la connexion se coupe.
+• L'app se reconnecte plus vite à votre retour.
+• Vos projets restent affichés même si le serveur est injoignable.
+• Les textes longs et les grandes polices tiennent sur tous les écrans.
+• Connexion, nouvel envoi et de nombreux détails corrigés.
