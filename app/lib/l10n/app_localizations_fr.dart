@@ -3049,4 +3049,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get themePink => 'Rose';
+
+  @override
+  String get filterRobots => 'Robots';
+
+  @override
+  String get reportTagRobot => 'Robot de test';
+
+  @override
+  String get reportTagTestBuild => 'Version de test';
 }

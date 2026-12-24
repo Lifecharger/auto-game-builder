@@ -2945,4 +2945,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get themePink => 'ピンク';
+
+  @override
+  String get filterRobots => 'ロボット';
+
+  @override
+  String get reportTagRobot => 'テストロボット';
+
+  @override
+  String get reportTagTestBuild => 'テストビルド';
 }

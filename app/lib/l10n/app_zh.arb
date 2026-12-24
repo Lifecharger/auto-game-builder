@@ -862,5 +862,8 @@
   "openGooglePlay": "開啟 Google Play",
   "themeNavy": "海軍藍",
   "themeLight": "淺色",
-  "themePink": "粉紅"
+  "themePink": "粉紅",
+  "filterRobots": "機器人",
+  "reportTagRobot": "測試機器人",
+  "reportTagTestBuild": "測試版本"
 }

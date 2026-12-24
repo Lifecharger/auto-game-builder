@@ -3018,4 +3018,13 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get themePink => 'Merah muda';
+
+  @override
+  String get filterRobots => 'Robot';
+
+  @override
+  String get reportTagRobot => 'Robot penguji';
+
+  @override
+  String get reportTagTestBuild => 'Build uji';
 }

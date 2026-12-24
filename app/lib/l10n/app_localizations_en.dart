@@ -3003,4 +3003,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themePink => 'Pink';
+
+  @override
+  String get filterRobots => 'Robots';
+
+  @override
+  String get reportTagRobot => 'Test robot';
+
+  @override
+  String get reportTagTestBuild => 'Test build';
 }

@@ -366,7 +366,7 @@ class PromoteTest(unittest.TestCase):
 
     def test_promote_levels_the_tracks_below_the_target(self):
         api = self._api()
-        res = ss.promote_play(api, "com.example.game", "internal", "production", level_lower=True)
+        res = ss.promote_play(lambda: api, "com.example.game", "internal", "production", level_lower=True)
         self.assertEqual(api.codes("production"), [23])
         self.assertEqual(api.live["alpha"], [rel(23, name="23 (1.0.22)", releaseNotes=self.NOTES)])
         self.assertEqual(api.live["beta"], [])
@@ -377,32 +377,32 @@ class PromoteTest(unittest.TestCase):
 
     def test_staged_rollout_levels_lower_tracks_as_completed(self):
         api = self._api()
-        ss.promote_play(api, "com.example.game", "internal", "production", rollout=0.2, level_lower=True)
+        ss.promote_play(lambda: api, "com.example.game", "internal", "production", rollout=0.2, level_lower=True)
         self.assertEqual(api.statuses("production"), ["inProgress"])
         self.assertEqual(api.statuses("alpha"), ["completed"])
         self.assertNotIn("userFraction", api.live["alpha"][0])
 
     def test_switch_off_promotes_only(self):
         api = self._api()
-        res = ss.promote_play(api, "com.example.game", "internal", "production", level_lower=False)
+        res = ss.promote_play(lambda: api, "com.example.game", "internal", "production", level_lower=False)
         self.assertEqual(api.codes("alpha"), [20])
         self.assertEqual(res["levelled"], [])
 
     def test_promote_reads_the_switch(self):
         api = self._api()
         with mock.patch.object(pl, "enabled", return_value=False):
-            ss.promote_play(api, "com.example.game", "internal", "production")
+            ss.promote_play(lambda: api, "com.example.game", "internal", "production")
         self.assertEqual(api.codes("alpha"), [20])
         api = self._api()
         with mock.patch.object(pl, "enabled", return_value=True):
-            ss.promote_play(api, "com.example.game", "internal", "production")
+            ss.promote_play(lambda: api, "com.example.game", "internal", "production")
         self.assertEqual(api.codes("alpha"), [23])
 
     def test_refused_promote_commit_undoes_lower_tracks(self):
         api = self._api()
         api.commit_error = lambda edit: (
             RuntimeError("alpha is locked") if edit["alpha"][0]["versionCodes"] != ["20"] else None)
-        res = ss.promote_play(api, "com.example.game", "internal", "production", level_lower=True)
+        res = ss.promote_play(lambda: api, "com.example.game", "internal", "production", level_lower=True)
         self.assertEqual(api.codes("production"), [23])
         self.assertEqual(api.codes("alpha"), [20])
         self.assertIn("alpha is locked", res["levelling"])

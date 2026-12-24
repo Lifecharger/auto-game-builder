@@ -1777,5 +1777,8 @@
   "openGooglePlay": "Open Google Play",
   "themeNavy": "Navy",
   "themeLight": "Light",
-  "themePink": "Pink"
+  "themePink": "Pink",
+  "filterRobots": "Robots",
+  "reportTagRobot": "Test robot",
+  "reportTagTestBuild": "Test build"
 }

@@ -862,5 +862,8 @@
   "openGooglePlay": "Google Play 열기",
   "themeNavy": "네이비",
   "themeLight": "라이트",
-  "themePink": "핑크"
+  "themePink": "핑크",
+  "filterRobots": "로봇",
+  "reportTagRobot": "테스트 로봇",
+  "reportTagTestBuild": "테스트 빌드"
 }

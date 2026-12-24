@@ -405,6 +405,9 @@ class ApiService {
   /// Play: copy the live release of [fromTrack] to [toTrack] (no rebuild).
   /// Apple: attach a processed TestFlight build ([buildId] or the highest) to
   /// the App Store version. Never submits for review.
+  ///
+  /// The release gate can take many minutes, so a Play promotion runs on the
+  /// server and is followed here. An older server answers when it is done.
   static Future<ApiResult<Map<String, dynamic>>> promote(
     int appId, {
     required String store,
@@ -423,9 +426,14 @@ class ApiService {
               'from': fromTrack,
               'to': toTrack,
               if (buildId != null) 'build_id': buildId,
+              if (store == 'play') 'background': true,
             }),
           )
           .timeout(const Duration(seconds: 90));
+      if (response.statusCode == 202) {
+        final id = (jsonDecode(response.body) as Map<String, dynamic>)['promotion_id'] as int;
+        return await _followPromotion(appId, id, action);
+      }
       if (response.statusCode == 200) {
         return _done(action, ApiResult.success(jsonDecode(response.body) as Map<String, dynamic>));
       }
@@ -434,6 +442,50 @@ class ApiService {
       return ApiResult.failure(_friendlyError(e, action: action));
     }
   }
+
+  /// Waits for a promotion that runs on the server. A lost connection does not
+  /// end it, so a few failed reads in a row are allowed.
+  static Future<ApiResult<Map<String, dynamic>>> _followPromotion(
+      int appId, int promotionId, String action) async {
+    var failedReads = 0;
+    while (true) {
+      await Future<void>.delayed(promotionPollInterval);
+      Map? row;
+      try {
+        final response = await http
+            .get(Uri.parse('$_base/api/apps/$appId/promotions'), headers: _headers)
+            .timeout(const Duration(seconds: 30));
+        if (response.statusCode != 200) {
+          if (++failedReads >= 10) return ApiResult.failure(_detailOrHttpError(response, action: action));
+          continue;
+        }
+        row = (jsonDecode(response.body) as List)
+            .cast<Map>()
+            .where((r) => r['id'] == promotionId)
+            .firstOrNull;
+        failedReads = 0;
+      } catch (e) {
+        if (++failedReads >= 10) return ApiResult.failure(_friendlyError(e, action: action));
+        continue;
+      }
+      if (row == null) return ApiResult.failure(_httpError(404));
+      if (row['status'] == 'running') continue;
+      if (row['status'] != 'ok') {
+        Usage.fail(action, 'server_error');
+        return ApiResult.failure('${row['error']}');
+      }
+      final fresh = await refreshStoreStatus(appId);
+      return _done(action, ApiResult.success({
+        'ok': true,
+        'result': {'version': row['version']},
+        if (fresh.ok) 'store_status': fresh.data,
+      }));
+    }
+  }
+
+  /// Pause between two looks at a running promotion; tests shorten it.
+  @visibleForTesting
+  static Duration promotionPollInterval = const Duration(seconds: 5);
 
   /// Apple: submit the App Store version for review. Only ever called after
   /// the owner confirmed it in a dialog.

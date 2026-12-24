@@ -3016,4 +3016,13 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get themePink => 'Pembe';
+
+  @override
+  String get filterRobots => 'Robotlar';
+
+  @override
+  String get reportTagRobot => 'Test robotu';
+
+  @override
+  String get reportTagTestBuild => 'Test sürümü';
 }

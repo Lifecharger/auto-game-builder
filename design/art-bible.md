@@ -65,6 +65,7 @@ Every state has one colour everywhere, so the user need not read the word.
 | Message | `AppToast`: near the top under the status bar, 2 to 4 seconds, blocks no tap | `app/lib/widgets/app_toast.dart` |
 
 - Material 3. No own shadows, no gradients.
+- The Android navigation bar has the colour of the app's bottom bar and matching icons on every page (`widgets/system_bars.dart`); never the system's grey veil.
 - Nothing to read or tap under the status or navigation bar. Touch targets are at least 48 dp. Everything works at 360 dp width in portrait.
 - Every list has four states: loading, empty (with a hint what to do), error (with Retry), content. Old content stays visible while it refreshes.
 - Deleting, production and "send to review" always ask first; the dangerous button uses `error`.

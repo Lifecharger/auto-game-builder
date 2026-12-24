@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sys
 import tempfile
+import threading
 import types
 import unittest
 from pathlib import Path
@@ -249,7 +250,7 @@ class PlayTest(unittest.TestCase):
 
     def test_promote_copies_codes_and_commits(self):
         play = FakePlay(dict(self.TRACKS))
-        res = ss.promote_play(play, "com.example.game", "internal", "production")
+        res = ss.promote_play(lambda: play, "com.example.game", "internal", "production")
         upd = next(c for c in play.calls if c[0] == "tracks.update")
         self.assertEqual(upd[1], "production")
         rel = upd[2]["releases"][0]
@@ -261,7 +262,7 @@ class PlayTest(unittest.TestCase):
 
     def test_staged_rollout(self):
         play = FakePlay(dict(self.TRACKS))
-        res = ss.promote_play(play, "com.example.game", "internal", "production", rollout=0.2)
+        res = ss.promote_play(lambda: play, "com.example.game", "internal", "production", rollout=0.2)
         rel = next(c for c in play.calls if c[0] == "tracks.update")[2]["releases"][0]
         self.assertEqual((rel["status"], rel["userFraction"]), ("inProgress", 0.2))
         self.assertEqual(res["status"], "inProgress")
@@ -269,7 +270,7 @@ class PlayTest(unittest.TestCase):
     def test_promote_without_live_release_fails_and_discards_edit(self):
         play = FakePlay(dict(self.TRACKS))
         with self.assertRaises(ValueError):
-            ss.promote_play(play, "com.example.game", "alpha", "production")
+            ss.promote_play(lambda: play, "com.example.game", "alpha", "production")
         names = [c[0] for c in play.calls]
         self.assertNotIn("commit", names)
         self.assertIn("delete", names)
@@ -278,7 +279,7 @@ class PlayTest(unittest.TestCase):
         play = FakePlay(dict(self.TRACKS))
         play.fail_update = RuntimeError("Version code 172 is already used")
         with self.assertRaises(RuntimeError):
-            ss.promote_play(play, "com.example.game", "internal", "production")
+            ss.promote_play(lambda: play, "com.example.game", "internal", "production")
         self.assertNotIn("commit", [c[0] for c in play.calls])
 
 
@@ -527,6 +528,29 @@ class ApiTest(unittest.TestCase):
         self.assertIn("commit", [c[0] for c in self.play.calls])
         st, hist = self.call("GET", f"/api/apps/{self.app_id}/promotions")
         self.assertEqual(hist[0]["to_track"], "production")
+
+    def test_promote_in_the_background_answers_202_and_a_second_one_409(self):
+        go = threading.Event()
+        self.addCleanup(go.set)
+        svc = self.server.app.state.store_status
+        svc._release_gate = lambda app, codes: go.wait(10)
+        path, body = f"/api/apps/{self.app_id}/promote", {"store": "play", "background": True}
+        st, res = self.call("POST", path, body=body)
+        self.assertEqual((st, res["status"]), (202, "running"))
+        for again in (body, {"store": "play"}):
+            st, refused = self.call("POST", path, body=again)
+            self.assertEqual(st, 409)
+            self.assertIn("already running", refused["detail"])
+        st, hist = self.call("GET", f"/api/apps/{self.app_id}/promotions")
+        self.assertEqual([(h["id"], h["status"]) for h in hist], [(res["promotion_id"], "running")])
+        go.set()
+        for t in threading.enumerate():
+            if t.name == f"promote-{self.app_id}":
+                t.join(10)
+        st, hist = self.call("GET", f"/api/apps/{self.app_id}/promotions")
+        self.assertEqual(hist[-1]["status"], "ok")
+        st, _ = self.call("POST", path, body={"store": "play", "from": "nightly", "background": True})
+        self.assertEqual(st, 400)
 
     def test_attach_route_never_submits(self):
         st, res = self.call("POST", f"/api/apps/{self.app_id}/promote", body={"store": "apple"})

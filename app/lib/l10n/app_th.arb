@@ -862,5 +862,8 @@
   "openGooglePlay": "เปิด Google Play",
   "themeNavy": "กรมท่า",
   "themeLight": "สว่าง",
-  "themePink": "ชมพู"
+  "themePink": "ชมพู",
+  "filterRobots": "หุ่นยนต์",
+  "reportTagRobot": "หุ่นยนต์ทดสอบ",
+  "reportTagTestBuild": "บิลด์ทดสอบ"
 }

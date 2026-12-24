@@ -3032,4 +3032,13 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get themePink => 'Różowy';
+
+  @override
+  String get filterRobots => 'Roboty';
+
+  @override
+  String get reportTagRobot => 'Robot testowy';
+
+  @override
+  String get reportTagTestBuild => 'Wersja testowa';
 }

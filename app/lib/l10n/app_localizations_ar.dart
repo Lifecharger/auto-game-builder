@@ -2994,4 +2994,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get themePink => 'وردي';
+
+  @override
+  String get filterRobots => 'روبوتات';
+
+  @override
+  String get reportTagRobot => 'روبوت اختبار';
+
+  @override
+  String get reportTagTestBuild => 'نسخة اختبارية';
 }

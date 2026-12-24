@@ -5320,6 +5320,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pink'**
   String get themePink;
+
+  /// No description provided for @filterRobots.
+  ///
+  /// In en, this message translates to:
+  /// **'Robots'**
+  String get filterRobots;
+
+  /// No description provided for @reportTagRobot.
+  ///
+  /// In en, this message translates to:
+  /// **'Test robot'**
+  String get reportTagRobot;
+
+  /// No description provided for @reportTagTestBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Test build'**
+  String get reportTagTestBuild;
 }
 
 class _AppLocalizationsDelegate

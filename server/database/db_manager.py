@@ -438,17 +438,25 @@ class DBManager:
         conn = self._get_conn()
         return conn.execute("SELECT 1 FROM reports WHERE id=?", (report_id,)).fetchone() is not None
 
+    @staticmethod
+    def _report_filter(status: Optional[str], params: list) -> str:
+        if not status or status == "all":
+            return ""
+        if status == "robots":
+            return " AND r.robot=1"
+        params.append(status)
+        return " AND r.status=?" + (" AND r.robot=0" if status == "open" else "")
+
     def get_reports(self, status: Optional[str] = None, owner_user_id: Optional[int] = None) -> list[dict]:
-        """`owner_user_id` limits the list to reports of that user's apps."""
+        """`status`: open (without test robots), closed, robots, or all.
+        `owner_user_id` limits the list to reports of that user's apps."""
         conn = self._get_conn()
         query = (
             "SELECT r.*, a.name AS app_name FROM reports r "
             "LEFT JOIN apps a ON r.app_id = a.id WHERE 1=1"
         )
         params: list = []
-        if status and status != "all":
-            query += " AND r.status=?"
-            params.append(status)
+        query += self._report_filter(status, params)
         if owner_user_id is not None:
             query += " AND a.owner_user_id=?"
             params.append(owner_user_id)
@@ -482,9 +490,7 @@ class DBManager:
         conn = self._get_conn()
         query = "SELECT COUNT(*) FROM reports r LEFT JOIN apps a ON r.app_id = a.id WHERE 1=1"
         params: list = []
-        if status and status != "all":
-            query += " AND r.status=?"
-            params.append(status)
+        query += self._report_filter(status, params)
         if owner_user_id is not None:
             query += " AND a.owner_user_id=?"
             params.append(owner_user_id)
@@ -737,6 +743,21 @@ class DBManager:
         )
         conn.commit()
         return cur.lastrowid
+
+    def update_store_promotion(self, promotion_id: int, **kwargs) -> None:
+        _validate_columns(kwargs.keys())
+        conn = self._get_conn()
+        conn.execute(f"UPDATE store_promotions SET {','.join(f'{c}=?' for c in kwargs)} WHERE id=?",
+                     [*kwargs.values(), promotion_id])
+        conn.commit()
+
+    def fail_running_promotions(self, reason: str) -> int:
+        """At server start: a promotion that was under way has lost its worker."""
+        conn = self._get_conn()
+        cur = conn.execute("UPDATE store_promotions SET status='failed', error=? WHERE status='running'",
+                           (reason,))
+        conn.commit()
+        return cur.rowcount
 
     def get_store_promotions(self, app_id: int, limit: int = 50) -> list[dict]:
         rows = self._get_conn().execute(

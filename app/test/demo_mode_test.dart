@@ -102,6 +102,14 @@ void main() {
       expect(apple.editableVersion, isNull);
     });
 
+    test('the demo robot report is only under Robots', () async {
+      Future<List<String>> ids(String status) async =>
+          (await withAppClient(() => ApiService.getReports(status: status))).data!.map((r) => '${r['id']}').toList();
+      expect(await ids('robots'), ['demo-r4']);
+      expect(await ids('open'), ['demo-r1', 'demo-r2']);
+      expect(await ids('closed'), ['demo-r3']);
+    });
+
     test('a demo deploy starts a simulated build', () async {
       final started = await withAppClient(() => ApiService.deployApp(1, track: 'internal', buildTarget: 'aab', upload: true));
       expect(started.ok, isTrue, reason: started.error);

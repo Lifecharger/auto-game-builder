@@ -177,7 +177,7 @@ class DemoBackend extends http.BaseClient {
       case 'logs':
         return _Res.ok(_logs(int.tryParse(q['app_id'] ?? '')));
       case 'reports':
-        return _routeReports(method, p, b);
+        return _routeReports(method, p, b, q['status']);
       case 'notices':
         return _routeNotices(method, p, b);
       case 'automations':
@@ -620,10 +620,16 @@ class DemoBackend extends http.BaseClient {
 
   // ── Reports, notes, automations, logs ───────────────────────
 
-  _Res _routeReports(String method, List<String> p, Map<String, dynamic> b) {
-    if (p.length == 1) return _Res.ok(_reports);
+  _Res _routeReports(String method, List<String> p, Map<String, dynamic> b, String? status) {
+    List<Map<String, dynamic>> only(String? which) => switch (which) {
+          null || '' || 'all' => _reports,
+          'robots' => _reports.where((r) => r['robot'] == true).toList(),
+          'open' => _reports.where((r) => r['status'] == 'open' && r['robot'] != true).toList(),
+          _ => _reports.where((r) => r['status'] == which).toList(),
+        };
+    if (p.length == 1) return _Res.ok(only(status));
     if (p[1] == 'count') {
-      return _Res.ok({'open': _reports.where((r) => r['status'] == 'open').length, 'total': _reports.length});
+      return _Res.ok({'open': only('open').length, 'robots': only('robots').length, 'total': _reports.length});
     }
     if (p[1] == 'pull') return _Res.ok({'new': 0});
     final r = _reports.where((x) => x['id'] == p[1]).firstOrNull;

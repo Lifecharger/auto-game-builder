@@ -3027,6 +3027,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get themePink => 'Rosa';
+
+  @override
+  String get filterRobots => 'Robôs';
+
+  @override
+  String get reportTagRobot => 'Robô de teste';
+
+  @override
+  String get reportTagTestBuild => 'Versão de teste';
 }
 
 /// The translations for Portuguese, as used in Portugal (`pt_PT`).
@@ -6062,4 +6071,13 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
 
   @override
   String get themePink => 'Rosa';
+
+  @override
+  String get filterRobots => 'Robôs';
+
+  @override
+  String get reportTagRobot => 'Robô de teste';
+
+  @override
+  String get reportTagTestBuild => 'Versão de teste';
 }

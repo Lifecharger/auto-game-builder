@@ -231,7 +231,7 @@ List<DemoApp> buildDemoApps() {
 List<Map<String, dynamic>> buildDemoReports() {
   final now = DateTime.now();
   Map<String, dynamic> r(String id, int appId, String app, String pkg, String cat, String msg, String ver,
-          int hoursAgo, {String status = 'open'}) =>
+          int hoursAgo, {String status = 'open', bool robot = false, bool testBuild = false}) =>
       {
         'id': id,
         'app_id': appId,
@@ -250,13 +250,15 @@ List<Map<String, dynamic>> buildDemoReports() {
         'meta': {
           'brand': 'Example',
           'manufacturer': 'Example',
-          'model': 'Phone 8',
-          'device': 'phone8',
-          'product': 'phone8',
+          'model': robot ? 'sdk_gphone64_arm64' : 'Phone 8',
+          'device': robot ? 'emu64a' : 'phone8',
+          'product': robot ? 'sdk_gphone64_arm64' : 'phone8',
           'os_version': '15',
           'sdk_int': 35,
         },
         'contact_email': '',
+        'robot': robot,
+        'test_build': testBuild,
       };
   return [
     r('demo-r1', 1, 'Puzzle Garden', 'com.example.puzzlegarden', 'bug',
@@ -265,6 +267,8 @@ List<Map<String, dynamic>> buildDemoReports() {
         'Please add a dark theme for playing at night.', '2.1.0', 20),
     r('demo-r3', 2, 'Sky Courier', 'com.example.skycourier', 'other',
         'Love the storm level! Music could be a bit louder.', '0.9.7', 48, status: 'closed'),
+    r('demo-r4', 1, 'Puzzle Garden', 'com.example.puzzlegarden', 'suggestion',
+        'More game modes', '1.4.3', 6, robot: true, testBuild: true),
   ];
 }
 

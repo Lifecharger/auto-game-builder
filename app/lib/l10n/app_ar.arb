@@ -862,5 +862,8 @@
   "openGooglePlay": "فتح Google Play",
   "themeNavy": "كحلي",
   "themeLight": "فاتح",
-  "themePink": "وردي"
+  "themePink": "وردي",
+  "filterRobots": "روبوتات",
+  "reportTagRobot": "روبوت اختبار",
+  "reportTagTestBuild": "نسخة اختبارية"
 }

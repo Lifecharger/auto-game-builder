@@ -862,5 +862,8 @@
   "openGooglePlay": "Google Play'i aç",
   "themeNavy": "Lacivert",
   "themeLight": "Açık",
-  "themePink": "Pembe"
+  "themePink": "Pembe",
+  "filterRobots": "Robotlar",
+  "reportTagRobot": "Test robotu",
+  "reportTagTestBuild": "Test sürümü"
 }

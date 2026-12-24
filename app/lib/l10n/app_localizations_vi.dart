@@ -3001,4 +3001,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get themePink => 'Hồng';
+
+  @override
+  String get filterRobots => 'Robot';
+
+  @override
+  String get reportTagRobot => 'Robot kiểm thử';
+
+  @override
+  String get reportTagTestBuild => 'Bản thử nghiệm';
 }

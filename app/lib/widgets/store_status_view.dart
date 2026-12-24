@@ -167,7 +167,7 @@ class _StoreStatusPanelState extends State<StoreStatusPanel> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      final raw = res.data?['store_status'] ?? res.data;
+      final raw = res.data?['store_status'];
       if (res.ok && raw is Map) _fresh = StoreStatus.fromJson(raw);
     });
     if (res.ok) widget.onChanged?.call();

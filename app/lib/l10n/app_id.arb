@@ -862,5 +862,8 @@
   "openGooglePlay": "Buka Google Play",
   "themeNavy": "Biru navy",
   "themeLight": "Terang",
-  "themePink": "Merah muda"
+  "themePink": "Merah muda",
+  "filterRobots": "Robot",
+  "reportTagRobot": "Robot penguji",
+  "reportTagTestBuild": "Build uji"
 }

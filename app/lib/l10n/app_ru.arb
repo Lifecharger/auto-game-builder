@@ -862,5 +862,8 @@
   "openGooglePlay": "Открыть Google Play",
   "themeNavy": "Тёмно-синяя",
   "themeLight": "Светлая",
-  "themePink": "Розовая"
+  "themePink": "Розовая",
+  "filterRobots": "Роботы",
+  "reportTagRobot": "Тестовый робот",
+  "reportTagTestBuild": "Тестовая сборка"
 }

@@ -3023,4 +3023,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get themePink => 'Розовая';
+
+  @override
+  String get filterRobots => 'Роботы';
+
+  @override
+  String get reportTagRobot => 'Тестовый робот';
+
+  @override
+  String get reportTagTestBuild => 'Тестовая сборка';
 }

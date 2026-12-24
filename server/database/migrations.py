@@ -381,6 +381,13 @@ MIGRATIONS = [
     );
     CREATE INDEX IF NOT EXISTS idx_store_promotions_app ON store_promotions(app_id, created_at);
     """,
+    # Version 18: marks on player reports (core/report_marks.py). robot = sent
+    # by Google's pre-launch test; test_build = the version was not public yet
+    # (NULL = not known).
+    """
+    ALTER TABLE reports ADD COLUMN robot INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE reports ADD COLUMN test_build INTEGER;
+    """,
 ]
 
 

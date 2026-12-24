@@ -94,9 +94,9 @@ What Google Play and App Store Connect hold per app is read and remembered in th
 | GET | `/api/apps/{app_id}/store-status` | — → `{app_id, play, apple}` (remembered data, no store call) |
 | POST | `/api/apps/{app_id}/store-status/refresh` | — refresh now (forced) → `{app_id, play, apple}` |
 | POST | `/api/store-status/refresh` | — pull-to-refresh: the caller's apps in the background; apps read in the last 5 min are skipped → `{queued}` |
-| POST | `/api/apps/{app_id}/promote` | `{store:"play", from, to, rollout?}` copies the live release of `from` to `to` through an edit (no rebuild; `rollout` 0..1 = staged). `{store:"apple", build_id?}` attaches the highest valid TestFlight build (or `build_id`) to the editable App Store version, creating it when missing; never submits → `{ok, result, store_status}` |
+| POST | `/api/apps/{app_id}/promote` | `{store:"play", from, to, rollout?}` copies the live release of `from` to `to` through an edit (no rebuild; `rollout` 0..1 = staged). Production runs the release gate first, which can take many minutes: the call waits, or with `background: true` answers **202** `{ok, store, status:"running", promotion_id}` at once. A second Play promotion of the same app while one runs answers **409**. `{store:"apple", build_id?}` attaches the highest valid TestFlight build (or `build_id`) to the editable App Store version, creating it when missing; never submits → `{ok, result, store_status}` |
 | POST | `/api/apps/{app_id}/submit-for-review` | `{confirm: true}` (required) — Apple only, the owner's explicit action → `{ok, result, store_status}` |
-| GET | `/api/apps/{app_id}/promotions` | `?limit=50` — promote history |
+| GET | `/api/apps/{app_id}/promotions` | `?limit=50` — promote history, newest first; `status` is `running`, `ok` or `failed` (with `error`) |
 
 Errors: 400 = the request cannot work (no live release on the source track, no processed build, ...); 502 = Google / Apple refused, with their message. Members may use these on their own apps.
 
@@ -108,7 +108,8 @@ The phone app also has a demo mode ("Try demo" before pairing): `app/lib/service
 ### Reports and notes
 | Method | Path | Body / Params |
 |--------|------|---------------|
-| GET | `/api/reports`, `/api/reports/count` | player reports pulled from your reports worker |
+| GET | `/api/reports` | player reports pulled from your reports worker; `?status=open\|closed\|robots\|all`. `robot: true` = sent by Google's pre-launch test (an emulator, and everything else from the same install); such a report is not in `open`. `test_build: true` = the version was not public yet when it was sent |
+| GET | `/api/reports/count` | `{open, robots, total}`; `open` counts no robots |
 | POST | `/api/reports/pull` | pull now (admin) |
 | GET | `/api/reports/{report_id}/shot/{index}` | screenshot |
 | PATCH / DELETE | `/api/reports/{report_id}` | close, reopen, delete |

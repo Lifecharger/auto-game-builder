@@ -18,6 +18,12 @@ class ReportModel {
   final Map<String, dynamic> meta; // device brand/model, os version, sdk, ...
   final String _contactEmail;
 
+  /// Sent by Google's automatic pre-launch test, not by a person.
+  final bool isRobot;
+
+  /// The version was only on test tracks when the report was sent.
+  final bool isTestBuild;
+
   const ReportModel({
     required this.id,
     this.appId,
@@ -35,6 +41,8 @@ class ReportModel {
     this.closedAt = '',
     this.meta = const {},
     String contactEmail = '',
+    this.isRobot = false,
+    this.isTestBuild = false,
   }) : _contactEmail = contactEmail;
 
   bool get isOpen => status != 'closed';
@@ -114,6 +122,8 @@ class ReportModel {
         closedAt: (j['closed_at'] ?? '').toString(),
         meta: (j['meta'] is Map) ? Map<String, dynamic>.from(j['meta'] as Map) : const {},
         contactEmail: (j['contact_email'] ?? '').toString(),
+        isRobot: j['robot'] == true,
+        isTestBuild: j['test_build'] == true,
       );
 }
 
@@ -133,10 +143,11 @@ String gameIdLabel(String id) => id
     .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
     .join(' ');
 
-/// Groups the game requests by app, the app with the most requests first.
+/// Groups the game requests of real players by app, the app with the most
+/// requests first.
 List<GameRequestTally> tallyGameRequests(List<ReportModel> reports) {
   final byApp = <String, List<ReportModel>>{};
-  for (final r in reports.where((r) => r.isGameRequest)) {
+  for (final r in reports.where((r) => r.isGameRequest && !r.isRobot)) {
     byApp.putIfAbsent(r.appLabel, () => []).add(r);
   }
   final out = <GameRequestTally>[];

@@ -107,6 +107,7 @@ The scripts in `server/automations/` are written anew at each start. A run never
 - A cancel ends the build's own process tree. The project stays reserved until the worker has really stopped.
 - Tracks: `internal`, `alpha`, `beta`, `production`, on Apple mapped to TestFlight and the App Store.
 - **Promote:** the same build moves to a higher track without a new build, with an optional staged rollout. On Apple, promote attaches a TestFlight build to the version; sending to review is a separate step that needs an explicit confirmation.
+- A project has one Play promotion at a time. It runs on the server and stays readable as "running", so a long release gate or a closed app does not lose it. After a broken connection the server tries twice more; it never publishes twice without reading the track first (`play_retry.py`).
 - **Lower tracks follow** a higher one, so no tester stays on an older version (`play_levelling.py`; switch `deploy.level_lower_tracks`).
 - **Release gate:** before production the exact bundle is checked: no test ad ids, and the project's own `release_gate.sh` when it has one. The last 3 bundles per project are kept (`release_archive/`).
 - **Store status:** read after an upload, every 6 hours and on pull-to-refresh, then remembered. If a store does not answer, the last state stays with the error beside it.
@@ -138,7 +139,7 @@ The database still has unused tables of removed features (`pipeline_*`, `asset_c
 
 - **Buckets:** browse R2 buckets, check cache headers, copy, compare, and delete with a typed confirmation. Never by prefix. Every deletion is logged.
 - **Delivery:** switches which tagged pictures an app may show, and a block list, live without an app update. Pictures are tagged by a local Ollama model.
-- **Player reports:** `workers/game-reports` collects reports from games; the server pulls them, keeps them and removes them from the worker.
+- **Player reports:** `workers/game-reports` collects reports from games; the server pulls them, keeps them and removes them from the worker. Reports of Google's pre-launch test robot are marked and shown only under "Robots", "Closed" and "All"; reports from a version that was not public yet carry a "test build" tag (`report_marks.py`).
 - **Purchase check:** `workers/iap-verifier` verifies store receipts for games.
 
 They are off until `settings.json` names an address; `settings.example.json` shows the shape. Notes: `design/delivery_normalizer.md`, `design/r2_kontrol.md`.

@@ -137,13 +137,16 @@ class Leveller:
         self.note = ""
         self.to_code: Optional[int] = None
 
-    def read(self, version_codes) -> None:
+    def read(self, version_codes, fatal: Optional[Callable] = None) -> None:
         """List the edit's tracks and work out which lower tracks to level.
-        A failed read only skips the levelling (the release itself goes on)."""
+        A failed read only skips the levelling (the release itself goes on),
+        unless ``fatal(error)`` accepts it: then it is raised."""
         try:
             resp = self.retry(lambda: self.edits.tracks().list(
                 packageName=self.package, editId=self.edit_id).execute(), "tracks.list")
         except Exception as e:
+            if fatal is not None and fatal(e):
+                raise
             self.note = f"lower tracks not checked: {_short(e)}"
             return
         self.to_code = max(int(c) for c in version_codes)

@@ -2943,4 +2943,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get themePink => '핑크';
+
+  @override
+  String get filterRobots => '로봇';
+
+  @override
+  String get reportTagRobot => '테스트 로봇';
+
+  @override
+  String get reportTagTestBuild => '테스트 빌드';
 }

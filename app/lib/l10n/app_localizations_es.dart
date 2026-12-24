@@ -3044,6 +3044,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get themePink => 'Rosa';
+
+  @override
+  String get filterRobots => 'Robots';
+
+  @override
+  String get reportTagRobot => 'Robot de pruebas';
+
+  @override
+  String get reportTagTestBuild => 'Versión de prueba';
 }
 
 /// The translations for Spanish Castilian, as used in Latin America and the Caribbean (`es_419`).
@@ -6087,4 +6096,13 @@ class AppLocalizationsEs419 extends AppLocalizationsEs {
 
   @override
   String get themePink => 'Rosa';
+
+  @override
+  String get filterRobots => 'Robots';
+
+  @override
+  String get reportTagRobot => 'Robot de pruebas';
+
+  @override
+  String get reportTagTestBuild => 'Versión de prueba';
 }

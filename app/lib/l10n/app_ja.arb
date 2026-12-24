@@ -862,5 +862,8 @@
   "openGooglePlay": "Google Play を開く",
   "themeNavy": "ネイビー",
   "themeLight": "ライト",
-  "themePink": "ピンク"
+  "themePink": "ピンク",
+  "filterRobots": "ロボット",
+  "reportTagRobot": "テストロボット",
+  "reportTagTestBuild": "テストビルド"
 }

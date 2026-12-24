@@ -2986,4 +2986,13 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get themePink => 'ชมพู';
+
+  @override
+  String get filterRobots => 'หุ่นยนต์';
+
+  @override
+  String get reportTagRobot => 'หุ่นยนต์ทดสอบ';
+
+  @override
+  String get reportTagTestBuild => 'บิลด์ทดสอบ';
 }

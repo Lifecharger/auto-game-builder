@@ -3001,4 +3001,13 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get themePink => 'गुलाबी';
+
+  @override
+  String get filterRobots => 'रोबोट';
+
+  @override
+  String get reportTagRobot => 'टेस्ट रोबोट';
+
+  @override
+  String get reportTagTestBuild => 'टेस्ट बिल्ड';
 }

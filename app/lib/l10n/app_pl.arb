@@ -862,5 +862,8 @@
   "openGooglePlay": "Otwórz Google Play",
   "themeNavy": "Granatowy",
   "themeLight": "Jasny",
-  "themePink": "Różowy"
+  "themePink": "Różowy",
+  "filterRobots": "Roboty",
+  "reportTagRobot": "Robot testowy",
+  "reportTagTestBuild": "Wersja testowa"
 }

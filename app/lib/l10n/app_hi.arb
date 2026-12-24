@@ -862,5 +862,8 @@
   "openGooglePlay": "Google Play खोलें",
   "themeNavy": "नेवी",
   "themeLight": "हल्की",
-  "themePink": "गुलाबी"
+  "themePink": "गुलाबी",
+  "filterRobots": "रोबोट",
+  "reportTagRobot": "टेस्ट रोबोट",
+  "reportTagTestBuild": "टेस्ट बिल्ड"
 }

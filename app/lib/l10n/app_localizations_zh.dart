@@ -2929,4 +2929,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get themePink => '粉紅';
+
+  @override
+  String get filterRobots => '機器人';
+
+  @override
+  String get reportTagRobot => '測試機器人';
+
+  @override
+  String get reportTagTestBuild => '測試版本';
 }

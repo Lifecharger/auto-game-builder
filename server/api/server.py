@@ -43,6 +43,7 @@ from config.settings_loader import get_settings, get_live_setting, platforms as 
 from config.path_utils import to_unix_path
 from core import access as access_policy
 from core import users as users_core
+from core import report_marks
 from core import store_status as store_status_core
 from core import server_log
 from core import agent_docs
@@ -103,6 +104,13 @@ def _cleanup_stale_db_state(db_inst: DBManager):
                                          completed_at=datetime.now().isoformat())
     except Exception as e:
         print(f"[Startup] Build cleanup warning: {e}")
+
+    # A promotion that was running when the server stopped has no worker any more
+    try:
+        db_inst.fail_running_promotions(
+            "The server restarted while this ran. It may be out: check the track before you try again.")
+    except Exception as e:
+        logger.error("promotion cleanup at start failed: %s", e)
 
 
 def _detect_engine(a) -> Optional[str]:
@@ -208,6 +216,10 @@ async def lifespan(app: FastAPI):
     # Worker, store them locally, and erase them from the worker (transient
     # inbox). Only runs if the reports worker is configured in settings.
     os.makedirs(REPORTS_DIR, exist_ok=True)
+    try:
+        report_marks.mark_reports(app.state.db)
+    except Exception as e:
+        logger.error("marking the stored reports failed: %s", e)
 
     def _poll_reports_loop():
         cfg = _reports_config()
@@ -2093,6 +2105,7 @@ def _pull_reports_once(db_inst: DBManager):
             meta=meta_json,
         )
         _delete_remote_report(base, key, rid)
+    report_marks.mark_reports(db_inst)
 
 
 def _report_dict(r: dict) -> dict:
@@ -2115,6 +2128,8 @@ def _report_dict(r: dict) -> dict:
         # Optional reply address the player typed on the report form (it rides
         # in meta as `contact_email`); empty when they stayed anonymous.
         "contact_email": _report_contact_email(r.get("meta")),
+        "robot": bool(r.get("robot")),  # sent by Google's pre-launch test
+        "test_build": bool(r.get("test_build")),  # the version was not public yet
     }
 
 
@@ -2155,6 +2170,7 @@ def list_reports(request: Request, status: Optional[str] = None):
 def reports_count(request: Request):
     owner = _member_id_or_none(request)
     return {"open": db().count_reports("open", owner_user_id=owner),
+            "robots": db().count_reports("robots", owner_user_id=owner),
             "total": db().count_reports(None, owner_user_id=owner)}
 
 
@@ -2163,10 +2179,11 @@ def pull_reports_now():
     """Force an immediate pull from the worker (the poll loop also runs on a timer)."""
     if not _reports_config():
         raise HTTPException(400, "Reports worker not configured")
-    before = db().count_reports(None)
+    def from_people() -> int:
+        return db().count_reports(None) - db().count_reports("robots")
+    before = from_people()
     _pull_reports_once(db())
-    after = db().count_reports(None)
-    return {"ok": True, "new": max(0, after - before)}
+    return {"ok": True, "new": max(0, from_people() - before)}
 
 
 @app.get("/api/reports/{report_id}/shot/{index}")
@@ -2422,6 +2439,7 @@ class PromoteRequest(BaseModel):
     to_track: str = Field("production", alias="to")  # Play target track
     rollout: Optional[float] = None  # Play staged rollout fraction (0, 1]; None = completed
     build_id: Optional[str] = None  # Apple: TestFlight build id; None = highest valid build
+    background: bool = False  # Play: answer 202 at once; follow the id in /promotions
 
 
 class SubmitForReviewRequest(BaseModel):
@@ -2435,7 +2453,7 @@ def store_status_service() -> "store_status_core.StoreStatusService":
 def _store_error(e: Exception) -> HTTPException:
     """ValueError = the request can't work (400); anything else came back
     from Google / Apple (502) - its own message is kept."""
-    if isinstance(e, PlatformDisabled):
+    if isinstance(e, (PlatformDisabled, store_status_core.PromotionRunning)):
         return HTTPException(409, str(e))
     if isinstance(e, ValueError):
         return HTTPException(400, str(e))
@@ -2470,11 +2488,17 @@ def refresh_all_store_status(request: Request):
 def promote_app(app_id: int, body: PromoteRequest, request: Request):
     """Play: copy the live release of one track to another (no rebuild).
     Apple: attach a processed TestFlight build to the App Store version
-    (never submits for review)."""
+    (never submits for review). A release gate can take many minutes:
+    ``background`` answers at once with the id of the "running" history line."""
     a = _require_own_app(request, app_id)
     user = _current_user(request)
     svc = store_status_service()
     try:
+        if body.store == "play" and body.background:
+            promotion_id = svc.start_play_promotion(a, body.from_track, body.to_track, user,
+                                                    rollout=body.rollout)
+            return JSONResponse({"ok": True, "store": "play", "status": "running",
+                                 "promotion_id": promotion_id}, status_code=202)
         if body.store == "play":
             result = svc.promote_play(a, body.from_track, body.to_track, user, rollout=body.rollout)
         elif body.store == "apple":

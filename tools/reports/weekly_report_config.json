@@ -21,10 +21,9 @@
     },
     {
       "package": "com.lifecharger.hotslider",
-      "name": "Hot Slider (moving into Hot Jigsaw)",
+      "name": "Hot Tiles (was Hot Slider)",
       "group": "monetized",
-      "track": "production",
-      "rank": false
+      "track": "production"
     },
     {
       "package": "com.lifecharger.projigsaw",
@@ -42,19 +41,19 @@
       "package": "com.lifecharger.arcadesnake",
       "name": "Pocket Glow (was Arcade Snake)",
       "group": "monetized",
-      "track": "internal"
+      "track": "production"
     },
     {
       "package": "com.lifecharger.deathpin",
       "name": "Banner & Quill (was Deathpin)",
       "group": "monetized",
-      "track": "internal"
+      "track": "production"
     },
     {
       "package": "com.lifecharger.beestriker",
       "name": "Botpocalypse (was Bee Striker)",
       "group": "monetized",
-      "track": "unpublished"
+      "track": "production"
     },
     {
       "package": "com.lifecharger.animestreamer",
@@ -88,9 +87,9 @@
     },
     {
       "package": "com.lifecharger.animashift",
-      "name": "Animashift (unpublished, empty slot)",
+      "name": "Fin Keeper (was Animashift)",
       "group": "monetized",
-      "track": "unpublished"
+      "track": "production"
     },
     {
       "package": "com.lifecharger.locationalarm",
@@ -100,9 +99,9 @@
     },
     {
       "package": "com.lifecharger.acepong",
-      "name": "Washi (was Ace Pong)",
+      "name": "Washi",
       "group": "monetized",
-      "track": "internal"
+      "track": "production"
     },
     {
       "package": "com.lifecharger.appmanager",
@@ -124,15 +123,15 @@
     },
     {
       "package": "com.lifecharger.newcitynewrise",
-      "name": "Veranda (was Settler Sums)",
+      "name": "Veranda",
       "group": "monetized",
-      "track": "internal"
+      "track": "production"
     },
     {
       "package": "com.lifecharger.paperharbor",
       "name": "Paper Harbor",
       "group": "monetized",
-      "track": "alpha"
+      "track": "production"
     },
     {
       "package": "com.lifecharger.modelpainter",

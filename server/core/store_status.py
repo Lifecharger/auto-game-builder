@@ -26,11 +26,12 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import time
 from datetime import datetime, timezone
 from typing import Callable, Optional
 
 from config.settings_loader import platform_enabled, require_platform
-from core import play_levelling
+from core import play_levelling, play_retry
 
 logger = logging.getLogger(__name__)
 
@@ -223,11 +224,35 @@ def _live_release(track_resp: dict) -> Optional[dict]:
     return max(live, key=lambda r: max(int(c) for c in r["versionCodes"]))
 
 
-def promote_play(service, package: str, from_track: str, to_track: str,
+def _read_source(service, package: str, from_track: str) -> list[int]:
+    """The versionCodes that are live on ``from_track``. Changes nothing."""
+    edits = service.edits()
+    edit_id = edits.insert(packageName=package, body={}).execute()["id"]
+    try:
+        rel = _source_release(edits, package, edit_id, from_track)
+    finally:
+        try:
+            edits.delete(packageName=package, editId=edit_id).execute()
+        except Exception as e:
+            _log_edit_cleanup(package, e)
+    return [int(c) for c in rel["versionCodes"]]
+
+
+def _source_release(edits, package: str, edit_id: str, from_track: str) -> dict:
+    rel = _live_release(edits.tracks().get(packageName=package, editId=edit_id, track=from_track).execute())
+    if rel is None:
+        raise ValueError(f"No live release on the '{from_track}' track to promote")
+    return rel
+
+
+def promote_play(client: Callable, package: str, from_track: str, to_track: str,
                  rollout: Optional[float] = None, level_lower: Optional[bool] = None,
                  gate=None) -> dict:
     """Copy the live release of ``from_track`` to ``to_track`` (no rebuild).
 
+    ``client()`` makes a new androidpublisher client. The gate can run for many
+    minutes, so the client and the edit that publish are made after it; a
+    broken connection is tried again with a fresh one (core/play_retry.py).
     ``rollout`` None / 1.0 = completed; 0 < rollout < 1 = staged rollout.
     The tracks below ``to_track`` are levelled to the promoted release in the
     same edit (core/play_levelling.py); ``level_lower`` None = the
@@ -237,18 +262,47 @@ def promote_play(service, package: str, from_track: str, to_track: str,
         raise ValueError("Source and target track are the same")
     if rollout is not None and not (0 < rollout <= 1):
         raise ValueError("rollout must be in (0, 1]")
+    checked = None
+    if gate is not None:
+        checked = play_retry.with_fresh_client(
+            client, lambda s: _read_source(s, package, from_track), f"reading {from_track} of {package}")
+        gate(checked)  # raises ValueError to stop the promotion
+    unanswered = None  # the result of a commit that Play never answered
+    for wait in (*play_retry.RETRY_WAITS, None):
+        attempt = {}
+        try:
+            return _promote_once(client(), package, from_track, to_track, rollout, level_lower,
+                                 checked, attempt)
+        except Exception as e:
+            transient = play_retry.is_transient(e)
+            if transient and attempt.get("commit"):
+                unanswered = attempt["commit"]
+            if transient:
+                logger.warning("store_status: promote of %s to %s: %s", package, to_track, e)
+                if wait or unanswered:  # give a commit that is still on its way time to land
+                    time.sleep(wait or play_retry.RETRY_WAITS[-1])
+            if unanswered and play_retry.commit_went_through(
+                    client, package, to_track, unanswered["version_codes"],
+                    unanswered["status"], unanswered["fraction"]):
+                return unanswered
+            if not transient or wait is None:
+                raise
+
+
+def _promote_once(service, package: str, from_track: str, to_track: str, rollout: Optional[float],
+                  level_lower: Optional[bool], checked: Optional[list], attempt: dict) -> dict:
+    """One edit from open to commit. ``attempt["commit"]`` holds the expected
+    result from the moment a commit is sent."""
     edits = service.edits()
     edit_id = edits.insert(packageName=package, body={}).execute()["id"]
-    committed = False
     leveller = None
     try:
-        src = edits.tracks().get(packageName=package, editId=edit_id, track=from_track).execute()
-        rel = _live_release(src)
-        if rel is None:
-            raise ValueError(f"No live release on the '{from_track}' track to promote")
+        rel = _source_release(edits, package, edit_id, from_track)
         codes = [str(c) for c in rel["versionCodes"]]
-        if gate is not None:
-            gate([int(c) for c in codes])  # raises ValueError to stop the promotion
+        codes_int = [int(c) for c in codes]
+        if checked is not None and sorted(codes_int) != sorted(checked):
+            raise ValueError(f"The release on '{from_track}' changed while the release gate ran "
+                             f"(checked {checked}, now {codes_int}): promote again")
         new_rel = {"versionCodes": codes, "status": "completed"}
         if rollout is not None and rollout < 1:
             new_rel["status"] = "inProgress"
@@ -263,35 +317,42 @@ def promote_play(service, package: str, from_track: str, to_track: str,
         ).execute()
         if play_levelling.enabled() if level_lower is None else level_lower:
             leveller = play_levelling.Leveller(edits, package, edit_id, to_track)
-            leveller.read(codes)
-            leveller.write(new_rel)
-        try:
+            leveller.read(codes, fatal=play_retry.is_transient)
+            leveller.write(new_rel, fatal=play_retry.is_transient)
+
+        def commit() -> dict:
+            attempt["commit"] = {
+                "version": version_from_release_name(rel.get("name", "")) or str(max(codes_int)),
+                "version_codes": codes_int,
+                "status": new_rel["status"],
+                "fraction": new_rel.get("userFraction"),
+                "levelled": leveller.levelled_tracks() if leveller is not None else [],
+                "levelling": leveller.summary() if leveller is not None else "",
+            }
             edits.commit(packageName=package, editId=edit_id).execute()
+            return attempt["commit"]
+
+        try:
+            return commit()
         except Exception as e:
-            if leveller is None or not leveller.levelled:
+            if leveller is None or not leveller.levelled or play_retry.is_transient(e):
                 raise
             # Play refused the edit with lower tracks in it: put them back and
             # promote the release on its own.
             logger.warning("store_status: Play refused %s promote with levelled lower tracks, "
                            "undoing them: %s", package, e)
+            attempt.clear()  # that commit was refused, so nothing is open
             leveller.undo(e)
-            edits.commit(packageName=package, editId=edit_id).execute()
-        committed = True
-    finally:
-        if not committed:
+            return commit()
+    except Exception as e:
+        # After a broken connection the edit is left to expire: this client is
+        # dead, and a commit may still be on its way.
+        if not play_retry.is_transient(e):
             try:
                 edits.delete(packageName=package, editId=edit_id).execute()
-            except Exception as e:
-                _log_edit_cleanup(package, e)
-    codes_int = [int(c) for c in codes]
-    return {
-        "version": version_from_release_name(rel.get("name", "")) or str(max(codes_int)),
-        "version_codes": codes_int,
-        "status": new_rel["status"],
-        "fraction": new_rel.get("userFraction"),
-        "levelled": leveller.levelled_tracks() if leveller is not None else [],
-        "levelling": leveller.summary() if leveller is not None else "",
-    }
+            except Exception as cleanup:
+                _log_edit_cleanup(package, cleanup)
+        raise
 
 
 # ── App Store Connect ───────────────────────────────────────────────────
@@ -813,6 +874,10 @@ def _play_enabled(app) -> bool:
                                       or getattr(app, "play_store_url", "")))
 
 
+class PromotionRunning(RuntimeError):
+    """The app already has a Play promotion under way."""
+
+
 class StoreStatusService:
     """Refreshes and remembers store status; runs promotes. One per server."""
 
@@ -828,6 +893,7 @@ class StoreStatusService:
         self._asc_factory = asc_factory or self._default_asc
         self._locks: dict[int, threading.Lock] = {}
         self._locks_lock = threading.Lock()
+        self._promoting: dict[int, str] = {}  # app id -> "internal to production"
         self._timers: dict[tuple[int, str], threading.Timer] = {}
         self._stop = threading.Event()
 
@@ -1043,13 +1109,16 @@ class StoreStatusService:
     # -- promote / attach / submit ---------------------------------------
 
     def _record(self, app, store, action, user, from_track="", to_track="",
-                version="", build_ref="", error=""):
-        self.db.add_store_promotion(
-            app_id=app.id, store=store, action=action, from_track=from_track,
-            to_track=to_track, version=version, build_ref=build_ref,
-            status="failed" if error else "ok", error=error[:1000],
-            user_id=getattr(user, "id", None), user_name=getattr(user, "name", "") or "",
-        )
+                version="", build_ref="", error="", row_id=None):
+        """Write one line of history; ``row_id`` finishes a "running" line."""
+        result = dict(version=version, build_ref=build_ref,
+                      status="failed" if error else "ok", error=error[:1000])
+        if row_id is not None:
+            self.db.update_store_promotion(row_id, **result)
+        else:
+            self.db.add_store_promotion(
+                app_id=app.id, store=store, action=action, from_track=from_track, to_track=to_track,
+                user_id=getattr(user, "id", None), user_name=getattr(user, "name", "") or "", **result)
         if error:
             logger.warning("store_status: %s %s %s->%s failed for app %s by %s: %s",
                            store, action, from_track, to_track, app.id,
@@ -1059,26 +1128,75 @@ class StoreStatusService:
                         store, action, from_track, to_track, version, build_ref, app.id,
                         getattr(user, "name", "?"))
 
-    def promote_play(self, app, from_track: str, to_track: str, user,
-                     rollout: Optional[float] = None) -> dict:
+    def _begin_play_promotion(self, app, from_track: str, to_track: str, user) -> int:
+        """Check the request, reserve the app and write the "running" line.
+        Raises PromotionRunning when the app already has one."""
         if from_track not in PLAY_TRACKS or to_track not in PLAY_TRACKS:
             raise ValueError(f"Tracks must be one of {', '.join(PLAY_TRACKS)}")
         if not app.package_name:
             raise ValueError("App has no package_name")
         require_platform("android")
+        with self._locks_lock:
+            running = self._promoting.get(app.id)
+            if running:
+                raise PromotionRunning(f"A promotion of this app is already running ({running})")
+            self._promoting[app.id] = f"{from_track} to {to_track}"
         try:
-            gate = (lambda codes: self._release_gate(app, codes)) if to_track == "production" else None
-            res = promote_play(self._play_factory(app), app.package_name, from_track, to_track, rollout,
-                               gate=gate)
-        except Exception as e:
-            self._record(app, "play", "promote", user, from_track, to_track, error=str(e))
+            return self.db.add_store_promotion(
+                app_id=app.id, store="play", action="promote", from_track=from_track, to_track=to_track,
+                status="running", user_id=getattr(user, "id", None),
+                user_name=getattr(user, "name", "") or "")
+        except BaseException:
+            self._end_play_promotion(app)
             raise
-        build_ref = ",".join(map(str, res["version_codes"]))
-        self._record(app, "play", "promote", user, from_track, to_track,
-                     version=res["version"], build_ref=build_ref)
-        for lv in res.get("levelled") or []:
-            self._record(app, "play", "level", user, to_track, lv["track"],
-                         version=res["version"], build_ref=build_ref)
+
+    def _end_play_promotion(self, app) -> None:
+        with self._locks_lock:
+            self._promoting.pop(app.id, None)
+
+    def promote_play(self, app, from_track: str, to_track: str, user,
+                     rollout: Optional[float] = None) -> dict:
+        """Promote and wait for the result."""
+        row_id = self._begin_play_promotion(app, from_track, to_track, user)
+        return self._run_play_promotion(app, from_track, to_track, user, rollout, row_id)
+
+    def start_play_promotion(self, app, from_track: str, to_track: str, user,
+                             rollout: Optional[float] = None) -> int:
+        """Promote in the background. Returns the id of the history line, which
+        is "running" until it is "ok" or "failed"."""
+        row_id = self._begin_play_promotion(app, from_track, to_track, user)
+
+        def run():
+            try:
+                self._run_play_promotion(app, from_track, to_track, user, rollout, row_id)
+            except Exception as e:  # already in the history; keep the trace for the log
+                logger.info("store_status: background promotion %s ended: %s", row_id, e, exc_info=True)
+        try:
+            threading.Thread(target=run, daemon=True, name=f"promote-{app.id}").start()
+        except BaseException as e:
+            self._end_play_promotion(app)
+            self.db.update_store_promotion(row_id, status="failed", error=str(e)[:1000])
+            raise
+        return row_id
+
+    def _run_play_promotion(self, app, from_track, to_track, user, rollout, row_id: int) -> dict:
+        try:
+            try:
+                gate = (lambda codes: self._release_gate(app, codes)) if to_track == "production" else None
+                res = promote_play(lambda: self._play_factory(app), app.package_name, from_track,
+                                   to_track, rollout, gate=gate)
+            except Exception as e:
+                self._record(app, "play", "promote", user, from_track, to_track,
+                             error=str(e) or type(e).__name__, row_id=row_id)
+                raise
+            build_ref = ",".join(map(str, res["version_codes"]))
+            self._record(app, "play", "promote", user, from_track, to_track,
+                         version=res["version"], build_ref=build_ref, row_id=row_id)
+            for lv in res.get("levelled") or []:
+                self._record(app, "play", "level", user, to_track, lv["track"],
+                             version=res["version"], build_ref=build_ref)
+        finally:
+            self._end_play_promotion(app)
         self.refresh_app(app, force=True, stores=("play",))
         return res
 

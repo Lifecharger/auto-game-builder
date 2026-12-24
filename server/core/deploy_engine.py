@@ -24,6 +24,7 @@ from config.path_utils import to_unix_path
 from core.event_log import event_log
 from core import unity_project
 from core import play_levelling
+from core import play_retry
 from core import agent_docs
 SCOPES = ["https://www.googleapis.com/auth/androidpublisher"]
 
@@ -1920,7 +1921,11 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
             return False
 
     def _upload_to_play(self, app: App, aab_path: str, track: str) -> dict:
-        """Upload AAB to Google Play with timeout protection."""
+        """Check, then upload an AAB to Google Play.
+
+        A broken connection or a Play outage is tried again here, twice, with a
+        fresh client and a new edit: the release gate does not run again. A
+        commit that got no answer is looked up on the track first."""
         refused = platform_block("android")
         if refused:
             return {"ok": False, "error": refused, "final": True}
@@ -1932,11 +1937,28 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
             logger.info("release gate for %s: %s", getattr(app, "name", "?"), gate.summary())
             if not gate.ok:
                 return {"ok": False, "error": gate.summary(), "final": True}
+        unanswered = {}  # result of a commit that Play never answered, kept across tries
+        for wait in (*play_retry.RETRY_WAITS, None):
+            res = self._upload_once(app, aab_path, track, unanswered)
+            if res.get("ok") or res.get("final") or not res.get("transient"):
+                return res
+            if wait is None:
+                # Tried enough; a caller's own retry would only start over.
+                return {**res, "final": True}
+            logger.warning("upload of %s to %s failed, trying again in %ss: %s",
+                           getattr(app, "name", "?"), track, wait, res.get("error"))
+            time.sleep(wait)
+            if self._is_cancelled(app.id):
+                return {**res, "final": True}
+
+    def _upload_once(self, app: App, aab_path: str, track: str, unanswered: dict) -> dict:
+        """One edit from open to commit, limited to 10 minutes."""
         result = {}
         upload_error = None
 
         def _do_upload():
             nonlocal result, upload_error
+            make_client = None
             try:
                 # Per-app Play account (apps.play_account -> settings
                 # play_accounts); None keeps the default service_account_key.
@@ -1956,9 +1978,12 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
                 # broken redirect).
                 from core.play_http import PlayHttp
                 import google_auth_httplib2
-                raw_http = PlayHttp()
-                authed_http = google_auth_httplib2.AuthorizedHttp(credentials, http=raw_http)
-                service = google_build("androidpublisher", "v3", http=authed_http)
+
+                def make_client():
+                    authed_http = google_auth_httplib2.AuthorizedHttp(credentials, http=PlayHttp())
+                    return google_build("androidpublisher", "v3", http=authed_http)
+
+                service = make_client()
 
                 package = app.package_name
 
@@ -2009,15 +2034,14 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
                 # timeout) says nothing about the release: it must be retried as
                 # it is, never turned into a draft. Only a real refusal may fall
                 # back to a draft release.
-                def _gecici_hata(hata: Exception) -> bool:
-                    kod = getattr(getattr(hata, "resp", None), "status", None)
-                    try:
-                        kod = int(kod) if kod is not None else None
-                    except (TypeError, ValueError):
-                        kod = None
-                    if kod in (408, 429, 500, 502, 503, 504):
-                        return True
-                    return isinstance(hata, (TimeoutError, ConnectionError, OSError)) and kod is None
+                _gecici_hata = play_retry.is_transient
+
+                def _yeni_baglanti() -> None:
+                    """The edit lives on Play; only the dead connection is replaced."""
+                    nonlocal service
+                    service = make_client()
+                    if seviye is not None:
+                        seviye.edits = service.edits()
 
                 def _gecici_tekrarla(adim, ad: str):
                     beklemeler = (5, 15, 30, 60)
@@ -2030,7 +2054,9 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
                             print("[deploy] %s %s: gecici hata, %ss sonra tekrar (%d/%d): %s"
                                   % (track, ad, bekle, deneme, len(beklemeler), str(hata)[:160]))
                             time.sleep(bekle)
+                            _yeni_baglanti()
 
+                seviye = None
                 durum = "completed"
                 try:
                     _gecici_tekrarla(lambda: _track_yaz("completed"), "tracks.update")
@@ -2048,7 +2074,6 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
                 # An alpha upload also puts internal on this build, a production
                 # upload beta, alpha (+ custom closed tracks) and internal. Same
                 # edit, before the commit; never a downgrade, never a higher track.
-                seviye = None
                 if play_levelling.enabled():
                     seviye = play_levelling.Leveller(service.edits(), package, edit_id, track,
                                                      retry=_gecici_tekrarla)
@@ -2073,11 +2098,24 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
 
                 _seviyele()
 
+                def _sonuc() -> dict:
+                    return {"ok": True, "version_code": version_code, "release_status": durum,
+                            "levelled": seviye.levelled_tracks() if seviye is not None else [],
+                            "levelling": seviye.summary() if seviye is not None else ""}
+
                 def _commit() -> None:
-                    service.edits().commit(packageName=package, editId=edit_id).execute()
+                    # Never repeated blindly: an unanswered commit is looked up
+                    # on the track below, and if it is not there the next try
+                    # uses a new edit (reading the track may close this one).
+                    try:
+                        service.edits().commit(packageName=package, editId=edit_id).execute()
+                    except Exception as hata:
+                        if _gecici_hata(hata):
+                            unanswered.update(_sonuc())
+                        raise
 
                 try:
-                    _gecici_tekrarla(_commit, "commit")
+                    _commit()
                 except Exception as commit_hata:
                     if durum != "draft" and _taslak_uygulama_hatasi(commit_hata):
                         print("[deploy] %s commit: taslak uygulama, surum draft olarak yaziliyor"
@@ -2085,26 +2123,35 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
                         durum = "draft"
                         _gecici_tekrarla(lambda: _track_yaz("draft"), "tracks.update(draft)")
                         _seviyele()
-                        _gecici_tekrarla(_commit, "commit")
-                    elif seviye is not None and seviye.levelled and not _gecici_hata(commit_hata):
+                        _commit()
+                    elif (seviye is not None and seviye.levelled
+                          and not _gecici_hata(commit_hata)):
                         # Play refused the edit and lower tracks were part of it:
                         # put them back and ship the release on its own track.
                         print("[deploy] %s commit reddedildi, alt kanallar geri aliniyor: %s"
                               % (track, str(commit_hata)[:200]))
                         seviye.undo(commit_hata)
-                        _gecici_tekrarla(_commit, "commit")
+                        _commit()
                     else:
                         raise
 
-                levelling = seviye.summary() if seviye is not None else ""
-                if levelling:
-                    print("[deploy] %s: %s" % (track, levelling))
-                result = {"ok": True, "version_code": version_code, "release_status": durum,
-                          "levelled": seviye.levelled_tracks() if seviye is not None else [],
-                          "levelling": levelling}
+                result = _sonuc()
+                if result["levelling"]:
+                    print("[deploy] %s: %s" % (track, result["levelling"]))
 
             except Exception as e:
-                upload_error = str(e)
+                upload_error = {"error": str(e) or type(e).__name__,
+                                "transient": play_retry.is_transient(e) or bool(unanswered)}
+                if unanswered:
+                    # A commit got no answer earlier, so this error (such as a
+                    # used version code) may only mean that it went through.
+                    time.sleep(play_retry.RETRY_WAITS[0])  # it may still be landing
+                    try:
+                        if play_retry.commit_went_through(make_client, app.package_name, track,
+                                                          [unanswered["version_code"]]):
+                            result, upload_error = dict(unanswered), None
+                    except play_retry.CommitUnclear as unclear:
+                        upload_error = {"error": str(unclear), "final": True}
 
         upload_thread = threading.Thread(target=_do_upload, daemon=True)
         upload_thread.start()
@@ -2115,9 +2162,7 @@ INSTRUCTIONS (Lead Programmer + Engine Specialist Knowledge):
             # try next to it would fight over the same version code.
             return {"error": "Upload is taking over 10 minutes and may still finish; "
                              "check the Play track before you retry", "final": True}
-        if upload_error:
-            return {"error": upload_error}
-        return result
+        return upload_error or result
 
     def _maybe_git_push(self, app: App, version: str, track: str):
         """If app has github_url configured, spawn a Claude agent (daemon thread)

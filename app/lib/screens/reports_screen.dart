@@ -28,7 +28,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   static const _myTabIndex = 2;
 
-  String _filter = 'open'; // open | closed | all | games
+  String _filter = 'open'; // open | closed | all | games | robots
   bool _loading = true;
   String? _error;
   List<ReportModel> _reports = const [];
@@ -145,14 +145,44 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Widget _toolbar() {
-    return Container(
+    return Material(
       color: AppColors.bgCard,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Row(
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _mainFilters(),
+            FilterChip(
+              key: const Key('reports_filter_robots'),
+              avatar: const Icon(Icons.smart_toy_outlined, size: 16),
+              label: Text(l10n.filterRobots, style: const TextStyle(fontSize: 12)),
+              showCheckmark: false,
+              selected: _filter == 'robots',
+              onSelected: (on) => _setFilter(on ? 'robots' : 'open'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _setFilter(String filter) {
+    setState(() {
+      _filter = filter;
+      _reports = const [];
+    });
+    _load();
+  }
+
+  Widget _mainFilters() {
+    return Row(
         children: [
           Expanded(
             child: SegmentedButton<String>(
               showSelectedIcon: false,
+              emptySelectionAllowed: true, // the Robots chip is chosen instead
               style: const ButtonStyle(visualDensity: VisualDensity.compact),
               segments: [
                 ButtonSegment(value: 'open', label: Text(l10n.filterOpen)),
@@ -160,13 +190,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ButtonSegment(value: 'all', label: Text(l10n.filterAll)),
                 ButtonSegment(value: 'games', label: Text(l10n.filterGameRequests)),
               ],
-              selected: {_filter},
+              selected: {if (_filter != 'robots') _filter},
               onSelectionChanged: (s) {
-                setState(() {
-                  _filter = s.first;
-                  _reports = const [];
-                });
-                _load();
+                if (s.isNotEmpty) _setFilter(s.first);
               },
             ),
           ),
@@ -178,7 +204,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           ),
         ],
-      ),
     );
   }
 
@@ -515,6 +540,19 @@ class _ReportCard extends StatelessWidget {
                     ),
                 ],
               ),
+              if (report.isRobot || report.isTestBuild) ...[
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    if (report.isRobot)
+                      _Tag(Icons.smart_toy_outlined, l10n.reportTagRobot, AppColors.info),
+                    if (report.isTestBuild)
+                      _Tag(Icons.science_outlined, l10n.reportTagTestBuild, AppColors.warning),
+                  ],
+                ),
+              ],
               const SizedBox(height: 8),
               Text(report.message),
               if (report.shotCount > 0) ...[
@@ -573,6 +611,32 @@ class _ReportCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Color color;
+  const _Tag(this.icon, this.text, this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 4),
+          Flexible(child: Text(text, style: TextStyle(color: color, fontSize: 11))),
+        ],
       ),
     );
   }

@@ -862,5 +862,8 @@
   "openGooglePlay": "Mở Google Play",
   "themeNavy": "Xanh navy",
   "themeLight": "Sáng",
-  "themePink": "Hồng"
+  "themePink": "Hồng",
+  "filterRobots": "Robot",
+  "reportTagRobot": "Robot kiểm thử",
+  "reportTagTestBuild": "Bản thử nghiệm"
 }

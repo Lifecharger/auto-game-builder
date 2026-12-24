@@ -3023,4 +3023,13 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get themePink => 'Roze';
+
+  @override
+  String get filterRobots => 'Robots';
+
+  @override
+  String get reportTagRobot => 'Testrobot';
+
+  @override
+  String get reportTagTestBuild => 'Testversie';
 }
