@@ -82,7 +82,8 @@ Every state has one colour everywhere, so the user need not read the word.
 
 - Short and useful: tab changes fade in 200 ms, messages in 180 ms. Nothing loops except a progress sign for real work.
 - A light vibration confirms a tap that starts something; a stronger one is for leaving the app.
-- The start intro (`app/lib/services/lifecharger_intro.dart`) charges with the real start-up progress: long once a day, short otherwise, a tap skips it. It is the only sound in the app.
+- The start intro charges with the real start-up progress: long once a day, short otherwise, a tap skips it, a still picture with reduced motion. It is the only sound in the app. `app/lib/services/lifecharger_intro.dart` is the studio's common part (timing, skip, sound, places); do not change it. The look is `lifecharger_intro_look.dart`: a blueprint (`#0F3460`) gets built. Two robot arms set the coral ring plate by plate, amber blocks stack up in the bolt; at the hit the mark is pressed like a button and the drawn phones on two belts become real ones, each with a game. Gradients and lamps belong to this one screen only. Picture: `design/intro/sheet.jpg`, made with `flutter test tool/design/intro_sheet_test.dart` in `app/`.
+- The launch screens (Android `splash_background`, iOS `LaunchScreen.storyboard`) have the intro's first colour; a test checks it.
 
 ## 8. Words
 

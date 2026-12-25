@@ -29,6 +29,7 @@ import 'services/lifecharger_update_gate.dart';
 import 'screens/delivery_screen.dart'; // #363
 import 'screens/buckets_screen.dart'; // #381
 import 'services/lifecharger_intro.dart';
+import 'services/lifecharger_intro_look.dart';
 import 'services/demo/demo_mode.dart';
 import 'widgets/app_toast.dart';
 import 'widgets/system_bars.dart';
@@ -42,12 +43,17 @@ Future<void> _main() async {
   // Enable edge-to-edge so Flutter properly handles system bar insets
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(systemBarStyle());
-  // The LifeCharger intro is the first thing drawn: its gauge ring charges
-  // with the start-up work below and it strikes into the app once attached.
+  // The LifeCharger intro is the first thing drawn: its ring is built
+  // with the start-up work below and it hits into the app once attached.
   // The app has no sound-effects setting, so the intro's sound is always on.
   final intro = await LifechargerIntroController.create();
   intro.soundEnabled = true;
-  runApp(SystemBars(child: LifechargerIntroHost(controller: intro)));
+  final look = AssemblyIntroLook();
+  runApp(SystemBars(
+    intro: intro,
+    introColor: look.background,
+    child: LifechargerIntroHost(controller: intro, look: look),
+  ));
   await Hive.initFlutter();
   await CacheService.instance.openBoxes();
   intro.progress = .2;
